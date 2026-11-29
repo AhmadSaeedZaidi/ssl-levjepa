@@ -1,7 +1,7 @@
 [project]
 name = "ssl-levjepa"
 version = "0.2.0"
-description = "SSL simulator video datasets and reproducible baselines with pinned upstream LeVJEPA"
+description = "RoboCup SSL tactical learning with Action-Conditioned Entity-JEPA and Sumatra simulation"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "torch>=2.11.0",
@@ -27,6 +27,9 @@ dependencies = [
 [project.optional-dependencies]
 simulation = [
     "grpcio-tools>=1.85.1",
+]
+onnx = [
+    "onnxruntime>=1.19.0",
 ]
 
 [project.scripts]

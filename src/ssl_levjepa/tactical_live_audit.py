@@ -57,6 +57,30 @@ def paired_delta(pairs, left, right, endpoint, draws, sessions, session_sizes):
             "negative_sessions": int(np.count_nonzero(per_session < 0))}
 
 
+def conditional_eligible_delta(pairs, left, right, endpoint):
+    """Compare endpoints strictly on layouts where both left and all right arms were eligible.
+
+    Isolates post-decision policy skill from pre-decision simulator eligibility drift.
+    """
+    elig_left = np.array([bool(group[left].get("assigned")) for group in pairs], dtype=bool)
+    elig_right = np.array([all(bool(group[arm].get("assigned")) for arm in right) for group in pairs], dtype=bool)
+    both = elig_left & elig_right
+    left_rate = float(elig_left.mean()) if len(pairs) else 0.0
+    right_rate = float(np.mean([np.mean([bool(group[arm].get("assigned")) for arm in right]) for group in pairs])) if pairs else 0.0
+    if not bool(both.any()):
+        return {"paired_eligible_layouts": 0, "eligibility_delta": left_rate - right_rate,
+                "conditional_delta": None}
+    deltas = [
+        float(group[left][endpoint]) - float(np.mean([group[arm][endpoint] for arm in right]))
+        for group, keep in zip(pairs, both, strict=True) if keep
+    ]
+    return {
+        "paired_eligible_layouts": int(both.sum()),
+        "eligibility_delta": float(left_rate - right_rate),
+        "conditional_delta": float(np.mean(deltas)),
+    }
+
+
 def common_candidates(left, right):
     a, b = left.get("assignment"), right.get("assignment")
     return bool(a and b and a["sender"] == b["sender"] and set(a["candidates"]) == set(b["candidates"]))
@@ -84,8 +108,10 @@ def analyze(pairs):
     contrasts = [(f"{arm}_vs_native", arm, ("native",)) for arm in CONDITIONS if arm != "native"]
     contrasts.extend([("pretrained_vs_both_native", "pretrained", ("native", "native_repeat")),
                       ("pretrained_vs_random_encoder", "pretrained", ("random",))])
-    effects = {name: {endpoint: paired_delta(pairs, arm, base, endpoint, draws, sessions, counts)
-                      for endpoint in ENDPOINTS} for name, arm, base in contrasts}
+    effects = {name: {endpoint: {
+        **paired_delta(pairs, arm, base, endpoint, draws, sessions, counts),
+        **conditional_eligible_delta(pairs, arm, base, endpoint),
+    } for endpoint in ENDPOINTS} for name, arm, base in contrasts}
     arms = {}
     cases = {}
     for arm in CONDITIONS:

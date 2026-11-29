@@ -2,6 +2,7 @@
 .tools/
 .cache/
 outputs/
+/tmp/
 wandb/
 __pycache__/
 *.py[cod]

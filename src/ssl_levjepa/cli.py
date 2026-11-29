@@ -53,6 +53,66 @@ def parser():
     ablations.add_argument("--output", type=Path, required=True)
     ablations.add_argument("--plan", action="store_true")
 
+    coordination = groups.add_parser("coordination", help="Probe pass receivers and verify the simulator decision interface")
+    actions = coordination.add_subparsers(dest="action",required=True)
+    for name,help_text in {
+        "prepare":"Build the development event cohort and review sheets",
+        "extract":"Extract candidate features from paired frozen encoders",
+        "fit":"Fit the session-grouped receiver probe and score validation",
+        "smoke":"Run the native or forced-alternate Sumatra interface check",
+        "audit-smoke":"Match assigned receivers to role and physics logs",
+        "shadow":"Score frozen heads from pre-decision frames in saved simulator trials",
+        "passing":"Run matched native and learned passing policies in Sumatra",
+        "audit-passing":"Recompute decision-level passing outcomes",
+        "collect-outcomes":"Collect uniform receiver decisions and native physics outcomes",
+        "fit-outcomes":"Fit frozen-feature pass-completion heads",
+        "evaluate-outcomes":"Run trained outcome heads on fresh Sumatra layouts",
+        "tactical-coverage":"Run state-only paired native and receiver-intervention rollouts",
+        "audit-tactical":"Recompute the tactical coverage and snapshot reproducibility audit",
+        "pass-history":"Compare native and receiver intervention arms with full-window state outcomes",
+        "audit-pass-history":"Verify and reanalyze the pass-history rollout archive",
+    }.items():
+        stage = actions.add_parser(name,help=help_text)
+        stage.add_argument("--output",type=Path,required=True)
+        if name in ("prepare","extract"):
+            stage.add_argument("--dataset",default="sumatra_baseline_v2")
+        if name in ("extract","shadow"):
+            stage.add_argument("--baseline",type=Path,required=True)
+        if name == "shadow":
+            stage.add_argument("--state-anchor",action="store_true",help="Use the tracked position of the native passer to anchor RGB")
+        if name == "passing":
+            stage.add_argument("--baseline",type=Path,required=True)
+            stage.add_argument("--heads",type=Path,required=True)
+            stage.add_argument("--lombok",type=Path)
+            stage.add_argument("--first-block",type=int,required=True)
+            stage.add_argument("--blocks",type=int,required=True)
+            stage.add_argument("--native-repeat",action="store_true")
+        if name in ("collect-outcomes","evaluate-outcomes"):
+            stage.add_argument("--lombok",type=Path)
+            stage.add_argument("--first-block",type=int,required=True)
+            stage.add_argument("--blocks",type=int,required=True)
+        if name == "collect-outcomes":
+            stage.add_argument("--repeats",type=int,default=4)
+            stage.add_argument("--defenders",type=int,nargs="+",default=[3])
+        if name in ("fit-outcomes","evaluate-outcomes"):
+            stage.add_argument("--dataset",type=Path,required=True)
+            stage.add_argument("--baseline",type=Path,required=True)
+        if name == "evaluate-outcomes":
+            stage.add_argument("--heads",type=Path,required=True)
+        if name in ("tactical-coverage", "pass-history"):
+            stage.add_argument("--lombok",type=Path)
+            stage.add_argument("--first-block",type=int,required=True)
+            stage.add_argument("--blocks",type=int,required=True)
+            stage.add_argument("--seed",type=int,default=202611201930)
+        if name == "pass-history":
+            stage.add_argument("--sessions",type=int,default=3)
+        if name == "smoke":
+            stage.add_argument("--mode",choices=("NATIVE","ALTERNATE"),required=True)
+            stage.add_argument("--start",type=int,default=0)
+            stage.add_argument("--episodes",type=int,default=6)
+            stage.add_argument("--ticks",type=int,default=750)
+            stage.add_argument("--lombok",type=Path)
+
     train = groups.add_parser("train", help="Train with the unmodified upstream recipe")
     train.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     train.add_argument("--output", type=Path, required=True, help="New training stage directory")
@@ -156,6 +216,56 @@ def dispatch(argv=None):
     if args.command == "ablate-v2":
         from .ablations import run
         return run(args.baseline, args.output, args.plan)
+    if args.command == "coordination":
+        output = resolve_path(args.output)
+        if args.action == "prepare":
+            from .coordination import prepare, review_examples
+            output.mkdir(parents=True,exist_ok=False)
+            dataset = dataset_path(args.dataset)
+            ledger = prepare(dataset,output)
+            examples = review_examples(dataset,output)
+            return {"events":len(ledger),"review_examples":len(examples)}
+        if args.action == "extract":
+            from .coordination import extract
+            return extract(dataset_path(args.dataset),resolve_path(args.baseline),output)
+        if args.action == "fit":
+            from .receiver_probe import fit
+            return fit(output)
+        if args.action == "shadow":
+            from .coordination_shadow import score_shadow
+            return score_shadow(resolve_path(args.baseline),output,args.state_anchor)
+        if args.action == "passing":
+            from .passing_experiment import run
+            return run(output,args.baseline,args.heads,args.lombok,args.first_block,args.blocks,args.native_repeat)
+        if args.action == "audit-passing":
+            from .passing_experiment import analyze
+            return analyze(output)
+        if args.action == "collect-outcomes":
+            from .outcome_training import collect
+            return collect(output,args.first_block,args.blocks,args.repeats,args.defenders,args.lombok)
+        if args.action == "fit-outcomes":
+            from .outcome_training import fit
+            return fit(args.dataset,args.baseline,output)
+        if args.action == "evaluate-outcomes":
+            from .outcome_training import evaluate
+            return evaluate(output,args.dataset,args.baseline,args.heads,args.lombok,args.first_block,args.blocks)
+        if args.action == "tactical-coverage":
+            from .tactical_study import run_coverage
+            return run_coverage(output,args.first_block,args.blocks,args.seed,args.lombok)
+        if args.action == "audit-tactical":
+            from .tactical_study import audit
+            return audit(output)
+        if args.action == "pass-history":
+            from .pass_history_study import run as run_pass_history
+            return run_pass_history(output,args.first_block,args.blocks,args.seed,args.sessions,args.lombok)
+        if args.action == "audit-pass-history":
+            from .pass_history_study import audit as audit_pass_history
+            return audit_pass_history(output)
+        from .coordination_sim import inspect_smoke, smoke
+        if args.action == "audit-smoke":
+            return {"trials":len(inspect_smoke(output))}
+        return smoke(output,args.mode,args.start,args.episodes,args.ticks,
+                     resolve_path(args.lombok) if args.lombok else None)
     if args.command == "train":
         from .training import train
         return train(config=resolve_path(args.config), output=resolve_path(args.output), steps=args.steps, warmup=args.warmup,

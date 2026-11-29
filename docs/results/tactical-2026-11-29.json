@@ -1,0 +1,670 @@
+{
+  "layouts": 2400,
+  "simulator_sessions": 60,
+  "rollouts": 14400,
+  "arms": {
+    "native": {
+      "eligible": 413,
+      "launches": 294,
+      "completions": 278,
+      "changed": 0,
+      "changed_launched": 0,
+      "changed_completed": 0,
+      "same_candidates_on_changed_starts": 0,
+      "changed_outcomes": {},
+      "response_status": {
+        "native": 413
+      },
+      "accepted_latency_ms_p50_p95": null,
+      "missed_ai_ticks": 0,
+      "shot": 255,
+      "same_possession_shot": 255,
+      "turnover": 588,
+      "opponent_shot": 56,
+      "team_control_last_500ms": 426
+    },
+    "native_repeat": {
+      "eligible": 420,
+      "launches": 299,
+      "completions": 283,
+      "changed": 0,
+      "changed_launched": 0,
+      "changed_completed": 0,
+      "same_candidates_on_changed_starts": 0,
+      "changed_outcomes": {},
+      "response_status": {
+        "native": 420
+      },
+      "accepted_latency_ms_p50_p95": null,
+      "missed_ai_ticks": 0,
+      "shot": 257,
+      "same_possession_shot": 256,
+      "turnover": 628,
+      "opponent_shot": 63,
+      "team_control_last_500ms": 434
+    },
+    "uniform": {
+      "eligible": 442,
+      "launches": 275,
+      "completions": 262,
+      "changed": 220,
+      "changed_launched": 116,
+      "changed_completed": 112,
+      "same_candidates_on_changed_starts": 139,
+      "changed_outcomes": {
+        "controlled_reception": 101,
+        "retargeted_or_aborted": 68,
+        "one_touch": 11,
+        "aborted": 14,
+        "other_robot_kicked_first": 22,
+        "unresolved": 3,
+        "other_teammate_or_sender": 1
+      },
+      "response_status": {
+        "uniform": 442
+      },
+      "accepted_latency_ms_p50_p95": null,
+      "missed_ai_ticks": 0,
+      "shot": 234,
+      "same_possession_shot": 234,
+      "turnover": 624,
+      "opponent_shot": 50,
+      "team_control_last_500ms": 425
+    },
+    "raw": {
+      "eligible": 415,
+      "launches": 272,
+      "completions": 264,
+      "changed": 36,
+      "changed_launched": 14,
+      "changed_completed": 14,
+      "same_candidates_on_changed_starts": 23,
+      "changed_outcomes": {
+        "controlled_reception": 12,
+        "retargeted_or_aborted": 13,
+        "one_touch": 2,
+        "other_robot_kicked_first": 6,
+        "aborted": 3
+      },
+      "response_status": {
+        "native_fallback_deadline": 23,
+        "policy_native": 356,
+        "policy_override": 36
+      },
+      "accepted_latency_ms_p50_p95": [
+        2.3091,
+        2.646515
+      ],
+      "missed_ai_ticks": 0,
+      "shot": 235,
+      "same_possession_shot": 235,
+      "turnover": 615,
+      "opponent_shot": 55,
+      "team_control_last_500ms": 423
+    },
+    "random": {
+      "eligible": 411,
+      "launches": 300,
+      "completions": 277,
+      "changed": 54,
+      "changed_launched": 42,
+      "changed_completed": 37,
+      "same_candidates_on_changed_starts": 38,
+      "changed_outcomes": {
+        "controlled_reception": 35,
+        "retargeted_or_aborted": 7,
+        "unresolved": 1,
+        "other_robot_kicked_first": 3,
+        "aborted": 2,
+        "other_teammate_or_sender": 4,
+        "one_touch": 2
+      },
+      "response_status": {
+        "policy_native": 340,
+        "policy_override": 54,
+        "native_fallback_deadline": 17
+      },
+      "accepted_latency_ms_p50_p95": [
+        3.2646,
+        3.6219849999999996
+      ],
+      "missed_ai_ticks": 0,
+      "shot": 246,
+      "same_possession_shot": 246,
+      "turnover": 617,
+      "opponent_shot": 68,
+      "team_control_last_500ms": 415
+    },
+    "pretrained": {
+      "eligible": 435,
+      "launches": 316,
+      "completions": 305,
+      "changed": 64,
+      "changed_launched": 47,
+      "changed_completed": 46,
+      "same_candidates_on_changed_starts": 41,
+      "changed_outcomes": {
+        "controlled_reception": 46,
+        "retargeted_or_aborted": 12,
+        "other_robot_kicked_first": 3,
+        "aborted": 2,
+        "other_impulse": 1
+      },
+      "response_status": {
+        "policy_native": 346,
+        "policy_override": 64,
+        "native_fallback_deadline": 25
+      },
+      "accepted_latency_ms_p50_p95": [
+        3.26675,
+        3.584375
+      ],
+      "missed_ai_ticks": 0,
+      "shot": 275,
+      "same_possession_shot": 275,
+      "turnover": 617,
+      "opponent_shot": 54,
+      "team_control_last_500ms": 412
+    }
+  },
+  "paired": {
+    "native_repeat_vs_native": {
+      "shot": {
+        "delta_per_start": 0.0008333333333333334,
+        "session_ci95": [
+          -0.009583333333333333,
+          0.010843749999999848
+        ],
+        "positive_sessions": 18,
+        "negative_sessions": 23
+      },
+      "same_possession_shot": {
+        "delta_per_start": 0.0004166666666666667,
+        "session_ci95": [
+          -0.01,
+          0.010833333333333334
+        ],
+        "positive_sessions": 18,
+        "negative_sessions": 23
+      },
+      "turnover": {
+        "delta_per_start": 0.016666666666666666,
+        "session_ci95": [
+          0.0,
+          0.03333333333333333
+        ],
+        "positive_sessions": 33,
+        "negative_sessions": 16
+      },
+      "opponent_shot": {
+        "delta_per_start": 0.002916666666666667,
+        "session_ci95": [
+          -0.005416666666666667,
+          0.01125
+        ],
+        "positive_sessions": 25,
+        "negative_sessions": 16
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": 0.0033333333333333335,
+        "session_ci95": [
+          -0.017083333333333332,
+          0.022916666666666665
+        ],
+        "positive_sessions": 28,
+        "negative_sessions": 26
+      }
+    },
+    "uniform_vs_native": {
+      "shot": {
+        "delta_per_start": -0.00875,
+        "session_ci95": [
+          -0.020416666666666666,
+          0.0025
+        ],
+        "positive_sessions": 21,
+        "negative_sessions": 28
+      },
+      "same_possession_shot": {
+        "delta_per_start": -0.00875,
+        "session_ci95": [
+          -0.020416666666666666,
+          0.0025
+        ],
+        "positive_sessions": 21,
+        "negative_sessions": 28
+      },
+      "turnover": {
+        "delta_per_start": 0.015,
+        "session_ci95": [
+          0.0004166666666666667,
+          0.029583333333333333
+        ],
+        "positive_sessions": 28,
+        "negative_sessions": 18
+      },
+      "opponent_shot": {
+        "delta_per_start": -0.0025,
+        "session_ci95": [
+          -0.009583333333333333,
+          0.004166666666666667
+        ],
+        "positive_sessions": 14,
+        "negative_sessions": 18
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": -0.0004166666666666667,
+        "session_ci95": [
+          -0.019177083333333327,
+          0.01875
+        ],
+        "positive_sessions": 24,
+        "negative_sessions": 25
+      }
+    },
+    "raw_vs_native": {
+      "shot": {
+        "delta_per_start": -0.008333333333333333,
+        "session_ci95": [
+          -0.020833333333333332,
+          0.003760416666666515
+        ],
+        "positive_sessions": 22,
+        "negative_sessions": 24
+      },
+      "same_possession_shot": {
+        "delta_per_start": -0.008333333333333333,
+        "session_ci95": [
+          -0.020833333333333332,
+          0.003760416666666515
+        ],
+        "positive_sessions": 22,
+        "negative_sessions": 24
+      },
+      "turnover": {
+        "delta_per_start": 0.01125,
+        "session_ci95": [
+          -0.0025,
+          0.025
+        ],
+        "positive_sessions": 30,
+        "negative_sessions": 18
+      },
+      "opponent_shot": {
+        "delta_per_start": -0.0004166666666666667,
+        "session_ci95": [
+          -0.008333333333333333,
+          0.0075
+        ],
+        "positive_sessions": 22,
+        "negative_sessions": 20
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": -0.00125,
+        "session_ci95": [
+          -0.019166666666666665,
+          0.01625
+        ],
+        "positive_sessions": 23,
+        "negative_sessions": 32
+      }
+    },
+    "random_vs_native": {
+      "shot": {
+        "delta_per_start": -0.00375,
+        "session_ci95": [
+          -0.016666666666666666,
+          0.009583333333333333
+        ],
+        "positive_sessions": 20,
+        "negative_sessions": 28
+      },
+      "same_possession_shot": {
+        "delta_per_start": -0.00375,
+        "session_ci95": [
+          -0.016666666666666666,
+          0.009583333333333333
+        ],
+        "positive_sessions": 20,
+        "negative_sessions": 28
+      },
+      "turnover": {
+        "delta_per_start": 0.012083333333333333,
+        "session_ci95": [
+          -0.0025,
+          0.02666666666666667
+        ],
+        "positive_sessions": 27,
+        "negative_sessions": 20
+      },
+      "opponent_shot": {
+        "delta_per_start": 0.005,
+        "session_ci95": [
+          -0.0020833333333333333,
+          0.011666666666666667
+        ],
+        "positive_sessions": 26,
+        "negative_sessions": 13
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": -0.004583333333333333,
+        "session_ci95": [
+          -0.022083333333333333,
+          0.01375
+        ],
+        "positive_sessions": 19,
+        "negative_sessions": 27
+      }
+    },
+    "pretrained_vs_native": {
+      "shot": {
+        "delta_per_start": 0.008333333333333333,
+        "session_ci95": [
+          -0.00542708333333333,
+          0.021666666666666667
+        ],
+        "positive_sessions": 25,
+        "negative_sessions": 19
+      },
+      "same_possession_shot": {
+        "delta_per_start": 0.008333333333333333,
+        "session_ci95": [
+          -0.00542708333333333,
+          0.021666666666666667
+        ],
+        "positive_sessions": 25,
+        "negative_sessions": 19
+      },
+      "turnover": {
+        "delta_per_start": 0.012083333333333333,
+        "session_ci95": [
+          -0.00375,
+          0.027916666666666666
+        ],
+        "positive_sessions": 31,
+        "negative_sessions": 23
+      },
+      "opponent_shot": {
+        "delta_per_start": -0.0008333333333333334,
+        "session_ci95": [
+          -0.00875,
+          0.0075
+        ],
+        "positive_sessions": 19,
+        "negative_sessions": 21
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": -0.005833333333333334,
+        "session_ci95": [
+          -0.024583333333333332,
+          0.012916666666666667
+        ],
+        "positive_sessions": 25,
+        "negative_sessions": 28
+      }
+    },
+    "pretrained_vs_both_native": {
+      "shot": {
+        "delta_per_start": 0.007916666666666667,
+        "session_ci95": [
+          -0.003958333333333334,
+          0.019583333333333335
+        ],
+        "positive_sessions": 30,
+        "negative_sessions": 19
+      },
+      "same_possession_shot": {
+        "delta_per_start": 0.008125,
+        "session_ci95": [
+          -0.00375,
+          0.019791666666666666
+        ],
+        "positive_sessions": 31,
+        "negative_sessions": 19
+      },
+      "turnover": {
+        "delta_per_start": 0.00375,
+        "session_ci95": [
+          -0.010625,
+          0.018958333333333334
+        ],
+        "positive_sessions": 28,
+        "negative_sessions": 28
+      },
+      "opponent_shot": {
+        "delta_per_start": -0.0022916666666666667,
+        "session_ci95": [
+          -0.008541666666666666,
+          0.004375
+        ],
+        "positive_sessions": 18,
+        "negative_sessions": 26
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": -0.0075,
+        "session_ci95": [
+          -0.02188020833333333,
+          0.006666666666666667
+        ],
+        "positive_sessions": 23,
+        "negative_sessions": 34
+      }
+    },
+    "pretrained_vs_random_encoder": {
+      "shot": {
+        "delta_per_start": 0.012083333333333333,
+        "session_ci95": [
+          0.0004166666666666667,
+          0.024166666666666666
+        ],
+        "positive_sessions": 30,
+        "negative_sessions": 19
+      },
+      "same_possession_shot": {
+        "delta_per_start": 0.012083333333333333,
+        "session_ci95": [
+          0.0004166666666666667,
+          0.024166666666666666
+        ],
+        "positive_sessions": 30,
+        "negative_sessions": 19
+      },
+      "turnover": {
+        "delta_per_start": 0.0,
+        "session_ci95": [
+          -0.015416666666666667,
+          0.015833333333333335
+        ],
+        "positive_sessions": 26,
+        "negative_sessions": 24
+      },
+      "opponent_shot": {
+        "delta_per_start": -0.005833333333333334,
+        "session_ci95": [
+          -0.014166666666666666,
+          0.0020833333333333333
+        ],
+        "positive_sessions": 16,
+        "negative_sessions": 24
+      },
+      "team_control_last_500ms": {
+        "delta_per_start": -0.00125,
+        "session_ci95": [
+          -0.019166666666666665,
+          0.01625
+        ],
+        "positive_sessions": 28,
+        "negative_sessions": 29
+      }
+    }
+  },
+  "by_family": {
+    "crowded_flank": {
+      "starts_per_arm": 240,
+      "native": {
+        "eligible": 24,
+        "shots": 0,
+        "turnovers": 37
+      },
+      "native_repeat": {
+        "eligible": 16,
+        "shots": 0,
+        "turnovers": 35
+      },
+      "uniform": {
+        "eligible": 25,
+        "shots": 1,
+        "turnovers": 29
+      },
+      "raw": {
+        "eligible": 23,
+        "shots": 1,
+        "turnovers": 36
+      },
+      "random": {
+        "eligible": 25,
+        "shots": 0,
+        "turnovers": 35
+      },
+      "pretrained": {
+        "eligible": 21,
+        "shots": 0,
+        "turnovers": 38
+      }
+    },
+    "legacy": {
+      "starts_per_arm": 960,
+      "native": {
+        "eligible": 298,
+        "shots": 247,
+        "turnovers": 170
+      },
+      "native_repeat": {
+        "eligible": 311,
+        "shots": 246,
+        "turnovers": 191
+      },
+      "uniform": {
+        "eligible": 312,
+        "shots": 221,
+        "turnovers": 194
+      },
+      "raw": {
+        "eligible": 300,
+        "shots": 219,
+        "turnovers": 176
+      },
+      "random": {
+        "eligible": 280,
+        "shots": 237,
+        "turnovers": 193
+      },
+      "pretrained": {
+        "eligible": 314,
+        "shots": 261,
+        "turnovers": 186
+      }
+    },
+    "moving_support": {
+      "starts_per_arm": 480,
+      "native": {
+        "eligible": 25,
+        "shots": 2,
+        "turnovers": 187
+      },
+      "native_repeat": {
+        "eligible": 29,
+        "shots": 4,
+        "turnovers": 188
+      },
+      "uniform": {
+        "eligible": 28,
+        "shots": 4,
+        "turnovers": 194
+      },
+      "raw": {
+        "eligible": 24,
+        "shots": 3,
+        "turnovers": 192
+      },
+      "random": {
+        "eligible": 33,
+        "shots": 3,
+        "turnovers": 189
+      },
+      "pretrained": {
+        "eligible": 30,
+        "shots": 6,
+        "turnovers": 182
+      }
+    },
+    "pressed_center": {
+      "starts_per_arm": 240,
+      "native": {
+        "eligible": 42,
+        "shots": 0,
+        "turnovers": 58
+      },
+      "native_repeat": {
+        "eligible": 40,
+        "shots": 0,
+        "turnovers": 71
+      },
+      "uniform": {
+        "eligible": 48,
+        "shots": 0,
+        "turnovers": 64
+      },
+      "raw": {
+        "eligible": 37,
+        "shots": 1,
+        "turnovers": 71
+      },
+      "random": {
+        "eligible": 46,
+        "shots": 0,
+        "turnovers": 68
+      },
+      "pretrained": {
+        "eligible": 44,
+        "shots": 0,
+        "turnovers": 78
+      }
+    },
+    "wide_progression": {
+      "starts_per_arm": 480,
+      "native": {
+        "eligible": 24,
+        "shots": 6,
+        "turnovers": 136
+      },
+      "native_repeat": {
+        "eligible": 24,
+        "shots": 7,
+        "turnovers": 143
+      },
+      "uniform": {
+        "eligible": 29,
+        "shots": 8,
+        "turnovers": 143
+      },
+      "raw": {
+        "eligible": 31,
+        "shots": 11,
+        "turnovers": 140
+      },
+      "random": {
+        "eligible": 27,
+        "shots": 6,
+        "turnovers": 132
+      },
+      "pretrained": {
+        "eligible": 26,
+        "shots": 8,
+        "turnovers": 133
+      }
+    }
+  },
+  "both_native_eligible": 277,
+  "native_repeats_same_candidates": 266
+}

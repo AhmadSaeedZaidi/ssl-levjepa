@@ -56,6 +56,32 @@ def summarize_smoke(sources):
     return {"episodes": len(runs), "means_by_division_and_play": means, "per_episode": runs, "embedded_latency": latency}
 
 
+def fixed_play_contrasts(rows):
+    """Describe the fixed-play smoke across balanced arenas with episode-level bootstrap intervals."""
+    fields = ("shots", "possession_share", "team_path_m", "team_width_m", "team_lateral_centroid_m")
+    cohorts = defaultdict(list)
+    for row in rows:
+        cohorts[row["division"], row["play"]].append([row[key] for key in fields])
+    divisions = ("DIV_A", "DIV_B")
+    if len(rows) != 50 or any(len(cohorts[division, play]) < 2 for division in divisions for play in range(6)):
+        raise ValueError("Fixed-play contrasts require the 50-episode, two-arena smoke")
+    rng = np.random.default_rng(150050)
+    means, draws = {}, {}
+    for key, values in cohorts.items():
+        values = np.asarray(values)
+        means[key] = values.mean(axis=0)
+        draws[key] = values[rng.integers(len(values), size=(4000, len(values)))].mean(axis=1)
+    contrasts = {}
+    for play in range(1, 6):
+        effect = np.mean([means[division, play] - means[division, 0] for division in divisions], axis=0)
+        sampled = np.mean([draws[division, play] - draws[division, 0] for division in divisions], axis=0)
+        intervals = np.quantile(sampled, [.025, .975], axis=0).T.tolist()
+        contrasts[str(play)] = {field: {"delta_vs_native": float(effect[index]), "episode_ci95": intervals[index]}
+                                for index, field in enumerate(fields)}
+    return {"scope": "Equal arena weights. Episodes resampled within arena and play. Intervals are descriptive within the smoke.",
+            "draws": 4000, "contrasts": contrasts}
+
+
 def exploration_plan():
     """Separate entire simulator sessions, with every requested configuration in each split."""
     for split, base, sessions, episodes in (("train", 70000, 2, 10), ("validation", 75000, 1, 8)):
@@ -112,6 +138,8 @@ def main():
     args = parser.parse_args()
     if args.command == "smoke":
         result = summarize_smoke(args.sources)
+        if result["episodes"] == 50:
+            result["fixed_play_contrasts"] = fixed_play_contrasts(result["per_episode"])
         write_json(args.output, result)
         print({key: value for key, value in result.items() if key != "per_episode"})
     else:

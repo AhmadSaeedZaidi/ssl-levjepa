@@ -26,8 +26,10 @@ def replace_one(source, old, new):
     return source.replace(old,new,1)
 
 
-def compile_overlay(output, lombok=None):
-    _prepare_runtime()
+def compile_overlay(output, lombok=None, *, support=False, java="java", prepare_runtime=True, stable_bot_id_hash=False,
+                    seeded_pathfinder=False, ordered_pass_sampling=False):
+    if prepare_runtime:
+        _prepare_runtime()
     sources = output/"overlay_sources"
     sources.mkdir(exist_ok=True)
     classes = output/"classes"
@@ -126,6 +128,29 @@ def compile_overlay(output, lombok=None):
     }
 
 \tprivate RatedPass selectPass(List<RatedPass> passes, RatedPass oldPass)""".lstrip("\n"))
+    if support:
+        support_play = native_source("pandora/plays/match/SupportPlay.java")
+        support_play = replace_one(support_play, "\t\tfor (var role : findRoles(SupportRole.class))",
+            "\t\tssl.levjepa.SupportTrial.prepare(getAiFrame().getBaseAiFrame(), "
+            "findRoles(SupportRole.class).stream().map(ARole::getBotID).toList());\n"
+            "\t\tfor (var role : findRoles(SupportRole.class))")
+        edits["SupportPlay.java"] = replace_one(support_play, "role.setTarget(target);",
+            "role.setTarget(ssl.levjepa.SupportTrial.apply(getAiFrame().getBaseAiFrame(), role.getBotID(), target));")
+    if stable_bot_id_hash:
+        source = "modules/common/src/main/java/edu/tigers/sumatra/ids/BotID.java"
+        bot_id = _run(["git", "show", f"{SUMATRA_COMMIT}:{source}"], cwd=SUMATRA_SOURCE, capture_output=True).stdout
+        edits["BotID.java"] = replace_one(bot_id, "teamColor.hashCode()", "teamColor.ordinal()")
+    if seeded_pathfinder:
+        source = "modules/sumatra-pathfinder/src/main/java/edu/tigers/sumatra/pathfinder/subdestgen/SubDestRndGenerator.java"
+        generator = _run(["git", "show", f"{SUMATRA_COMMIT}:{source}"], cwd=SUMATRA_SOURCE, capture_output=True).stdout
+        edits["SubDestRndGenerator.java"] = replace_one(generator, "new Random()", "new Random(20261130L)")
+    if ordered_pass_sampling:
+        generator = native_source("metis/pass/PassGenerator.java")
+        edits["PassGenerator.java"] = replace_one(generator, "return consideredBots.stream()",
+                                                   "return consideredBots.stream().sorted(BotID.getComparator())")
+        calc = native_source("metis/pass/PassGenerationCalc.java")
+        edits["PassGenerationCalc.java"] = replace_one(calc, "kickOrigins.get().values().stream()",
+                "kickOrigins.get().values().stream().sorted(java.util.Comparator.comparing(KickOrigin::getShooter))")
     emitted = []
     for filename, code in edits.items():
         path = sources/filename
@@ -135,7 +160,12 @@ def compile_overlay(output, lombok=None):
     cp = os.pathsep.join(str(p) for p in [*jars,lombok])
     input_files = [*emitted,JAVA_SOURCE,*(JAVA_DIR/name for name in
                   ("ReceiverTrial.java","CoordinationSmoke.java","ControlledPass.java","PassingPolicy.java","TacticalStarts.java"))]
-    _run(["java","--add-modules","jdk.unsupported","-m","jdk.compiler/com.sun.tools.javac.Main",
+    if support:
+        input_files.extend(JAVA_DIR / name for name in ("SupportTrial.java", "SupportPolicy.java", "SupportResetProbe.java",
+                                                      "NativeOnnxScorer.java", "SupportFeatures.java", "DeadlineSupportPolicy.java"))
+    preview = ["--enable-preview", "--release", "21"] if support else []
+    _run([str(java),"--add-modules","jdk.unsupported","-m","jdk.compiler/com.sun.tools.javac.Main",
+          *preview,
           "-cp",cp,"-processorpath",str(lombok),
           "-processor","lombok.launch.AnnotationProcessorHider$AnnotationProcessor","-d",str(classes),
           *map(str,input_files)])

@@ -1,0 +1,448 @@
+{
+  "schema": "ac-ejepa-stage1-results-v1",
+  "date": "2026-12-01",
+  "experiment_completed": true,
+  "gate1_pass": false,
+  "scope": "Structured-state pretraining and frozen validation probes; no demonstrated live tactical superiority",
+  "config": {
+    "seeds": [
+      11,
+      29,
+      47
+    ],
+    "epochs": 12,
+    "batch_size": 24,
+    "optimizer_steps_per_seed": 38400,
+    "windows_per_episode": 8,
+    "bf16": true,
+    "compile_backend": "aot_eager",
+    "gpu": "RTX 3060 12GB",
+    "torch_measured": "2.10.0+cu128",
+    "input_frames": 16,
+    "sampling_hz": 20,
+    "encoder_width": 192,
+    "forecast_horizons_ms": [
+      250,
+      500,
+      1000
+    ]
+  },
+  "data": {
+    "episodes": 12000,
+    "layouts": 6000,
+    "sessions": 100,
+    "train_episodes": 9600,
+    "validation_episodes": 1200,
+    "test_episodes": 1200,
+    "probe_windows_per_episode": 1,
+    "validation_shot_positives": 32,
+    "reported_metrics_split": "validation"
+  },
+  "pretrained": [
+    {
+      "seed": 11,
+      "ball_rmse_m": 0.9454205939101228,
+      "shot_log_loss": 0.08522056461996257,
+      "lane_rmse_m": 0.025490768432759554,
+      "effective_rank": 29.690275192260742,
+      "minimum_std": 0.6561411023139954,
+      "train_seconds": 1071.3485901000095,
+      "probe_seconds": 58.030463900009636,
+      "train_windows_per_second": 916.1668345659479,
+      "train_windows": 921600,
+      "peak_reserved_bytes": 111149056
+    },
+    {
+      "seed": 29,
+      "ball_rmse_m": 0.9516991652638852,
+      "shot_log_loss": 0.08501157239416429,
+      "lane_rmse_m": 0.025190536396209627,
+      "effective_rank": 29.246414184570312,
+      "minimum_std": 0.6412324905395508,
+      "train_seconds": 1093.7780579000246,
+      "probe_seconds": 52.053061400016304,
+      "train_windows_per_second": 898.1881777899887,
+      "train_windows": 921600,
+      "peak_reserved_bytes": 111149056
+    },
+    {
+      "seed": 47,
+      "ball_rmse_m": 0.9633802336311251,
+      "shot_log_loss": 0.08891724449056454,
+      "lane_rmse_m": 0.025422788917640236,
+      "effective_rank": 28.6271915435791,
+      "minimum_std": 0.6987606287002563,
+      "train_seconds": 1085.8884600000456,
+      "probe_seconds": 50.73028550000163,
+      "train_windows_per_second": 903.3809778561928,
+      "train_windows": 921600,
+      "peak_reserved_bytes": 111149056
+    }
+  ],
+  "gate1_criteria": {
+    "minimum_dim_std_exclusive": 0.8,
+    "effective_rank_over_width_exclusive": 0.8,
+    "ball_1s_rmse_m_max": 0.85,
+    "same_cohort_shot_log_loss_and_lane_rmse": "strictly lower"
+  },
+  "gate1_checks_by_seed": {
+    "11": {
+      "minimum_dim_std": false,
+      "effective_rank_fraction": false,
+      "ball_1s_rmse": false,
+      "shot_log_loss_improved": false,
+      "lane_rmse_improved": true,
+      "full_probe": true,
+      "peak_vram": true
+    },
+    "29": {
+      "minimum_dim_std": false,
+      "effective_rank_fraction": false,
+      "ball_1s_rmse": false,
+      "shot_log_loss_improved": false,
+      "lane_rmse_improved": true,
+      "full_probe": true,
+      "peak_vram": true
+    },
+    "47": {
+      "minimum_dim_std": false,
+      "effective_rank_fraction": false,
+      "ball_1s_rmse": false,
+      "shot_log_loss_improved": false,
+      "lane_rmse_improved": true,
+      "full_probe": true,
+      "peak_vram": true
+    }
+  },
+  "kinematic_frozen_probe_control": {
+    "shot": {
+      "n": 1200,
+      "positives": 32,
+      "log_loss": 0.07795115165783725,
+      "brier": 0.0219566198783066
+    },
+    "lane_rmse_m": 0.025624994931325987
+  },
+  "random_initialization_controls": {
+    "11": {
+      "forecast_ball_1s_rmse_m": 1.0273959633064722,
+      "frozen_probes": {
+        "shot": {
+          "n": 1200,
+          "positives": 32,
+          "log_loss": 0.08759961146074575,
+          "brier": 0.023968957098391218
+        },
+        "lane_rmse_m": 0.02610890818522461
+      },
+      "context_ball_latent": {
+        "min_dim_std": 0.20774032175540924,
+        "median_dim_std": 0.5619624853134155,
+        "effective_rank": 12.263998985290527,
+        "width": 192
+      }
+    },
+    "29": {
+      "forecast_ball_1s_rmse_m": 1.0305377386470478,
+      "frozen_probes": {
+        "shot": {
+          "n": 1200,
+          "positives": 32,
+          "log_loss": 0.08620803318055159,
+          "brier": 0.023170210492134552
+        },
+        "lane_rmse_m": 0.025961764934513604
+      },
+      "context_ball_latent": {
+        "min_dim_std": 0.20362596213817596,
+        "median_dim_std": 0.4869418740272522,
+        "effective_rank": 12.797887802124023,
+        "width": 192
+      }
+    },
+    "47": {
+      "forecast_ball_1s_rmse_m": 1.0229603390589612,
+      "frozen_probes": {
+        "shot": {
+          "n": 1200,
+          "positives": 32,
+          "log_loss": 0.08447473301909798,
+          "brier": 0.02298388200568009
+        },
+        "lane_rmse_m": 0.026281757988452396
+      },
+      "context_ball_latent": {
+        "min_dim_std": 0.22391870617866516,
+        "median_dim_std": 0.5263745188713074,
+        "effective_rank": 13.262214660644531,
+        "width": 192
+      }
+    }
+  },
+  "causal_forecast_diagnostics": {
+    "all": {
+      "episodes": 1200,
+      "models": {
+        "pretrained11": {
+          "xy_rmse_m": 0.9454205939101228,
+          "mean_xy_distance_error_m": 0.6912328050526124
+        },
+        "pretrained29": {
+          "xy_rmse_m": 0.9516991652638852,
+          "mean_xy_distance_error_m": 0.6980824210476458
+        },
+        "pretrained47": {
+          "xy_rmse_m": 0.9633802336311251,
+          "mean_xy_distance_error_m": 0.70204265583388
+        },
+        "random11": {
+          "xy_rmse_m": 1.0273959633064722,
+          "mean_xy_distance_error_m": 0.7879574451510835
+        },
+        "random29": {
+          "xy_rmse_m": 1.0305377386470478,
+          "mean_xy_distance_error_m": 0.7939747193771963
+        },
+        "random47": {
+          "xy_rmse_m": 1.0229603390589612,
+          "mean_xy_distance_error_m": 0.7823064774072906
+        },
+        "persistence": {
+          "xy_rmse_m": 1.2059199745125733,
+          "mean_xy_distance_error_m": 0.812092862584999
+        },
+        "constant_velocity": {
+          "xy_rmse_m": 1.3185419159577074,
+          "mean_xy_distance_error_m": 0.8656241586549754
+        }
+      }
+    },
+    "stationary_le_0.1_mps": {
+      "episodes": 696,
+      "models": {
+        "pretrained11": {
+          "xy_rmse_m": 0.8933578923864239,
+          "mean_xy_distance_error_m": 0.6481345869988294
+        },
+        "pretrained29": {
+          "xy_rmse_m": 0.8994265836600253,
+          "mean_xy_distance_error_m": 0.6571484715696914
+        },
+        "pretrained47": {
+          "xy_rmse_m": 0.9121834632709729,
+          "mean_xy_distance_error_m": 0.6569853283734981
+        },
+        "random11": {
+          "xy_rmse_m": 0.9656246281450678,
+          "mean_xy_distance_error_m": 0.7284327332629997
+        },
+        "random29": {
+          "xy_rmse_m": 0.9606417213096488,
+          "mean_xy_distance_error_m": 0.7252685680355654
+        },
+        "random47": {
+          "xy_rmse_m": 0.9593480018205215,
+          "mean_xy_distance_error_m": 0.721382790307603
+        },
+        "persistence": {
+          "xy_rmse_m": 1.0141099067962323,
+          "mean_xy_distance_error_m": 0.696227807893865
+        },
+        "constant_velocity": {
+          "xy_rmse_m": 1.0144104249399408,
+          "mean_xy_distance_error_m": 0.6972766216009701
+        }
+      }
+    },
+    "slow_0.1_to_1_mps": {
+      "episodes": 385,
+      "models": {
+        "pretrained11": {
+          "xy_rmse_m": 0.8604244721662708,
+          "mean_xy_distance_error_m": 0.6553859782363897
+        },
+        "pretrained29": {
+          "xy_rmse_m": 0.8449974119757171,
+          "mean_xy_distance_error_m": 0.6482676275379295
+        },
+        "pretrained47": {
+          "xy_rmse_m": 0.8538873076787081,
+          "mean_xy_distance_error_m": 0.6422451999989849
+        },
+        "random11": {
+          "xy_rmse_m": 0.935268738699779,
+          "mean_xy_distance_error_m": 0.7357519720566039
+        },
+        "random29": {
+          "xy_rmse_m": 0.9661472591212728,
+          "mean_xy_distance_error_m": 0.7680834986282881
+        },
+        "random47": {
+          "xy_rmse_m": 0.9450610681705309,
+          "mean_xy_distance_error_m": 0.7404201852699648
+        },
+        "persistence": {
+          "xy_rmse_m": 0.9078143940486213,
+          "mean_xy_distance_error_m": 0.6429781072364839
+        },
+        "constant_velocity": {
+          "xy_rmse_m": 0.9858856211101475,
+          "mean_xy_distance_error_m": 0.7724689272808657
+        }
+      }
+    },
+    "fast_gt_1_mps": {
+      "episodes": 119,
+      "models": {
+        "pretrained11": {
+          "xy_rmse_m": 1.3965368059786625,
+          "mean_xy_distance_error_m": 1.0592780831171387
+        },
+        "pretrained29": {
+          "xy_rmse_m": 1.4463450528999426,
+          "mean_xy_distance_error_m": 1.0986599364921594
+        },
+        "pretrained47": {
+          "xy_rmse_m": 1.460638901319924,
+          "mean_xy_distance_error_m": 1.1590335836394303
+        },
+        "random11": {
+          "xy_rmse_m": 1.5364175980169306,
+          "mean_xy_distance_error_m": 1.3050020385584862
+        },
+        "random29": {
+          "xy_rmse_m": 1.513923065285658,
+          "mean_xy_distance_error_m": 1.2795848145209339
+        },
+        "random47": {
+          "xy_rmse_m": 1.5099550496719354,
+          "mean_xy_distance_error_m": 1.2741477269388284
+        },
+        "persistence": {
+          "xy_rmse_m": 2.4460964278330124,
+          "mean_xy_distance_error_m": 2.03689335732624
+        },
+        "constant_velocity": {
+          "xy_rmse_m": 2.8928350659717985,
+          "mean_xy_distance_error_m": 2.151629619735816
+        }
+      }
+    },
+    "airborne_height_gt_0.05_m": {
+      "episodes": 49,
+      "models": {
+        "pretrained11": {
+          "xy_rmse_m": 1.6090405084499968,
+          "mean_xy_distance_error_m": 1.245506108730156
+        },
+        "pretrained29": {
+          "xy_rmse_m": 1.7082518832367948,
+          "mean_xy_distance_error_m": 1.3293601272065114
+        },
+        "pretrained47": {
+          "xy_rmse_m": 1.697399626779421,
+          "mean_xy_distance_error_m": 1.3836606975080608
+        },
+        "random11": {
+          "xy_rmse_m": 1.8291639114749074,
+          "mean_xy_distance_error_m": 1.6469735757996675
+        },
+        "random29": {
+          "xy_rmse_m": 1.8390558085790758,
+          "mean_xy_distance_error_m": 1.666552066099488
+        },
+        "random47": {
+          "xy_rmse_m": 1.8734433310933558,
+          "mean_xy_distance_error_m": 1.684537555572017
+        },
+        "persistence": {
+          "xy_rmse_m": 3.2281304871481495,
+          "mean_xy_distance_error_m": 2.959467389688097
+        },
+        "constant_velocity": {
+          "xy_rmse_m": 2.2999307800298845,
+          "mean_xy_distance_error_m": 1.4634680646485154
+        }
+      }
+    }
+  },
+  "development_qualification": {
+    "scheduled_layouts": 500,
+    "rollouts": 2500,
+    "registered_all_start_checks": {
+      "cohort_complete": true,
+      "cohort_parity": true,
+      "four_family_shot_balance": true,
+      "dummy_latency": true,
+      "independent_new_400_replication": true
+    },
+    "matched_eligible_layouts": 139,
+    "eligible_by_family": {
+      "open_midfield_transition": {
+        "eligible": 73,
+        "native_shot_starts": 12,
+        "native_same_possession_shot_starts": 12,
+        "native_turnover_starts": 27,
+        "scheduled": 190,
+        "retention_fraction": 0.38421052631578945
+      },
+      "wing_overload": {
+        "eligible": 14,
+        "native_shot_starts": 0,
+        "native_same_possession_shot_starts": 0,
+        "native_turnover_starts": 8,
+        "scheduled": 100,
+        "retention_fraction": 0.14
+      },
+      "central_press": {
+        "eligible": 45,
+        "native_shot_starts": 13,
+        "native_same_possession_shot_starts": 11,
+        "native_turnover_starts": 11,
+        "scheduled": 125,
+        "retention_fraction": 0.36
+      },
+      "set_piece_direct": {
+        "eligible": 7,
+        "native_shot_starts": 2,
+        "native_same_possession_shot_starts": 0,
+        "native_turnover_starts": 0,
+        "scheduled": 85,
+        "retention_fraction": 0.08235294117647059
+      }
+    },
+    "largest_eligible_native_shot_start_share": 0.48148148148148145,
+    "balanced_eligible_coverage_demonstrated": false,
+    "fourth_family": "set_piece_direct"
+  },
+  "latency": {
+    "dummy_starts": 200,
+    "dummy_p99_ms": 0.5235559999999992,
+    "dummy_deadline_fallbacks": 0,
+    "full_model_untrained_live_starts": 1,
+    "full_model_execution_ms": 6.9426,
+    "full_model_deadline_fallbacks": 1,
+    "full_model_latency_qualified": false
+  },
+  "training_wall_hours": 0.9030597522222443,
+  "gpu_enabled_training_plus_probe_wall_hours": 0.947730255222252,
+  "compute_accounting": "Wall-time accounting for GPU-enabled jobs, not an integrated GPU-utilization measurement.",
+  "tests_passed": 107,
+  "source_git_base": "096d41c9ce470bbdbfe8b320c4beddabc3d76113",
+  "final_checkpoint_sha256": {
+    "11": "cab0340e52c38aaea96350410a54a4a6165f96718eeba8f867289c67bd6f1ba0",
+    "29": "7e557938e8d615037066fdb518f103acccd124ae728f8eb634da6f50fe188f9e",
+    "47": "d2ce10f6d9e22eba27d0afde84ad607442ceb9596edfdbddf23dcbbcab22b7e8"
+  },
+  "limitations": [
+    "All three Stage-1 seeds fail the registered gate; Stage-2 production training has not started.",
+    "Probe improvements are not evidence of tactical superiority; three-seed spread is not a confidence interval.",
+    "Support testbed uses motionless real histories and 6v4 configurations; dynamic 6v6 match generalization is unestablished.",
+    "All-start shot balance does not establish balanced coverage after legal K5 filtering.",
+    "One full-model timing sample cannot certify tail latency; dummy latency excludes the full model.",
+    "Observed equal starting states do not imply deterministic futures; native-repeat controls remain necessary.",
+    "Pass attempts can be right-censored by the rollout horizon.",
+    "AutoRef OFF was observed; scoreboard goal acknowledgements are not a validated physical-goal endpoint."
+  ],
+  "artifacts": "Datasets, checkpoints, raw logs, detailed review report and machine paths remain local and are not included in Git."
+}

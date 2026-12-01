@@ -1,0 +1,220 @@
+"""Train the action-free Entity-JEPA on verified structured-state shards."""
+from argparse import ArgumentParser
+from contextlib import nullcontext
+import json
+import os
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import torch
+
+from .ac_ejepa import ActionFreeJEPA, CONTEXT, ema_momentum, pretraining_loss
+from .entity_data import FEATURES, HORIZON_TICKS, mirror_batch, paired_windows, verify_packed
+from .experiment import checksum, snapshot_sources, write_json
+
+SEEDS = (11, 29, 47)
+
+
+def latent_statistics(samples):
+    centered = samples.float() - samples.float().mean(0)
+    covariance = centered.T @ centered / max(1, len(samples) - 1)
+    eigenvalues = torch.linalg.eigvalsh(covariance).clamp_min(0)
+    weights = eigenvalues / eigenvalues.sum().clamp_min(1e-12)
+    rank = torch.exp(-(weights * weights.clamp_min(1e-12).log()).sum())
+    std = covariance.diagonal().clamp_min(0).sqrt()
+    return {"min_dim_std": std.min().item(), "median_dim_std": std.median().item(),
+            "effective_rank": rank.item(), "width": std.numel()}
+
+
+def batches(data, entries, batch_size, random, windows_per_episode, shuffle):
+    entries = list(entries)
+    if shuffle:
+        random.shuffle(entries)
+    for entry in entries:
+        with np.load(data / entry["file"], allow_pickle=False) as shard:
+            states, masks = shard["state"], shard["valid"]
+            last_start = states.shape[1] - CONTEXT - max(HORIZON_TICKS)
+            if windows_per_episode > last_start + 1:
+                raise ValueError("Too many distinct windows requested")
+            if shuffle:
+                schedule = [(episode, int(start)) for episode in range(len(states))
+                            for start in random.choice(last_start + 1, windows_per_episode, replace=False)]
+                random.shuffle(schedule)
+            else:
+                offsets = np.linspace(0, last_start, windows_per_episode, dtype=int)
+                schedule = [(episode, int(start)) for episode in range(len(states)) for start in offsets]
+            for index in range(0, len(schedule), batch_size):
+                group = schedule[index:index + batch_size]
+                if len(group) < 2:
+                    raise ValueError("A singleton batch cannot support variance estimation; change batch size")
+                contexts, targets = zip(*(paired_windows(states[episode], start) for episode, start in group))
+                yield (torch.from_numpy(np.stack(contexts)), torch.from_numpy(np.stack(targets)),
+                       torch.from_numpy(masks[[episode for episode, _ in group]]))
+
+
+def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8, cuda=True,
+        compile_encoder=True, compile_backend="inductor", resume=False):
+    if seed not in SEEDS or epochs < 1 or batch_size < 2 or windows < 1:
+        raise ValueError("Invalid seed, epochs, batch size or window count")
+    if cuda and (not torch.cuda.is_available() or not torch.cuda.is_bf16_supported()):
+        raise RuntimeError("The configured CUDA run requires native bf16 support")
+    if not smoke and not (cuda and compile_encoder):
+        raise ValueError("Full campaign training requires CUDA bf16 and torch.compile")
+    if smoke:
+        epochs = 2
+        windows = 1
+    manifest = json.loads((data / "manifest.json").read_text())
+    verification = verify_packed(data)
+    train = [shard for shard in manifest["shards"] if shard["split"] == "train"]
+    validation = [shard for shard in manifest["shards"] if shard["split"] == "validation"]
+    if not train or not validation:
+        raise ValueError("Train and validation shards are both required")
+    if smoke:
+        if len(train) != 1 or len(validation) != 1 or len(manifest["shards"]) != 2:
+            raise ValueError("Use the verified two-shard pack for the smoke")
+    elif not manifest["complete_simulator_corpus"]:
+        raise ValueError("Full training requires the complete simulator corpus")
+    total_steps = epochs * sum((row["episodes"] * windows + batch_size - 1) // batch_size for row in train)
+    device = torch.device("cuda" if cuda else "cpu")
+    source_paths = [Path(__file__).with_name(name) for name in
+                    ("train_entity.py", "entity_data.py", "ac_ejepa.py", "experiment.py", "layout.py")]
+    protocol = {"seed": seed, "epochs": epochs, "batch_size": batch_size,
+               "windows_per_episode": windows, "device": str(device), "torch": torch.__version__,
+               "compile_backend": compile_backend if compile_encoder else None, "amp_bf16": cuda, "smoke": smoke,
+               "data_verification": verification, "learning_rate": .0003, "weight_decay": .01,
+               "public_match_episodes": manifest["public_match_episodes"], "mirror_probability": .5,
+               "gpu": torch.cuda.get_device_name() if cuda else None,
+               "numpy": np.__version__, "torch_cuda": torch.version.cuda, "cpu_threads": torch.get_num_threads(),
+               "source_sha256": {path.name: checksum(path) for path in source_paths},
+               "architecture": {"width": 192, "heads": 6, "spatial_layers": 3, "feedforward": 512},
+               "objective": {"prediction": "layer-normalized smooth L1", "regularization": .05,
+                             "covariance_multiplier": .04, "variance_hinge_std": 1.,
+                             "gradient_clip_norm": 1., "ema_start": .996, "ema_end": .9995}}
+    if resume:
+        if json.loads((output / "protocol.json").read_text()) != protocol:
+            raise ValueError("Resume requires the original seed, data, backend and run configuration")
+        if (output / "training_result.json").exists():
+            raise FileExistsError("This run is already complete")
+        if any(checksum(output / "source" / name) != digest for name, digest in protocol["source_sha256"].items()):
+            raise ValueError("Archived training source changed")
+    else:
+        output.mkdir(parents=True, exist_ok=False)
+        if snapshot_sources(output / "source", source_paths) != protocol["source_sha256"]:
+            raise ValueError("Training source changed during launch")
+        write_json(output / "protocol.json", protocol)
+    torch.manual_seed(seed)
+    random = np.random.default_rng(seed)
+    model = ActionFreeJEPA(len(FEATURES)).to(device)
+    forward = torch.compile(model, backend=compile_backend, fullgraph=True) if compile_encoder else model
+    optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=.0003, weight_decay=.01)
+    amp = lambda: torch.autocast("cuda", dtype=torch.bfloat16) if cuda else nullcontext()
+    started = perf_counter()
+    step = 0
+    epochs_logged = []
+    initial_epoch = 1
+    duration_before_resume = 0.
+    if resume:
+        checkpoints = sorted(output.glob("epoch_*.pt"))
+        if checkpoints:
+            saved = torch.load(checkpoints[-1], weights_only=True, map_location="cpu")
+            model.load_state_dict(saved["model"])
+            optimizer.load_state_dict(saved["optimizer"])
+            random.bit_generator.state = saved["numpy_rng"]
+            torch.set_rng_state(saved["torch_rng"])
+            if cuda:
+                torch.cuda.set_rng_state(saved["cuda_rng"])
+            epochs_logged = saved["epoch_history"]
+            write_json(output / "epochs.json", epochs_logged)
+            duration_before_resume = epochs_logged[-1]["cumulative_seconds"]
+            step = saved["optimizer_steps"]
+            initial_epoch = saved["epoch"] + 1
+    if cuda:
+        torch.cuda.reset_peak_memory_stats()
+    for epoch in range(initial_epoch, epochs + 1):
+        epoch_started = perf_counter()
+        metrics = {}
+        for name, entries, training in (("train", train, True), ("validation", validation, False)):
+            split_started = perf_counter()
+            model.train(training)
+            total_loss = 0.
+            term_totals = {"latent": 0., "variance": 0., "covariance": 0.}
+            samples = 0
+            ball_latents = []
+            for history, targets, mask in batches(data, entries, batch_size, random, windows, training):
+                history, targets, mask = history.float().to(device), targets.float().to(device), mask.to(device)
+                if training:
+                    selected = torch.rand(history.shape[0], device=device) < .5
+                    history, targets = mirror_batch(history, targets, selected)
+                    optimizer.zero_grad(set_to_none=True)
+                with torch.set_grad_enabled(training):
+                    with amp():
+                        predicted, entities = forward(history, mask)
+                        target = model.targets(targets, mask)
+                    loss, terms = pretraining_loss(predicted, target, entities, mask)
+                if not torch.isfinite(loss):
+                    raise RuntimeError(f"Nonfinite latent loss in {name}, epoch {epoch}")
+                if training:
+                    loss.backward()
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+                    optimizer.step()
+                    step += 1
+                    model.update_target(ema_momentum(step, total_steps))
+                else:
+                    ball_latents.append(entities[:, 0].detach().float().cpu())
+                samples += len(history)
+                total_loss += loss.item() * len(history)
+                for term in term_totals:
+                    term_totals[term] += float(terms[term].detach()) * len(history)
+            split_seconds = perf_counter() - split_started
+            metrics[name] = {"windows": samples, "loss": total_loss / samples, "seconds": split_seconds,
+                             "windows_per_second": samples / split_seconds,
+                             "loss_terms": {term: total / samples for term, total in term_totals.items()}}
+            if ball_latents:
+                metrics[name]["ball_latent"] = latent_statistics(torch.cat(ball_latents))
+        metrics.update(epoch=epoch, cumulative_seconds=duration_before_resume + perf_counter() - started,
+                       epoch_seconds=perf_counter() - epoch_started,
+                       peak_vram_bytes=torch.cuda.max_memory_allocated() if cuda else 0,
+                       peak_reserved_vram_bytes=torch.cuda.max_memory_reserved() if cuda else 0)
+        if metrics["peak_reserved_vram_bytes"] >= 10_000_000_000:
+            raise RuntimeError("Configured run exceeded the 10 GB reserved VRAM limit")
+        epochs_logged.append(metrics)
+        checkpoint = output / f"epoch_{epoch:03d}.pt"
+        partial = output / f".{checkpoint.name}.{os.getpid()}.partial"
+        if checkpoint.exists():
+            raise FileExistsError(checkpoint)
+        with partial.open("xb") as file:
+            torch.save({"epoch": epoch, "seed": seed, "model": model.state_dict(),
+                        "optimizer": optimizer.state_dict(), "features": FEATURES,
+                        "manifest_sha256": verification["manifest_sha256"],
+                        "epoch_history": epochs_logged, "optimizer_steps": step,
+                        "numpy_rng": random.bit_generator.state, "torch_rng": torch.get_rng_state(),
+                        "cuda_rng": torch.cuda.get_rng_state() if cuda else None}, file)
+        partial.rename(checkpoint)
+        write_json(output / "epochs.json", epochs_logged)
+        print(metrics, flush=True)
+    checkpoint = output / f"epoch_{epochs:03d}.pt"
+    result = {"steps": step, "wall_seconds": duration_before_resume + perf_counter() - started,
+              "final_checkpoint": checkpoint.name, "checkpoint_sha256": checksum(checkpoint),
+              "probe_evaluation_complete": False}
+    write_json(output / "training_result.json", result)
+    return result
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--seed", type=int, choices=SEEDS, required=True)
+    parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--windows", type=int, default=8)
+    parser.add_argument("--cpu", action="store_true")
+    parser.add_argument("--eager", action="store_true")
+    parser.add_argument("--compile-backend", choices=("inductor", "aot_eager"), default="inductor")
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+    print(run(args.data, args.output, args.seed, smoke=args.smoke, epochs=args.epochs,
+              batch_size=args.batch_size, windows=args.windows, cuda=not args.cpu, compile_encoder=not args.eager,
+              compile_backend=args.compile_backend, resume=args.resume))

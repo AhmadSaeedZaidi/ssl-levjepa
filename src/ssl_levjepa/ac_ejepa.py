@@ -309,6 +309,17 @@ class CandidateValueJEPA(nn.Module):
         return future, self.value(pooled), entities
 
 
+def counterfactual_difference_loss(predicted, target, valid, legal):
+    """Match non-native action deltas against a stopped native-relative target."""
+    prediction = predicted.float()
+    truth = target.detach().float()
+    error = F.smooth_l1_loss(prediction[:, 1:] - prediction[:, :1],
+                             truth[:, 1:] - truth[:, :1], reduction="none").mean(dim=-1)
+    pair = legal[:, 1:] & legal[:, :1]
+    mask = (pair[:, :, None, None] & valid[:, None, None, :]).expand_as(error)
+    return error.masked_fill(~mask, 0).sum() / mask.sum().clamp_min(1)
+
+
 def counterfactual_ranking(predicted, observed, legal, margin=.01, beta=1.):
     """Rank only valid alternatives with distinguishable rewards within an identical start."""
     predicted_gap = predicted[:, :, None] - predicted[:, None, :]

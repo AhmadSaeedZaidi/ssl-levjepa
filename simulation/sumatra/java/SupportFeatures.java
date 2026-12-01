@@ -8,6 +8,7 @@ import java.util.Map;
 /** Canonical state-only inference tensors in the same units and slot order as the Python corpus. */
 public final class SupportFeatures {
     public static final int TICKS = 16, FEATURES = 24, ACTIONS = 5, ACTION_FEATURES = 8;
+    public static final int TACTICAL_ACTION_FEATURES = 12;
     private static final long SAMPLE_NS = 50_000_000L, GUARD_NS = 10_000_000L;
 
     public record RobotId(String team, int id) { }
@@ -139,5 +140,59 @@ public final class SupportFeatures {
             controlled[index] = runnerSlot;
         }
         return new Inputs(prepared.history(), prepared.valid(), prepared.opponent(), actions, controlled);
+    }
+
+    /** Append team-frame waypoint geometry from the same guarded history used by Python. */
+    public static Inputs enrichActions(Inputs input) {
+        var history = input.history();
+        var valid = input.valid();
+        var opponent = input.opponent();
+        var legacy = input.actions();
+        if (legacy.length != ACTIONS * ACTION_FEATURES) throw new IllegalArgumentException("Expected the legacy action slate");
+        int base = (TICKS - 1) * FEATURES * valid.length;
+        var actions = new float[ACTIONS * TACTICAL_ACTION_FEATURES];
+        int holder = -1;
+        boolean holderContact = false;
+        float holderDistance = Float.POSITIVE_INFINITY;
+        for (int slot = 1; slot < valid.length; slot++) {
+            if (valid[slot] == 0 || opponent[slot] != 0) continue;
+            int at = base + slot * FEATURES;
+            boolean contact = history[at + 21] > .5f;
+            float x = history[at + 12], y = history[at + 13];
+            float distance = x * x + y * y;
+            if ((contact && !holderContact) || (contact == holderContact && distance < holderDistance)) {
+                holder = slot;
+                holderContact = contact;
+                holderDistance = distance;
+            }
+        }
+        float goalX = history[base + 15] * history[base + 16];
+        float goalY = history[base + 15] * history[base + 17];
+        for (int k = 0; k < ACTIONS; k++) {
+            int original = k * ACTION_FEATURES, target = k * TACTICAL_ACTION_FEATURES;
+            int runner = (int) input.controlled()[k], at = base + runner * FEATURES;
+            System.arraycopy(legacy, original, actions, target, ACTION_FEATURES);
+            float x = legacy[original] - history[at + 12];
+            float y = legacy[original + 1] - history[at + 13];
+            float lengthSq = Math.max(1e-12f, x * x + y * y);
+            float defender = 12f, lane = 12f, spacing = 12f;
+            for (int slot = 1; slot < valid.length; slot++) {
+                if (valid[slot] == 0) continue;
+                int pos = base + slot * FEATURES;
+                float px = -history[pos + 12], py = -history[pos + 13];
+                if (opponent[slot] != 0) {
+                    defender = Math.min(defender, metricNorm(px - x, py - y));
+                    float fraction = Math.clamp((px * x + py * y) / lengthSq, 0f, 1f);
+                    lane = Math.min(lane, metricNorm(px - fraction * x, py - fraction * y));
+                } else if (slot != holder && slot != runner) {
+                    spacing = Math.min(spacing, metricNorm(px - x, py - y));
+                }
+            }
+            actions[target + 8] = defender;
+            actions[target + 9] = lane;
+            actions[target + 10] = metricNorm(goalX - x, goalY - y);
+            actions[target + 11] = spacing;
+        }
+        return new Inputs(history, valid, opponent, actions, input.controlled());
     }
 }

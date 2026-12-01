@@ -14,6 +14,41 @@ from .support_outcomes import OUTCOME_FIELDS, label_rollout
 
 
 ACTION_FEATURES = ("target_dx_m", "target_dy_m", "target_distance_m", *ACTIONS)
+TACTICAL_ACTION_FEATURES = (*ACTION_FEATURES, "target_opponent_clearance_m", "passing_lane_clearance_m",
+                            "target_goal_distance_m", "target_teammate_spacing_m")
+
+
+def enrich_action_descriptors(history, valid, opponent, actions, controlled):
+    """Append four causal geometry features to archived descriptors without rewriting shards."""
+    import torch
+
+    last = history[:, -1]
+    positions = -last[..., 12:14]  # Team-frame meters relative to the ball.
+    runner = positions.gather(1, controlled[..., None].expand(-1, -1, 2))
+    waypoint = runner + actions[..., :2]
+    offset = positions[:, None] - waypoint[:, :, None]
+    distances = torch.linalg.vector_norm(offset, dim=-1)
+    defenders = (valid & opponent)[:, None]
+
+    def clearance(distance, mask):
+        return distance.masked_fill(~mask, 12.).amin(dim=-1).clamp(max=12.)
+
+    nearby_defender = clearance(distances, defenders)
+    length_sq = waypoint.square().sum(-1)
+    line_fraction = ((positions[:, None] * waypoint[:, :, None]).sum(-1)
+                     / length_sq[:, :, None].clamp_min(1e-12)).clamp(0, 1)
+    lane_distance = torch.linalg.vector_norm(positions[:, None] - line_fraction[..., None] * waypoint[:, :, None], dim=-1)
+    lane_clearance = clearance(lane_distance, defenders)
+    goal = last[:, 0, 15:16] * last[:, 0, 16:18]
+    goal_distance = torch.linalg.vector_norm(goal[:, None] - waypoint, dim=-1)
+    slots = torch.arange(positions.shape[1], device=history.device)
+    teammates = valid & ~opponent & (slots != 0)
+    contact = teammates & (last[..., 21] > .5)
+    possession_candidates = torch.where(contact.any(-1, keepdim=True), contact, teammates)
+    holder = positions.square().sum(-1).masked_fill(~possession_candidates, float("inf")).argmin(-1)
+    spacing_mask = teammates[:, None] & (slots != holder[:, None, None]) & (slots != controlled[..., None])
+    spacing = clearance(distances, spacing_mask)
+    return torch.cat((actions, torch.stack((nearby_defender, lane_clearance, goal_distance, spacing), dim=-1)), dim=-1)
 K = len(ACTIONS)
 PAIRING_FIELDS = ("intervention_state", "intervention_observation", "decision_context", "robot", "history", "candidates")
 TARGET_PAIRING_FIELDS = (*PAIRING_FIELDS, "target_prefix_physics")

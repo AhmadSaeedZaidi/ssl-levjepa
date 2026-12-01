@@ -1,6 +1,7 @@
 """Fit the registered off-ball scorers and tune native-relative gates on validation layouts."""
 from argparse import ArgumentParser
 import json
+import math
 from pathlib import Path
 from time import perf_counter
 
@@ -10,7 +11,7 @@ import torch
 from .ac_ejepa import ARCHITECTURE_PRESETS, HORIZONS_MS, EntityEncoder, checkpoint_architecture
 from .entity_data import FEATURES
 from .experiment import checksum, write_json
-from .support_corpus import ACTION_FEATURES, target_windows, verify
+from .support_corpus import ACTION_FEATURES, TACTICAL_ACTION_FEATURES, enrich_action_descriptors, target_windows, verify
 from .support_learning import (CounterfactualJEPA, HEAD_FIELDS, RawStateSupportMLP, gated_choice,
                                outcome_objective, outcome_values, tactical_value)
 from .support_outcomes import OUTCOME_FIELDS
@@ -22,11 +23,12 @@ DELTAS_GAIN = (.0, .02, .04, .08, .16)
 DELTAS_RISK = (.0, .01, .025, .05)
 
 
-def load_scorer(arm, seed, checkpoint=None, *, architecture=None):
+def load_scorer(arm, seed, checkpoint=None, *, architecture=None, tactical_features=False, train_encoder=False):
     if arm not in ARMS or (arm == "pretrained") != (checkpoint is not None):
         raise ValueError("Only the pretrained arm requires a Stage-1 checkpoint")
+    action_width = len(TACTICAL_ACTION_FEATURES if tactical_features else ACTION_FEATURES)
     if arm == "raw_state":
-        return RawStateSupportMLP(len(FEATURES), len(ACTION_FEATURES))
+        return RawStateSupportMLP(len(FEATURES), action_width)
     if checkpoint is not None:
         saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
         if saved["seed"] != seed or tuple(saved["features"]) != FEATURES:
@@ -40,12 +42,13 @@ def load_scorer(arm, seed, checkpoint=None, *, architecture=None):
     if checkpoint is not None:
         encoder.load_state_dict({name.removeprefix("encoder."): value for name, value in saved["model"].items()
                                  if name.startswith("encoder.")}, strict=True)
-    scorer = CounterfactualJEPA(encoder, len(ACTION_FEATURES), heads=architecture["heads"])
+    scorer = CounterfactualJEPA(encoder, action_width, heads=architecture["heads"], train_encoder=train_encoder)
     scorer.architecture = dict(architecture)
     return scorer
 
 
-def batches(root, shards, batch_size, device, random=None, latent_targets=False, *, include_legal=False):
+def batches(root, shards, batch_size, device, random=None, latent_targets=False, *, include_legal=False,
+            tactical_features=False):
     order = range(len(shards)) if random is None else random.permutation(len(shards))
     for index in order:
         shard = shards[index]
@@ -63,6 +66,9 @@ def batches(root, shards, batch_size, device, random=None, latent_targets=False,
             def tensor(key):
                 return torch.from_numpy(arrays[key][rows]).to(device)
             inputs = (tensor("history").float(), *(tensor(key) for key in ("valid", "opponent", "actions", "controlled")))
+            if tactical_features:
+                history, valid, opponent, actions, controlled = inputs
+                inputs = history, valid, opponent, enrich_action_descriptors(*inputs), controlled
             windows = None
             if latent_targets:
                 windows = target_windows(arrays["target_prefix"][rows], arrays["future"][rows], HORIZONS_MS)
@@ -111,19 +117,24 @@ def tune_validation_gate(predictions, labels, legal=None):
 
 
 @torch.no_grad()
-def validation_predictions(model, root, shards, batch_size, device):
+def validation_predictions(model, root, shards, batch_size, device, *, tactical_features=False):
     model.eval()
     result = {key: [] for key in ("layout_id", "family_id", "logits", "labels", "legal")}
-    for inputs, labels, _, layouts, families, legal in batches(root, shards, batch_size, device, include_legal=True):
+    for inputs, labels, _, layouts, families, legal in batches(
+            root, shards, batch_size, device, include_legal=True, tactical_features=tactical_features):
         logits = model.scorer(*inputs)[1] if isinstance(model, CounterfactualJEPA) else model(*inputs)
         for name, value in zip(result, (layouts, families, logits.cpu().numpy(), labels.cpu().numpy(), legal.cpu().numpy()), strict=True):
             result[name].append(value)
     return {name: np.concatenate(values) for name, values in result.items()}
 
 
-def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile_backend=None, smoke=False, preset=None):
+def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile_backend=None,
+        smoke=False, preset=None, tactical_features=False, cf_diff_weight=0., encoder_lr_scale=0.):
     if seed not in SEEDS or min(epochs, batch_size) < 1:
         raise ValueError("Invalid seed, epoch or batch count")
+    if (not math.isfinite(cf_diff_weight) or cf_diff_weight < 0 or not 0 <= encoder_lr_scale <= 1
+            or (arm == "raw_state" and (cf_diff_weight or encoder_lr_scale))):
+        raise ValueError("Invalid latent-loss or encoder learning-rate options")
     manifest_path = root / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     if manifest["development_only"]:
@@ -139,17 +150,24 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
     output.mkdir(parents=True, exist_ok=False)
     torch.manual_seed(seed)
     random = np.random.default_rng(seed)
-    model = load_scorer(arm, seed, checkpoint,
+    model = load_scorer(arm, seed, checkpoint, tactical_features=tactical_features,
+                        train_encoder=encoder_lr_scale > 0,
                         architecture=ARCHITECTURE_PRESETS[preset] if preset else None).to(device)
     architecture = getattr(model, "architecture", None)
-    optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=.0003, weight_decay=.01)
+    encoder = list(model.scorer.encoder.parameters()) if encoder_lr_scale else []
+    encoder_ids = {id(parameter) for parameter in encoder}
+    groups = [{"params": [p for p in model.parameters() if p.requires_grad and id(p) not in encoder_ids]}]
+    if encoder:
+        groups.append({"params": encoder, "lr": .0003 * encoder_lr_scale})
+    optimizer = torch.optim.AdamW(groups, lr=.0003, weight_decay=.01)
     use_jepa = isinstance(model, CounterfactualJEPA)
     forward = torch.compile(model, backend=compile_backend, fullgraph=True) if compile_backend else model
     training, validation = ([shard for shard in manifest["shards"] if shard["split"] == split] for split in splits)
     if smoke:
         training, validation, epochs = training[:1], validation[:1], 2
     protocol = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size,
-                "architecture": architecture,
+                "architecture": architecture, "tactical_features": tactical_features,
+                "cf_diff_weight": cf_diff_weight, "encoder_lr_scale": encoder_lr_scale,
                 "corpus_manifest_sha256": checksum(manifest_path), "verified_training_splits": report,
                 "stage1_sha256": checksum(checkpoint) if checkpoint else None, "compile_backend": compile_backend,
                 "learning_rate": .0003, "weight_decay": .01, "accelerator": torch.cuda.get_device_name(),
@@ -166,20 +184,24 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
         epoch_start = perf_counter()
         model.train()
         train_loss, samples = 0., 0
-        for inputs, labels, windows, _, _, legal in batches(root, training, batch_size, device, random, use_jepa, include_legal=True):
+        for inputs, labels, windows, _, _, legal in batches(
+                root, training, batch_size, device, random, use_jepa, include_legal=True,
+                tactical_features=tactical_features):
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 if use_jepa:
-                    loss, _ = forward(*inputs, windows, labels, legal)
+                    loss, _ = forward(*inputs, windows, labels, legal, cf_diff_weight=cf_diff_weight)
                 else:
                     loss, _ = outcome_objective(forward(*inputs), labels, legal)
             if not torch.isfinite(loss):
                 raise RuntimeError("Nonfinite Stage-2 objective")
             loss.backward()
             optimizer.step()
+            if encoder:
+                model.update_target(.996)
             train_loss += float(loss.detach()) * len(labels)
             samples += len(labels)
-        predictions = validation_predictions(model, root, validation, batch_size, device)
+        predictions = validation_predictions(model, root, validation, batch_size, device, tactical_features=tactical_features)
         logits, labels = (torch.from_numpy(predictions[key]) for key in ("logits", "labels"))
         score, _ = outcome_objective(logits, labels, torch.from_numpy(predictions["legal"]))
         score = float(score)
@@ -194,7 +216,7 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
         if score < best_loss:
             best_loss, best_epoch = score, epoch
             torch.save({"model": model.state_dict(), "epoch": epoch, "seed": seed, "arm": arm,
-                        "architecture": architecture}, output / ".best.pt.partial")
+                        "architecture": architecture, "tactical_features": tactical_features}, output / ".best.pt.partial")
             (output / ".best.pt.partial").replace(output / "best.pt")
             best_predictions = predictions
     values = outcome_values(torch.from_numpy(best_predictions["logits"]))
@@ -218,10 +240,15 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, choices=SEEDS, required=True)
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--preset", choices=ARCHITECTURE_PRESETS)
+    parser.add_argument("--tactical-features", action="store_true")
+    parser.add_argument("--cf-diff-weight", type=float, default=0.)
+    parser.add_argument("--encoder-lr-scale", type=float, default=0.)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--compile-backend", choices=("aot_eager", "inductor"))
     parser.add_argument("--smoke", action="store_true", help="Use one train shard and one validation shard for two epochs")
     args = parser.parse_args()
     print(run(args.data, args.output, args.arm, args.seed, args.checkpoint, epochs=args.epochs,
-              batch_size=args.batch_size, compile_backend=args.compile_backend, smoke=args.smoke, preset=args.preset))
+              batch_size=args.batch_size, compile_backend=args.compile_backend, smoke=args.smoke, preset=args.preset,
+              tactical_features=args.tactical_features, cf_diff_weight=args.cf_diff_weight,
+              encoder_lr_scale=args.encoder_lr_scale))

@@ -312,6 +312,10 @@ public final class SupportResetProbe {
                 args.length > 27 ? Double.parseDouble(args[27]) : .025);
         int fixedPolicyAction = args.length > 29 ? Integer.parseInt(args[29]) : -1;
         int minLegal = args.length > 30 ? Integer.parseInt(args[30]) : 5;
+        boolean dynamicPretrigger = args.length > 31 && args[31].equals("dynamic_pretrigger");
+        int overrideDurationMs = args.length > 32 ? Integer.parseInt(args[32]) : 800;
+        if (dynamicPretrigger && (!supportRun || !holdBeforeTrigger || !pausedRelease || !lockstepWarmup
+                || releaseTicks != 80)) throw new IllegalArgumentException("Dynamic history needs 80 native release ticks");
         if (fixedPolicyAction < -1 || fixedPolicyAction > 4 || (fixedPolicyAction >= 0
                 && (learnedPolicy || fullShadow != null || onlyAction != fixedPolicyAction)))
             throw new IllegalArgumentException("Fixed policy needs one matching action and no learned model");
@@ -433,7 +437,9 @@ public final class SupportResetProbe {
                     result.put("execution_order_rank", orderIndex);
                     result.put("lockstep_warmup", lockstepWarmup);
                     result.put("decision_schedule", firstRelease ? "first_release_frame" : "after_" + releaseTicks + "_release_frames");
-                    result.put("pretrigger_actuator_policy", holdBeforeTrigger ? "all_robots_idle" : "native");
+                    result.put("pretrigger_actuator_policy", dynamicPretrigger ? "idle_until_referee_release"
+                            : holdBeforeTrigger ? "all_robots_idle" : "native");
+                    result.put("override_duration_ms", overrideDurationMs);
                     result.put("start_generator", startGenerator);
                     result.put("reset_skill_module", resetSkills);
                     result.put("normalize_held_command_feedback", normalizeHeldFeedback);
@@ -456,6 +462,7 @@ public final class SupportResetProbe {
                         model.getModule(AReferee.class).sendGameControllerEvent(GcEventFactory.command(command));
                         if (pausedRelease) result.put("paused_release_ci_exchanges",
                                 acknowledgePausedRelease(model, barrier.frame(team), command));
+                        if (dynamicPretrigger) hold.enabled = false;
                         var releases = new ArrayList<Map<String, Object>>();
                         result.put("native_before_release", nativeDecisionTrace(barrier.frame(team)));
                         for (int attempt = 0; attempt < releaseTicks; attempt++) {
@@ -470,7 +477,7 @@ public final class SupportResetProbe {
                             // Fixed duration in every arm: do not let asynchronous referee delivery set t0.
                         }
                         result.put("release_frames", releases);
-                        if (!firstRelease && (state.getLatestRefereeMessage() == null || state.getLatestRefereeMessage().getCommand() != command))
+                        if (!firstRelease && !dynamicPretrigger && (state.getLatestRefereeMessage() == null || state.getLatestRefereeMessage().getCommand() != command))
                             throw new IllegalStateException("Play command " + command + " was not acknowledged at layout "
                                     + layout + " replicate " + replicate + ", observed "
                                     + (state.getLatestRefereeMessage() == null ? "null" : state.getLatestRefereeMessage().getCommand()));
@@ -497,8 +504,10 @@ public final class SupportResetProbe {
                                 .orElse(supporters.isEmpty() ? null : supporters.getFirst());
                         result.put("controlled_robot", controlled == null ? -1 : controlled.getNumber());
                         // Role selection belongs to t0; the previous AI frame can assign a different role.
-                        var trial = new SupportTrial(team, actionTick, replicate, times, command);
+                        var trial = new SupportTrial(team, actionTick, replicate, times,
+                                dynamicPretrigger ? nativeFrame.getRefereeMsg().getCommand() : command);
                         trial.requireLegalCandidates(minLegal);
+                        trial.setOverrideDurationMs(overrideDurationMs);
                         if (fixedPolicyAction >= 0) trial.configureFixedPolicy();
                         if (learnedPolicy) trial.configureLearnedPolicy(fullShadow, fullCapacity,
                                 history.stream().map(ssl.levjepa.SupportFeatures::fromPhysicsRow).toList(), deadlineShadow,

@@ -27,6 +27,7 @@ public final class SupportTrial {
     private SupportPolicy.Candidate candidate;
     private List<SupportPolicy.Candidate> triggerCandidates;
     private boolean finished;
+    private long overrideDurationNs = 800_000_000L;
     private NativeOnnxScorer fullShadow;
     private int fullShadowCapacity;
     private List<SupportFeatures.Frame> causalPhysics;
@@ -152,6 +153,12 @@ public final class SupportTrial {
     public void requireLegalCandidates(int minimum) {
         if (minimum < 2 || minimum > 5) throw new IllegalArgumentException("Invalid minimum legal candidates");
         minLegal = minimum;
+    }
+
+    public void setOverrideDurationMs(int duration) {
+        if (duration < 10 || duration > 1500 || duration % 10 != 0)
+            throw new IllegalArgumentException("Override duration must be on the physics grid up to 1500 ms");
+        overrideDurationNs = duration * 1_000_000L;
     }
 
     public static synchronized void prepare(BaseAiFrame frame, List<BotID> nativeSupporters) {
@@ -313,7 +320,7 @@ public final class SupportTrial {
     private SupportBehaviorPosition update(BaseAiFrame frame, BotID robot, SupportBehaviorPosition nativeTarget) {
         long now = frame.getWorldFrame().getTimestamp();
         if (now < trigger || selected == null || !selected.equals(robot)) return nativeTarget;
-        if (now >= trigger + 800_000_000L) {
+        if (now >= trigger + overrideDurationNs) {
             finished = true;
             events.add(Map.of("event", "expired", "timestamp_ns", now));
             return nativeTarget;

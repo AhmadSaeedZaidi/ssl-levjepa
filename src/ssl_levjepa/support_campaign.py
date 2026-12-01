@@ -252,9 +252,14 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
               prepare_history=False, warm_deadline_worker=False, private_controller_binary=None, private_port_base=None,
               stable_bot_id_hash=False, seeded_pathfinder=False, physics_trace_ticks=10, ordered_pass_sampling=False,
               warm_decision_path=False, action_order_seed=None, live_policy_export=None, tooling_policy=False,
-              fixed_policy_action=None, min_legal=5):
+              fixed_policy_action=None, min_legal=5, dynamic_pretrigger=False, override_duration_ms=800):
     """Compile and measure the pinned native reset interface in a bounded smoke run."""
     from .simulator import SUMATRA_RUNTIME, SUMATRA_COMMIT
+    if dynamic_pretrigger and (not (support and hold_before_trigger and paused_release and lockstep_warmup)
+                               or first_release or release_ticks != 80):
+        raise ValueError("Dynamic history needs synchronized support mode and 80 native release ticks")
+    if not 10 <= override_duration_ms <= 1500 or override_duration_ms % 10 or (not support and override_duration_ms != 800):
+        raise ValueError("Support override duration must be on the 10 ms physics grid up to 1500 ms")
     if type(min_legal) is not int or not 2 <= min_legal <= 5 or (min_legal != 5 and not support):
         raise ValueError("Variable legal candidates require support mode and a minimum between two and five")
     if fixed_policy_action is not None and (type(fixed_policy_action) is not int or not 0 <= fixed_policy_action < 5
@@ -334,7 +339,7 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
         from .private_controller import configure
         runtime, controller_command = configure(output, SUMATRA_RUNTIME, Path(private_controller_binary), private_port_base)
     started = time.monotonic()
-    timeout_seconds = max(110, layouts * (40 if fresh_process_per_layout else 12 if support else 5))
+    timeout_seconds = max(110, layouts * (40 if fresh_process_per_layout else 24 if dynamic_pretrigger else 12 if support else 5))
     jars = sorted((SUMATRA_RUNTIME / "lib").glob("*.jar"))
     classpath = os.pathsep.join(map(str, jars))
     sources = [ROOT / "simulation/sumatra/java" / name for name in
@@ -380,7 +385,8 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                         str(live_policy["gate"]["minimum_gain"]) if live_policy else ".02",
                         str(live_policy["gate"]["maximum_extra_risk"]) if live_policy else ".025",
                         "native_only" if live_policy and live_policy["gate"]["native_only"] else "score_candidates",
-                        "-1" if fixed_policy_action is None else str(fixed_policy_action), str(min_legal)])
+                        "-1" if fixed_policy_action is None else str(fixed_policy_action), str(min_legal),
+                        "dynamic_pretrigger" if dynamic_pretrigger else "static_pretrigger", str(override_duration_ms)])
     schedule = list(range(layouts)) if layout_ids is None else list(layout_ids)
     commands = [command]
     if fresh_process_per_action:
@@ -436,7 +442,8 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                "release_physics_ticks_before_t0": 0 if first_release or not support else release_ticks,
                "robot_selection": "native_support_roles_at_t0",
                "decision_schedule": "first_release_frame" if first_release else f"after_{release_ticks}_release_frames",
-               "pretrigger_actuator_policy": "all_robots_idle" if hold_before_trigger else "native",
+               "pretrigger_actuator_policy": "idle_until_referee_release" if dynamic_pretrigger else "all_robots_idle" if hold_before_trigger else "native",
+               "override_duration_ms": override_duration_ms,
                "hash_schema": "kinematics-sincos-1e-4-v2",
                "python_source_sha256": {p.name: checksum(p) for p in
                    [Path(__file__), ROOT / "src/ssl_levjepa/coordination_sim.py"]}})
@@ -519,6 +526,8 @@ def main():
     probe.add_argument("--hold-before-trigger", action="store_true", help="Apply explicit idle actions to all robots through the controlled start, then release to native execution")
     probe.add_argument("--layout-ids", type=int, nargs="+", help="Explicit development layout schedule")
     probe.add_argument("--release-ticks", type=int, default=10, help="Fixed number of 10 ms release frames before t0; multiple of five")
+    probe.add_argument("--dynamic-pretrigger", action="store_true", help="Enable native actuators for the 80 release ticks before t0")
+    probe.add_argument("--override-duration-ms", type=int, default=800, help="Maximum time for the legal waypoint override")
     probe.add_argument("--seed-native-math", action="store_true", help="Diagnose native Math.random with an explicit per-layout seed and RNG-state logging")
     probe.add_argument("--reset-skills", action="store_true", help="Recreate native skill executors through their module lifecycle before each episode")
     probe.add_argument("--normalize-held-feedback", action="store_true", help="Align native command/trajectory feedback with the explicitly idle pre-trigger actuators")
@@ -581,6 +590,7 @@ def main():
                                    first_release=args.first_release,
                                    hold_before_trigger=args.hold_before_trigger,
                                    layout_ids=args.layout_ids, release_ticks=args.release_ticks,
+                                   dynamic_pretrigger=args.dynamic_pretrigger, override_duration_ms=args.override_duration_ms,
                                    seed_native_math=args.seed_native_math, reset_skills=args.reset_skills,
                                    normalize_held_feedback=args.normalize_held_feedback, dummy_onnx=args.dummy_onnx,
                                    paused_release=args.paused_release, revised_starts=args.revised_starts,

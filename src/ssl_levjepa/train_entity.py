@@ -9,7 +9,7 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from .ac_ejepa import ActionFreeJEPA, CONTEXT, ema_momentum, pretraining_loss
+from .ac_ejepa import ARCHITECTURE_PRESETS, ActionFreeJEPA, CONTEXT, ema_momentum, pretraining_loss
 from .entity_data import FEATURES, HORIZON_TICKS, mirror_batch, paired_windows, verify_packed
 from .experiment import checksum, snapshot_sources, write_json
 
@@ -53,10 +53,61 @@ def batches(data, entries, batch_size, random, windows_per_episode, shuffle):
                        torch.from_numpy(masks[[episode for episode, _ in group]]))
 
 
+def preload_split(data, entries, device):
+    """Load all shards of a split into contiguous float16/bool tensors once to eliminate per-epoch disk IO."""
+    states_list, masks_list = [], []
+    for entry in entries:
+        with np.load(data / entry["file"], allow_pickle=False) as shard:
+            states_list.append(shard["state"])
+            masks_list.append(shard["valid"])
+    states = torch.from_numpy(np.concatenate(states_list, axis=0)).to(device)
+    masks = torch.from_numpy(np.concatenate(masks_list, axis=0)).to(device)
+    return states, masks
+
+
+def preloaded_batches(states, masks, batch_size, random, windows_per_episode, shuffle):
+    """Vectorized window sampler over preloaded (N, T, E, F) tensors for high-throughput GPU training."""
+    num_episodes, frames = states.shape[:2]
+    last_start = frames - CONTEXT - max(HORIZON_TICKS)
+    if windows_per_episode > last_start + 1:
+        raise ValueError("Too many distinct windows requested")
+    if shuffle:
+        offsets = np.argsort(random.random((num_episodes, last_start + 1)), axis=1)[:, :windows_per_episode]
+        episodes = np.repeat(np.arange(num_episodes), windows_per_episode)
+        starts = offsets.ravel()
+        order = random.permutation(len(episodes))
+        episodes, starts = episodes[order], starts[order]
+    else:
+        offsets = np.linspace(0, last_start, windows_per_episode, dtype=int)
+        episodes = np.repeat(np.arange(num_episodes), windows_per_episode)
+        starts = np.tile(offsets, num_episodes)
+
+    device = states.device
+    ep_t = torch.as_tensor(episodes, dtype=torch.long, device=device)
+    st_t = torch.as_tensor(starts, dtype=torch.long, device=device)
+    ctx_grid = torch.arange(CONTEXT, device=device)
+    hor_grid = torch.tensor(HORIZON_TICKS, device=device)
+    for index in range(0, len(ep_t), batch_size):
+        ep = ep_t[index:index + batch_size]
+        st = st_t[index:index + batch_size]
+        if len(ep) < 2:
+            raise ValueError("A singleton batch cannot support variance estimation; change batch size")
+        ctx_idx = st[:, None] + ctx_grid[None, :]  # (B, CONTEXT)
+        history = states[ep[:, None], ctx_idx]
+        # (B, H, CONTEXT)
+        tgt_idx = st[:, None, None] + hor_grid[None, :, None] + ctx_grid[None, None, :]
+        targets = states[ep[:, None, None], tgt_idx]
+        yield history, targets, masks[ep]
+
+
 def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8, cuda=True,
-        compile_encoder=True, compile_backend="inductor", resume=False):
-    if seed not in SEEDS or epochs < 1 or batch_size < 2 or windows < 1:
-        raise ValueError("Invalid seed, epochs, batch size or window count")
+        compile_encoder=True, compile_backend="inductor", resume=False, preset="base",
+        preload=False, aux_kinematic_weight=0.0):
+    if seed not in SEEDS or epochs < 1 or batch_size < 2 or windows < 1 or aux_kinematic_weight < 0:
+        raise ValueError("Invalid seed, epochs, batch size, window count or aux_kinematic_weight")
+    if preset not in ARCHITECTURE_PRESETS:
+        raise ValueError(f"Unknown architecture preset: {preset}")
+    arch = ARCHITECTURE_PRESETS[preset]
     if cuda and (not torch.cuda.is_available() or not torch.cuda.is_bf16_supported()):
         raise RuntimeError("The configured CUDA run requires native bf16 support")
     if not smoke and not (cuda and compile_encoder):
@@ -87,7 +138,9 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
                "gpu": torch.cuda.get_device_name() if cuda else None,
                "numpy": np.__version__, "torch_cuda": torch.version.cuda, "cpu_threads": torch.get_num_threads(),
                "source_sha256": {path.name: checksum(path) for path in source_paths},
-               "architecture": {"width": 192, "heads": 6, "spatial_layers": 3, "feedforward": 512},
+               "architecture": {"preset": preset, "width": arch["width"], "heads": arch["heads"],
+                                "spatial_layers": arch["layers"], "feedforward": arch["feedforward"]},
+               "preload": preload, "aux_kinematic_weight": aux_kinematic_weight,
                "objective": {"prediction": "layer-normalized smooth L1", "regularization": .05,
                              "covariance_multiplier": .04, "variance_hinge_std": 1.,
                              "gradient_clip_norm": 1., "ema_start": .996, "ema_end": .9995}}
@@ -105,7 +158,18 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
         write_json(output / "protocol.json", protocol)
     torch.manual_seed(seed)
     random = np.random.default_rng(seed)
-    model = ActionFreeJEPA(len(FEATURES)).to(device)
+    model = ActionFreeJEPA(
+        len(FEATURES),
+        width=arch["width"],
+        heads=arch["heads"],
+        layers=arch["layers"],
+        feedforward=arch["feedforward"],
+        aux_kinematic=aux_kinematic_weight > 0,
+    ).to(device)
+    preloaded = {
+        "train": preload_split(data, train, device),
+        "validation": preload_split(data, validation, device),
+    } if preload else None
     forward = torch.compile(model, backend=compile_backend, fullgraph=True) if compile_encoder else model
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=.0003, weight_decay=.01)
     amp = lambda: torch.autocast("cuda", dtype=torch.bfloat16) if cuda else nullcontext()
@@ -139,10 +203,18 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
             model.train(training)
             total_loss = 0.
             term_totals = {"latent": 0., "variance": 0., "covariance": 0.}
+            if aux_kinematic_weight > 0:
+                term_totals["aux_kinematic"] = 0.
             samples = 0
             ball_latents = []
-            for history, targets, mask in batches(data, entries, batch_size, random, windows, training):
-                history, targets, mask = history.float().to(device), targets.float().to(device), mask.to(device)
+            iterator = (
+                preloaded_batches(*preloaded[name], batch_size, random, windows, training)
+                if preloaded is not None else batches(data, entries, batch_size, random, windows, training)
+            )
+            for history, targets, mask in iterator:
+                history = history.float().to(device, non_blocking=True)
+                targets = targets.float().to(device, non_blocking=True)
+                mask = mask.to(device, non_blocking=True)
                 if training:
                     selected = torch.rand(history.shape[0], device=device) < .5
                     history, targets = mirror_batch(history, targets, selected)
@@ -152,6 +224,10 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
                         predicted, entities = forward(history, mask)
                         target = model.targets(targets, mask)
                     loss, terms = pretraining_loss(predicted, target, entities, mask)
+                    if aux_kinematic_weight > 0:
+                        aux_loss = model.kinematic_auxiliary_loss(predicted, targets, mask)
+                        loss = loss + aux_kinematic_weight * aux_loss
+                        terms["aux_kinematic"] = aux_loss
                 if not torch.isfinite(loss):
                     raise RuntimeError(f"Nonfinite latent loss in {name}, epoch {epoch}")
                 if training:
@@ -186,6 +262,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
         with partial.open("xb") as file:
             torch.save({"epoch": epoch, "seed": seed, "model": model.state_dict(),
                         "optimizer": optimizer.state_dict(), "features": FEATURES,
+                        "architecture": protocol["architecture"],
                         "manifest_sha256": verification["manifest_sha256"],
                         "epoch_history": epochs_logged, "optimizer_steps": step,
                         "numpy_rng": random.bit_generator.state, "torch_rng": torch.get_rng_state(),
@@ -214,7 +291,11 @@ if __name__ == "__main__":
     parser.add_argument("--eager", action="store_true")
     parser.add_argument("--compile-backend", choices=("inductor", "aot_eager"), default="inductor")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--preset", choices=tuple(ARCHITECTURE_PRESETS), default="base")
+    parser.add_argument("--preload", action="store_true")
+    parser.add_argument("--aux-kinematic-weight", type=float, default=0.0)
     args = parser.parse_args()
     print(run(args.data, args.output, args.seed, smoke=args.smoke, epochs=args.epochs,
               batch_size=args.batch_size, windows=args.windows, cuda=not args.cpu, compile_encoder=not args.eager,
-              compile_backend=args.compile_backend, resume=args.resume))
+              compile_backend=args.compile_backend, resume=args.resume, preset=args.preset,
+              preload=args.preload, aux_kinematic_weight=args.aux_kinematic_weight))

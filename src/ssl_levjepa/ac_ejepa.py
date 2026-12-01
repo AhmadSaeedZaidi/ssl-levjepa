@@ -14,6 +14,11 @@ from torch.nn import functional as F
 
 CONTEXT = 16
 HORIZONS_MS = (250, 500, 1000)
+ARCHITECTURE_PRESETS = {
+    "base": {"width": 192, "heads": 6, "layers": 3, "feedforward": 512},
+    "compact": {"width": 96, "heads": 4, "layers": 3, "feedforward": 256},
+}
+KINEMATIC_TARGET_CHANNELS = (0, 1, 3, 4)  # x_field, y_field, vx_mps, vy_mps
 
 
 class CausalEntityTemporal(nn.Module):
@@ -109,12 +114,27 @@ def ema_momentum(step, total_steps):
 class ActionFreeJEPA(nn.Module):
     """Stage-1 EMA latent prediction; target windows are supplied only to the loss."""
 
-    def __init__(self, features, width=192, heads=6, layers=3, feedforward=512):
+    def __init__(self, features, width=192, heads=6, layers=3, feedforward=512, aux_kinematic=False):
         super().__init__()
         self.encoder = EntityEncoder(features, width, heads, layers, feedforward)
         self.target_encoder = deepcopy(self.encoder).requires_grad_(False)
         self.horizon = nn.Embedding(len(HORIZONS_MS), width)
         self.predictor = nn.Sequential(nn.Linear(3 * width, 2 * width), nn.GELU(), nn.Linear(2 * width, width))
+        self.kinematic_head = (
+            nn.Sequential(nn.LayerNorm(width), nn.Linear(width, len(KINEMATIC_TARGET_CHANNELS)))
+            if aux_kinematic else None
+        )
+
+    def kinematic_auxiliary_loss(self, predicted, target_windows, valid):
+        """Optional Stage-1 auxiliary Smooth-L1 decode of future (x, y, vx, vy) from predicted latents."""
+        if self.kinematic_head is None:
+            raise ValueError("kinematic_auxiliary_loss requires aux_kinematic=True")
+        decoded = self.kinematic_head(predicted).float()  # (B, H, E, 4)
+        truth = target_windows[:, :, -1, :, list(KINEMATIC_TARGET_CHANNELS)].float()
+        per_entity = F.smooth_l1_loss(decoded, truth, reduction="none", beta=0.10).mean(dim=-1)
+        weights = valid[:, None, :].float().expand_as(per_entity).clone()
+        weights[:, :, 0] *= 2.0
+        return (per_entity * weights).sum() / weights.sum().clamp_min(1.0)
 
     def train(self, mode=True):
         super().train(mode)

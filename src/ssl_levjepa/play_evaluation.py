@@ -86,7 +86,7 @@ def select_fixed(rows):
 
 def summarize_live(rows):
     fields = (*EVALUATION_FIELDS, "episode_reward")
-    groups, inference_by_arm = defaultdict(dict), defaultdict(list)
+    groups, inference_by_arm, choices_by_arm = defaultdict(dict), defaultdict(list), defaultdict(list)
     seen = set()
     for row in rows:
         results = row["metrics"]["per_episode"]
@@ -98,6 +98,7 @@ def summarize_live(rows):
         seen.update(ids)
         groups[key][row["policy"]] = [float(np.mean([episode[field] for episode in results])) for field in fields]
         inference_by_arm[row["policy"]].extend(episode for episode in results if "inference_ms" in episode)
+        choices_by_arm[row["policy"]].extend(episode["plays_on_eligible_ticks"] for episode in results)
     if len(groups) != 10 or any(set(group) != set(LIVE_ARMS) for group in groups.values()):
         raise ValueError("Every live session block must contain every registered arm")
     blocks = np.asarray([[group[arm] for arm in LIVE_ARMS] for division, _ in DIVISIONS
@@ -132,7 +133,9 @@ def summarize_live(rows):
                                   "session_ci95": intervals[k]} for k, field in enumerate(fields)}
     return {"episodes": sum(row["episodes"] for row in rows), "session_blocks": len(groups),
             "session_bootstrap_draws": len(sampled), "policy_metrics": comparisons, "seed_mean_metrics": seed_means,
-            "inference_by_arm": inference, "sessions": rows}
+            "inference_by_arm": inference,
+            "plays_on_eligible_ticks_by_arm": {arm: np.asarray(choices).sum(0).tolist() for arm, choices in choices_by_arm.items()},
+            "sessions": rows}
 
 
 def main():

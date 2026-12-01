@@ -28,7 +28,9 @@ def summarize_smoke(sources):
             play = episode["fixed_play"]
             inference = [decision for decision in episode["decisions"] if "latency_ms" in decision]
             row = {"episode_id": episode["episode_id"], "division": division, "team": episode["team"], "play": play,
-                   "duration_s": episode["duration_s"], "episode_reward": float(data["reward"].sum()), **metrics}
+                   "duration_s": episode["duration_s"], "episode_reward": float(data["reward"].sum()),
+                   "plays_on_eligible_ticks": np.bincount(data["action"][data["legal"][:-1, 1]], minlength=6).tolist(),
+                   **metrics}
             if inference:
                 row["inference_ms"] = [decision["latency_ms"] for decision in inference]
                 row["fallbacks"] = sum(bool(decision["fallback"]) for decision in inference)

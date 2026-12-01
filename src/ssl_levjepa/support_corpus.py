@@ -75,7 +75,43 @@ def execution_order(rows):
     return order
 
 
-def pack_layout(rows):
+def is_legal_subset_eligible(legal_flags, min_legal=2):
+    """True when native (index 0) is legal and at least `min_legal` total candidates are legal."""
+    if len(legal_flags) != K or not 2 <= min_legal <= K:
+        raise ValueError(f"Expected {K} legal flags and 2 <= min_legal <= {K}")
+    return bool(legal_flags[0]) and sum(bool(flag) for flag in legal_flags) >= min_legal
+
+
+def eligible_subset_summary(audit_rows, min_legal=2):
+    """Compare all-K5 vs variable >=min_legal retention by scenario family on raw audit rows."""
+    by_family = {family: {"scheduled": 0, "k5_retained": 0, "subset_retained": 0} for family in FAMILIES}
+    for row in audit_rows:
+        family = row["family"]
+        stats = by_family.setdefault(family, {"scheduled": 0, "k5_retained": 0, "subset_retained": 0})
+        stats["scheduled"] += 1
+        matched_ok = all(row["matches"].values())
+        legal_flags = row.get("legal_by_action", row["eligible_by_action"])
+        if matched_ok and all(row["eligible_by_action"]):
+            stats["k5_retained"] += 1
+        if matched_ok and is_legal_subset_eligible(legal_flags, min_legal=min_legal):
+            stats["subset_retained"] += 1
+    total_sched = sum(v["scheduled"] for v in by_family.values())
+    total_k5 = sum(v["k5_retained"] for v in by_family.values())
+    total_sub = sum(v["subset_retained"] for v in by_family.values())
+    return {
+        "min_legal": min_legal,
+        "scheduled": total_sched,
+        "k5_retained": total_k5,
+        "subset_retained": total_sub,
+        "k5_retention_rate": total_k5 / total_sched if total_sched else 0.0,
+        "subset_retention_rate": total_sub / total_sched if total_sched else 0.0,
+        "by_family": by_family,
+    }
+
+
+def pack_layout(rows, min_legal=K):
+    if not 2 <= min_legal <= K:
+        raise ValueError(f"min_legal must be between 2 and {K}")
     rows = sorted(rows, key=lambda row: row["replicate"])
     if [row["replicate"] for row in rows] != list(range(K)):
         raise ValueError("Each scheduled layout requires exactly one row for each action")
@@ -115,9 +151,13 @@ def pack_layout(rows):
         option = options[0] if options else None
         if option and (option["timestamp_ns"] != trigger or option["robot"] != row["controlled_robot"]):
             raise ValueError("Candidate set doesn't match the controlled robot and decision tick")
-        if picked and (option is None or list(option["legal"]) != [True] * K
-                       or picked[0]["action"] != ACTIONS[arm] or picked[0]["timestamp_ns"] != trigger):
-            raise ValueError("Assigned action doesn't match the registered legal set")
+        if picked:
+            if option is None or picked[0]["action"] != ACTIONS[arm] or picked[0]["timestamp_ns"] != trigger:
+                raise ValueError("Assigned action doesn't match the registered legal set")
+            if min_legal == K and list(option["legal"]) != [True] * K:
+                raise ValueError("Assigned action doesn't match the registered legal set")
+            if min_legal < K and not bool(option["legal"][arm]):
+                raise ValueError("Assigned action is marked illegal in candidate set")
         choices.append(option)
         eligible.append(bool(picked))
     matched["history"] = len({tuple(map(physics_signature, context)) for context in contexts}) == 1
@@ -127,9 +167,18 @@ def pack_layout(rows):
         if len(prefixes) != K:
             raise ValueError("Layout mixes rollouts with and without target-only lead-in")
         matched["target_prefix_physics"] = len({tuple(map(physics_signature, prefix)) for prefix in prefixes}) == 1
+    legal_flags = list(choices[0]["legal"]) if matched["candidates"] else [False] * K
+    if min_legal == K:
+        included = all(matched.values()) and all(eligible)
+    else:
+        included = (
+            all(matched.values())
+            and is_legal_subset_eligible(legal_flags, min_legal=min_legal)
+            and all(eligible[i] for i, ok in enumerate(legal_flags) if ok)
+        )
     quality = {"layout_id": rows[0]["layout_id"], "family": rows[0]["source_family"],
-               "matches": matched, "eligible_by_action": eligible, "included": all(matched.values()) and all(eligible),
-               "action_execution_order": order}
+               "matches": matched, "eligible_by_action": eligible, "legal_by_action": legal_flags,
+               "included": included, "action_execution_order": order}
     if not quality["included"]:
         return quality, None
 

@@ -14,7 +14,7 @@ from .experiment import checksum, write_json
 from .support_eval import audit_run
 from .support_outcomes import OUTCOME_FIELDS
 
-SIMULATOR_KEYS = ("sumatra_pin", "start_generator", "synchronous_skills", "lockstep_warmup",
+SIMULATOR_KEYS = ("sumatra_pin", "start_generator", "synchronous_skills", "lockstep_warmup", "min_legal",
                   "seed_native_math", "paused_release", "reset_skill_module", "normalize_held_command_feedback",
                   "stable_bot_id_hash", "seeded_pathfinder", "ordered_pass_sampling", "action_order_policy",
                   "action_order_seed", "release_physics_ticks_before_t0", "decision_schedule",

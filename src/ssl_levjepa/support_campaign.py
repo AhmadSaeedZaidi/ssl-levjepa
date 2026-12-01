@@ -238,9 +238,11 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
               prepare_history=False, warm_deadline_worker=False, private_controller_binary=None, private_port_base=None,
               stable_bot_id_hash=False, seeded_pathfinder=False, physics_trace_ticks=10, ordered_pass_sampling=False,
               warm_decision_path=False, action_order_seed=None, live_policy_export=None, tooling_policy=False,
-              fixed_policy_action=None):
+              fixed_policy_action=None, min_legal=5):
     """Compile and measure the pinned native reset interface in a bounded smoke run."""
     from .simulator import SUMATRA_RUNTIME, SUMATRA_COMMIT
+    if type(min_legal) is not int or not 2 <= min_legal <= 5 or (min_legal != 5 and not support):
+        raise ValueError("Variable legal candidates require support mode and a minimum between two and five")
     if fixed_policy_action is not None and (type(fixed_policy_action) is not int or not 0 <= fixed_policy_action < 5
             or not (support and fixed_possession and synchronous_skills and hold_before_trigger)
             or full_onnx is not None or dummy_onnx is not None or native_shot_only or live_policy_export is not None
@@ -364,7 +366,7 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                         str(live_policy["gate"]["minimum_gain"]) if live_policy else ".02",
                         str(live_policy["gate"]["maximum_extra_risk"]) if live_policy else ".025",
                         "native_only" if live_policy and live_policy["gate"]["native_only"] else "score_candidates",
-                        "-1" if fixed_policy_action is None else str(fixed_policy_action)])
+                        "-1" if fixed_policy_action is None else str(fixed_policy_action), str(min_legal)])
     schedule = list(range(layouts)) if layout_ids is None else list(layout_ids)
     commands = [command]
     if fresh_process_per_action:
@@ -388,6 +390,7 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                "source_sha256": {p.name: checksum(p) for p in sources},
                "live_policy": live_policy,
                "fixed_policy_action": fixed_policy_action,
+               "min_legal": min_legal,
                "execution_contract": "support-execution-v1" if live_policy or fixed_policy_action is not None else None,
                "git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                "command": command, "trigger_tick": 81, "timeout_seconds": timeout_seconds,
@@ -508,6 +511,7 @@ def main():
     probe.add_argument("--live-policy-export", type=Path, help="Execute one gated decision per layout using a trained export and its validation-selected thresholds")
     probe.add_argument("--tooling-policy", action="store_true", help="Allow an explicitly labeled untrained interface check on development layouts only")
     probe.add_argument("--fixed-policy-action", type=int, choices=range(5), help="One deadline-bounded native (0) or fixed-decoy action per layout; no neural scorer")
+    probe.add_argument("--min-legal", type=int, choices=range(2, 6), default=5)
     probe.add_argument("--onnx-entities", type=int, default=13, help="Entity capacity from the full ONNX export")
     probe.add_argument("--onnx-threads", type=int, default=1, help="ORT intra-op threads for the full graph")
     probe.add_argument("--deadline-shadow", action="store_true", help="Measure native fallback with a 5 ms decision budget")
@@ -575,7 +579,8 @@ def main():
                                    physics_trace_ticks=args.physics_trace_ticks, ordered_pass_sampling=args.ordered_pass_sampling,
                                    warm_decision_path=args.warm_decision_path,
                                    action_order_seed=args.action_order_seed, live_policy_export=args.live_policy_export,
-                                   tooling_policy=args.tooling_policy, fixed_policy_action=args.fixed_policy_action), indent=2))
+                                   tooling_policy=args.tooling_policy, fixed_policy_action=args.fixed_policy_action,
+                                   min_legal=args.min_legal), indent=2))
         return
     validate_ranges(SPLITS)
     args.output.mkdir(parents=True, exist_ok=True)

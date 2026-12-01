@@ -107,8 +107,11 @@ def audit_run(run, *, capture_runtime=None):
                         or (choice != 0 and (latency >= 5. or not applied)) or (choice == 0 and applied)
                         or (reason == "deadline" and (choice != 0 or latency < 5.))):
                     raise ValueError("Invalid actual policy execution or late applied waypoint")
-                if fixed is not None and (assignments[0]["action"] != ACTIONS[fixed] or choice not in {0, fixed}):
-                    raise ValueError("Fixed-decoy/native control changed its preregistered candidate")
+                if fixed is not None:
+                    candidates = next(event for event in events if event["event"] == "support_candidates")
+                    requested = fixed if candidates["legal"][fixed] else 0
+                    if assignments[0]["action"] != ACTIONS[requested] or choice not in {0, requested}:
+                        raise ValueError("Fixed control did not execute its preregistered rule or native fallback")
             record = {"layout_id": layout, "family": row["source_family"], "eligible": eligible,
                       "autoref_mode": row.get("autoref_mode", "unrecorded"),
                       "input_fingerprints": fingerprint(row), "outcomes": labels,

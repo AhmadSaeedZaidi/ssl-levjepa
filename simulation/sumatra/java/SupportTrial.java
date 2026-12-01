@@ -147,6 +147,13 @@ public final class SupportTrial {
         controlsAction = true;
     }
 
+    private int minLegal = 5;
+
+    public void requireLegalCandidates(int minimum) {
+        if (minimum < 2 || minimum > 5) throw new IllegalArgumentException("Invalid minimum legal candidates");
+        minLegal = minimum;
+    }
+
     public static synchronized void prepare(BaseAiFrame frame, List<BotID> nativeSupporters) {
         if (active == null || active.finished || active.team != frame.getTeamColor()
                 || active.selected != null || frame.getWorldFrame().getTimestamp() != active.trigger) return;
@@ -156,7 +163,8 @@ public final class SupportTrial {
                 .sorted(java.util.Comparator.comparingInt(BotID::getNumber)).toList();
         for (var id : supporters) {
             var candidates = SupportPolicy.candidates(frame, id, null);
-            boolean legal = candidates.stream().allMatch(SupportPolicy.Candidate::legal);
+            boolean legal = candidates.getFirst().legal()
+                    && candidates.stream().filter(SupportPolicy.Candidate::legal).count() >= active.minLegal;
             if (active.selected == null || legal) {
                 active.selected = id;
                 active.triggerCandidates = candidates;
@@ -325,12 +333,14 @@ public final class SupportTrial {
                     "rejection_reasons", choices.stream().map(option -> option.legal() ? ""
                             : SupportPolicy.rejectionReason(frame, robot, option.target())).toList(),
                     "targets_team_mm", choices.stream().map(option -> List.of(option.target().x(), option.target().y())).toList()));
-            // Every arm requires the same five legal options for a common intervention cohort.
-            if (choices.stream().anyMatch(option -> !option.legal())) {
+            if (!choices.getFirst().legal() || choices.stream().filter(SupportPolicy.Candidate::legal).count() < minLegal
+                    || (!choices.get(selectedAction).legal() && !(controlsAction && deadlineShadow == null))) {
                 finished = true;
                 events.add(Map.of("event", "ineligible", "timestamp_ns", now, "reason", "illegal_candidate"));
                 return nativeTarget;
             }
+            // Fixed controls stay eligible on the same slate and use native if their rule is illegal.
+            if (!choices.get(selectedAction).legal()) selectedAction = 0;
             if (deadlineShadow != null) {
                 int decision = shadowScoreWithDeadline(frame, choices, decisionStarted);
                 if (controlsAction) selectedAction = decision;

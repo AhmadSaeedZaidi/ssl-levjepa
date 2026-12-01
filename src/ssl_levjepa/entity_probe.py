@@ -9,7 +9,7 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from .ac_ejepa import ActionFreeJEPA, CONTEXT
+from .ac_ejepa import ActionFreeJEPA, CONTEXT, checkpoint_architecture
 from .entity_data import FEATURES, HORIZON_TICKS, canonical_episode
 from .experiment import checksum, write_json
 from .outcome_training import fit_binary, probability, scores
@@ -85,7 +85,8 @@ def evaluate(source, checkpoint, kinematic_checkpoint, output, limit_shards=None
     if tuple(new_checkpoint["features"]) != FEATURES:
         raise ValueError("Checkpoint feature schema differs")
     old_checkpoint = torch.load(kinematic_checkpoint, weights_only=True, map_location="cpu")
-    new = ActionFreeJEPA(len(FEATURES)).to(device).eval()
+    new = ActionFreeJEPA(len(FEATURES), **checkpoint_architecture(new_checkpoint),
+                        aux_kinematic="kinematic_head.1.weight" in new_checkpoint["model"]).to(device).eval()
     old = StateForecaster(old_checkpoint["config"]["width"]).to(device).eval()
     new.load_state_dict(new_checkpoint["model"])
     old.load_state_dict(old_checkpoint["model"])

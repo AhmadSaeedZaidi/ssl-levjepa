@@ -311,6 +311,7 @@ public final class SupportResetProbe {
                 args.length > 26 ? Double.parseDouble(args[26]) : .02,
                 args.length > 27 ? Double.parseDouble(args[27]) : .025);
         int fixedPolicyAction = args.length > 29 ? Integer.parseInt(args[29]) : -1;
+        int minLegal = args.length > 30 ? Integer.parseInt(args[30]) : 5;
         if (fixedPolicyAction < -1 || fixedPolicyAction > 4 || (fixedPolicyAction >= 0
                 && (learnedPolicy || fullShadow != null || onlyAction != fixedPolicyAction)))
             throw new IllegalArgumentException("Fixed policy needs one matching action and no learned model");
@@ -497,6 +498,7 @@ public final class SupportResetProbe {
                         result.put("controlled_robot", controlled == null ? -1 : controlled.getNumber());
                         // Role selection belongs to t0; the previous AI frame can assign a different role.
                         var trial = new SupportTrial(team, actionTick, replicate, times, command);
+                        trial.requireLegalCandidates(minLegal);
                         if (fixedPolicyAction >= 0) trial.configureFixedPolicy();
                         if (learnedPolicy) trial.configureLearnedPolicy(fullShadow, fullCapacity,
                                 history.stream().map(ssl.levjepa.SupportFeatures::fromPhysicsRow).toList(), deadlineShadow,

@@ -69,13 +69,17 @@ def select_corpus(root, output):
         path = root / shard["file"]
         sources.append({"file": str(path.resolve()), "sha256": checksum(path)})
         with np.load(path, allow_pickle=False) as archive:
-            values.append(archive["outcomes"])
+            outcomes = archive["outcomes"]
+            if "legal" in archive:
+                outcomes = np.where(archive["legal"][..., None], outcomes, outcomes[:, :1])
+            values.append(outcomes)
             layouts.append(archive["layout_id"])
             families.append(archive["family_id"])
     if not values:
         raise ValueError("No validation candidate outcomes")
     result = select_validation(np.concatenate(values), np.concatenate(layouts), np.concatenate(families))
     result.update({"schema": "support-fixed-control-v1", "selection_split": "val",
+                   "illegal_fixed_candidate_fallback": "native",
                    "corpus_manifest": str(manifest_path.resolve()), "corpus_manifest_sha256": checksum(manifest_path),
                    "validation_shards": sources, "verified_splits": ["val"],
                    "layout_audit_sha256": manifest["layout_audit_sha256"],

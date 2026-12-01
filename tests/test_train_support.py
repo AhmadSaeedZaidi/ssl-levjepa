@@ -16,6 +16,16 @@ from ssl_levjepa.train_support import batches, tune_validation_gate
 
 
 class TrainSupportTest(unittest.TestCase):
+    def test_validation_excludes_illegal_actions_from_selection_and_concordance(self):
+        predictions = torch.zeros(1, 3, len(HEAD_FIELDS))
+        predictions[0, :, HEAD_FIELDS.index("same_pos_shot")] = torch.tensor([.1, .9, .8])
+        labels = torch.zeros(1, 3, len(OUTCOME_FIELDS))
+        labels[0, 2, OUTCOME_FIELDS.index("same_pos_shot")] = 1.
+        gate, _, choices = tune_validation_gate(predictions, labels, torch.tensor([[True, False, True]]))
+        self.assertEqual(choices.tolist(), [2])
+        self.assertEqual(gate["informative_pairs"], 1)
+        self.assertEqual(gate["pairwise_win_rate"], 1.)
+
     def test_training_split_verifier_does_not_open_locked_shards(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

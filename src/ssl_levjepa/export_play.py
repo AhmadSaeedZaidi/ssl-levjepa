@@ -14,6 +14,7 @@ from .play_learning import PlayValue
 
 INPUTS = ("history", "valid", "legal_plays")
 OUTPUTS = ("q_values", "next_latent")
+OUTPUT_SHAPES = ((1, 6), (1, 6, 96))
 
 
 @torch.inference_mode()
@@ -30,8 +31,13 @@ def export(model, examples, output, calls=400):
         for example, packed in zip(examples, samples, strict=True):
             actual = session.run(packed, OUTPUTS)
             expected = model(*example)
-            for name, output_array, reference in zip(OUTPUTS, actual, expected, strict=True):
-                errors[name] = max(errors[name], float(np.max(np.abs(output_array - reference.numpy()))))
+            for name, shape, output_array, reference in zip(OUTPUTS, OUTPUT_SHAPES, actual, expected, strict=True):
+                reference = reference.numpy()
+                if (output_array.shape != shape or reference.shape != shape
+                        or output_array.dtype != np.float32 or reference.dtype != np.float32
+                        or not np.isfinite(output_array).all() or not np.isfinite(reference).all()):
+                    raise ValueError(f"Play export output {name} violates the FP32 shape or finiteness contract")
+                errors[name] = max(errors[name], float(np.max(np.abs(output_array - reference))))
         for repeat in range(100):
             session.run(samples[repeat % len(samples)], ["q_values"])
         for repeat in range(calls):

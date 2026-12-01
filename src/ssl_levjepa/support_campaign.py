@@ -80,7 +80,9 @@ def audit_probe(path):
     return result
 
 
-def audit_support(path):
+def audit_support(path, *, min_legal=5):
+    if type(min_legal) is not int or not 2 <= min_legal <= 5:
+        raise ValueError("Minimum legal action count must be between two and five")
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     groups = {}
     for row in rows:
@@ -124,6 +126,17 @@ def audit_support(path):
     eligible = [sum(any(e["event"] == "support_assignment" for e in row["support_events"])
                     for row in completed if row["replicate"] == action) for action in range(5)]
     relative_gap = (max(eligible) - min(eligible)) / max(eligible) if max(eligible) else None
+    legal_assignment_mismatches = 0
+    if min_legal < 5:
+        for row in completed:
+            legal = next((event["legal"] for event in row["support_events"]
+                          if event["event"] == "support_candidates"), [False] * 5)
+            assigned = any(event["event"] == "support_assignment" for event in row["support_events"])
+            expected = legal[0] and sum(legal) >= min_legal and legal[row["replicate"]]
+            legal_assignment_mismatches += int(assigned != expected)
+    eligibility_pass = relative_gap is not None and relative_gap < .01
+    if min_legal < 5:
+        eligibility_pass = bool(sum(eligible)) and legal_assignment_mismatches == 0
     halted_ball_drifts = [max(float(np.linalg.norm(np.asarray(frame["ball"]["position_m"])
                                   - row["initial"]["ball"]["position_m"]))
                               for frame in [*row["history"], row["trigger"]]
@@ -138,13 +151,14 @@ def audit_support(path):
               "controlled_robot_match": robot_matches / len(groups),
               "candidate_set_match": candidate_matches / len(groups),
               "eligibility_relative_gap": relative_gap,
+              "min_legal": min_legal, "legal_assignment_mismatches": legal_assignment_mismatches,
               "halted_ball_displacement_max_m": max(halted_ball_drifts, default=0.),
               "gate_support_cohort_pass": not unsupported and matches / len(groups) >= .98
                   and observation_matches / len(groups) >= .98
                   and context_matches / len(groups) >= .98
                   and history_matches / len(groups) >= .98
                   and candidate_matches / len(groups) >= .98 and robot_matches / len(groups) >= .98
-                  and relative_gap is not None and relative_gap < .01
+                  and eligibility_pass
                   and max(halted_ball_drifts, default=0.) <= .001
                   and not sum(r["missed_ai_ticks"] for r in completed),
               "eligible_by_action": eligible, "waypoint_application_frames": sum(
@@ -469,7 +483,8 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                 raise ValueError("Native shot probe completed the wrong number of layouts")
             write_json(output / "native_shot_balance.json", result)
         else:
-            result = (audit_support if support else audit_probe)(output / "states.jsonl")
+            result = (audit_support(output / "states.jsonl", min_legal=min_legal)
+                      if support else audit_probe(output / "states.jsonl"))
         status = "completed"
         return result
     finally:
@@ -485,6 +500,7 @@ def main():
     audit.add_argument("path", type=Path)
     support_audit = commands.add_parser("audit-support")
     support_audit.add_argument("path", type=Path)
+    support_audit.add_argument("--min-legal", type=int, choices=range(2, 6), default=5)
     gate = commands.add_parser("phase-zero-metrics")
     gate.add_argument("--manifest", type=Path, required=True)
     gate.add_argument("--support", type=Path, required=True)
@@ -536,7 +552,7 @@ def main():
         print(json.dumps(audit_probe(args.path), indent=2))
         return
     if args.command == "audit-support":
-        print(json.dumps(audit_support(args.path), indent=2))
+        print(json.dumps(audit_support(args.path, min_legal=args.min_legal), indent=2))
         return
     if args.command == "phase-zero-metrics":
         paths = (args.manifest, args.support, args.latency)

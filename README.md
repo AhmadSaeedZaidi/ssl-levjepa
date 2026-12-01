@@ -21,6 +21,7 @@ The difference versus the mean of the native controls was **+0.79 percentage poi
 | Trace a receiver decision through the simulator | [Java receiver hook](simulation/sumatra/java/ReceiverTrial.java) · [Python scorer](src/ssl_levjepa/tactical_policy.py) |
 | Review the live comparison and statistics | [Experiment runner](src/ssl_levjepa/tactical_overnight.py) · [Independent audit](src/ssl_levjepa/tactical_live_audit.py) |
 | Review data collection and the state encoder | [State corpus](src/ssl_levjepa/state_collection.py) · [State pretraining](src/ssl_levjepa/state_pretraining.py) |
+| Review the research plan and literature notes | [Master plan](docs/JEPA_Beat_Sumatra_Master_Plan.md) · [Literature notes](docs/LITERATURE_NOTES.md) |
 | Review the support-action experiment | [Entity-JEPA](src/ssl_levjepa/ac_ejepa.py) · [Training campaign](src/ssl_levjepa/entity_campaign.py) · [Counterfactual corpus](src/ssl_levjepa/support_corpus.py) |
 | Audit support decisions and controls | [Live audit](src/ssl_levjepa/support_eval.py) · [Paired analysis](src/ssl_levjepa/support_paired_eval.py) · [Fixed controls](src/ssl_levjepa/support_controls.py) · [Native Java hook](simulation/sumatra/java/SupportTrial.java) |
 | Review the earlier vision experiments | [Vision dataset](src/ssl_levjepa/dataset.py) · [Vision ablations](src/ssl_levjepa/ablations.py) · [Pinned upstream LeVJEPA](https://github.com/MLO-lab/LeVJEPA/tree/a748e0fbaa0ec548cad283978b818779708a3bd7) |

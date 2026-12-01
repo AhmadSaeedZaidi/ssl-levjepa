@@ -6,6 +6,7 @@ import torch
 from ssl_levjepa.entity_data import MAX_ENTITIES, PERIOD_NS, canonical_play_history, mirror_batch
 from ssl_levjepa.play_learning import INVALID_Q, PlayValue
 from ssl_levjepa.play_campaign import exploration_plan
+from ssl_levjepa.play_data import running_intervals
 from ssl_levjepa.play_evaluation import fixed_schedule, live_schedule
 from ssl_levjepa.train_play import multistep
 
@@ -68,6 +69,11 @@ class PlaySelectorTests(unittest.TestCase):
         np.testing.assert_array_equal(returns, [2.75, 4.5, 5, 4])
         np.testing.assert_array_equal(discount, [.125, 0, 0, 0])
         np.testing.assert_array_equal(bootstrap, [3, 4, 4, 4])
+
+    def test_referee_stoppage_separates_possession_intervals(self):
+        ticks = [{"timestamp_ns": i * 10_000_000, "running": status}
+                 for i, status in enumerate((False, True, True, False, True, True))]
+        self.assertEqual(list(running_intervals(ticks).values()), [-1, 0, 0, -1, 1, 1])
 
     def test_registered_captures_keep_session_and_episode_splits_disjoint(self):
         plans = [list(exploration_plan()), list(fixed_schedule()), list(live_schedule(1))]

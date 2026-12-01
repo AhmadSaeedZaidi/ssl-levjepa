@@ -8,13 +8,14 @@ from pathlib import Path
 import numpy as np
 
 from .experiment import checksum, write_json
+from .layout import ROOT
 from .play_data import source_episodes, transitions
 from .play_rollout import capture
 
 
 ROSTERS = (("DIV_B", (6, 6)), ("DIV_B", (6, 5)), ("DIV_B", (5, 6)), ("DIV_A", (8, 8)),
            ("DIV_A", (11, 11)), ("DIV_A", (10, 11)), ("DIV_A", (11, 10)))
-EVALUATION_FIELDS = ("shots", "opponent_shots", "same_possession_xg", "turnovers", "possession_share", "goals",
+EVALUATION_FIELDS = ("shots", "opponent_shots", "same_possession_xg", "turnovers", "possession_share", "open_play_share", "goals",
                      "opponent_goals", "team_path_m", "team_width_m", "team_lateral_centroid_m", "ball_path_m")
 
 
@@ -65,8 +66,12 @@ def exploration_plan():
 
 
 def collect(root, classes, java, controller, workers, port):
+    build_manifest = classes.parent / "build.json"
+    rollout_source = ROOT / "simulation/sumatra/java/PlaySelectorRollout.java"
+    if json.loads(build_manifest.read_text(encoding="utf-8"))["compiler_sources"][rollout_source.name] != checksum(rollout_source):
+        raise ValueError("Compile the current play rollout recorder before collection to include 100 Hz referee state")
     root.mkdir(parents=True, exist_ok=True)
-    plan = {"schedule": list(exploration_plan()), "build_sha256": checksum(classes.parent / "build.json"),
+    plan = {"schedule": list(exploration_plan()), "build_sha256": checksum(build_manifest),
             "controller_sha256": checksum(controller)}
     manifest = root / "schedule.json"
     if manifest.is_file():

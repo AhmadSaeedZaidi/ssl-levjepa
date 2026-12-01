@@ -184,7 +184,9 @@ public final class PlaySelectorRollout {
                         prepared.set(new Prepared(decision, inverted, input, (System.nanoTime() - started) / 1e6));
                     }
                     if (tick > LEAD_IN_TICKS) {
-                        ticks.add(SupportResetProbe.outcomeTick(state));
+                        var outcome = SupportResetProbe.outcomeTick(state);
+                        outcome.put("running", barrier.frame(team).getGameState().isRunning());
+                        ticks.add(outcome);
                         SupportResetProbe.captureOffense(barrier.frame(ETeamColor.BLUE), offense);
                         SupportResetProbe.captureOffense(barrier.frame(ETeamColor.YELLOW), offense);
                     }

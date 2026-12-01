@@ -52,6 +52,19 @@ def lane_clearance(frame, team):
     return float(np.clip(np.linalg.norm(separation, axis=-1).min(axis=0).max(), 0., 1.))
 
 
+def running_intervals(ticks):
+    """Map outcome timestamps to a continuous period of open play, or -1 during a stoppage."""
+    intervals = {}
+    period, was_running = -1, False
+    for tick in ticks:
+        running = tick.get("running", True)  # Engineering traces precede per-tick referee logging.
+        if running and not was_running:
+            period += 1
+        intervals[tick["timestamp_ns"]] = period if running else -1
+        was_running = running
+    return intervals
+
+
 def transitions(episode):
     frames, decisions, team = (episode[name] for name in ("frames", "decisions", "team"))
     stamps = [frame["timestamp_ns"] for frame in frames]
@@ -67,25 +80,34 @@ def transitions(episode):
     field = episode["field_size_m"]
     goal = np.asarray([sign * field[0] / 2, 0.])
     tick_by_stamp = {tick["timestamp_ns"]: tick for tick in episode["outcome_ticks_100hz"]}
-    outcomes = team_outcomes(list(tick_by_stamp.values()), {"team": team, "observer": episode["offense_observations"]})
+    intervals = running_intervals(tick_by_stamp.values())
+    label_ticks = [tick if intervals[stamp] >= 0 else {"timestamp_ns": stamp, "robots": []}
+                   for stamp, tick in tick_by_stamp.items()]
+    outcomes = team_outcomes(label_ticks, {"team": team, "observer": episode["offense_observations"]})
     bouts = outcomes["stable_control_bouts"]
     control_at = [bout["timestamp_ns"] for bout in bouts]
     shot_times, metrics = [], {"shots": 0, "opponent_shots": 0, "same_possession_xg": 0., "turnovers": 0}
     for shot in outcomes["shots"]:
         stamp, actor = shot["timestamp_ns"], shot["actor"][0]
         previous = bisect_right(control_at, stamp) - 1
-        same = previous >= 0 and bouts[previous]["actor"][0] == team
+        same = (previous >= 0 and bouts[previous]["actor"][0] == team
+                and intervals[control_at[previous]] == intervals[stamp])
         xg = geometric_shot_quality(tick_by_stamp[stamp], goal, episode["goal_width_m"]) if actor == team else 0.
         shot_times.append((stamp, actor, xg))
         metrics["shots" if actor == team else "opponent_shots"] += 1
         if actor == team and same:
             metrics["same_possession_xg"] += xg
     turnover_times = [right["timestamp_ns"] for left, right in zip(bouts, bouts[1:])
-                      if left["actor"][0] == team and right["actor"][0] != team]
+                      if left["actor"][0] == team and right["actor"][0] != team
+                      and intervals[left["timestamp_ns"]] == intervals[right["timestamp_ns"]]]
     metrics["turnovers"] = len(turnover_times)
     metrics["unclassified_kicks"] = len(outcomes["unclassified_kicks"])
-    contact_ticks = sum(len(tick["robots"]) == 1 and tick["robots"][0]["team"] == team for tick in tick_by_stamp.values())
+    contact_ticks = sum(len(tick["robots"]) == 1 and tick["robots"][0]["team"] == team for tick in label_ticks)
     metrics["possession_share"] = contact_ticks / len(tick_by_stamp)
+    has_referee_trace = all("running" in tick for tick in tick_by_stamp.values())
+    metrics["referee_cadence_hz"] = 100 if has_referee_trace else 2
+    metrics["open_play_share"] = (sum(period >= 0 for period in intervals.values()) / len(intervals)
+                                  if has_referee_trace else sum(decision["legal_alternatives"] for decision in decisions) / len(decisions))
     scores = [tick["score_blue_yellow"] for tick in tick_by_stamp.values() if "score_blue_yellow" in tick]
     ours = 0 if team == "BLUE" else 1
     metrics["goals"] = scores[-1][ours] - scores[0][ours] if scores else 0
@@ -110,8 +132,10 @@ def transitions(episode):
 
     rewards, reward_terms = [], []
     for index, (start, end) in enumerate(zip(times, times[1:])):
-        progress = np.clip(sign * (balls[index + 1, 0] - balls[index, 0]) / (field[0] / 2), -1, 1)
-        lane = lane_clearance(anchors[index + 1], team) - lane_clearance(anchors[index], team)
+        period = intervals[start]
+        continuous = period >= 0 and period == intervals[end - GUARD_NS]
+        progress = np.clip(sign * (balls[index + 1, 0] - balls[index, 0]) / (field[0] / 2), -1, 1) if continuous else 0.
+        lane = lane_clearance(anchors[index + 1], team) - lane_clearance(anchors[index], team) if continuous else 0.
         window_shots = [(actor, xg) for stamp, actor, xg in shot_times if start <= stamp < end]
         terms = {"progression": progress, "lane_gain": lane, "shot_xg": sum(xg for _, xg in window_shots),
                  "turnover": sum(start <= stamp < end for stamp in turnover_times),

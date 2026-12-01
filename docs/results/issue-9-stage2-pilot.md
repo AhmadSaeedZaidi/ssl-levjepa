@@ -16,6 +16,12 @@ The corpus retained **1,615/1,680** scheduled layouts (1,231 train, 306 validati
 
 The nine Stage-2 arms used a common validation set and fixed the safety thresholds there. Validation selected stretch-wide as the fixed rule. The pretrained ranking concordance was **0.47 / 0.51 / 0.47** versus **0.52 / 0.55 / 0.45** for matched random encoders on seeds 11/29/47. All exports passed PyTorch/ONNX parity, with maximum absolute error **1.55e-6**.
 
+| Validation policy | Top-1 same-possession shot change vs. native (pp), seeds 11 / 29 / 47 | Turnover change vs. native (pp), seeds 11 / 29 / 47 |
+|---|---|---|
+| Pretrained | 0.00 / +1.63 / +0.33 | −0.33 / 0.00 / 0.00 |
+| Random encoder | +1.63 / +3.59 / 0.00 | 0.00 / 0.00 / 0.00 |
+| Raw state | +1.31 / +0.98 / 0.00 | 0.00 / 0.00 / 0.00 |
+
 ## Held-out live evaluation
 
 The experiment ran **400 fresh layouts across 12 deployed policies** (two native controls, one fixed policy, and three seeds each for raw-state, random-encoder and pretrained models). All inputs matched, and 387 starts per policy shared eligibility. CIs resample 20 simulator session blocks, keeping policies and repeated controls paired within each start. The xG proxy is an uncalibrated geometric measure.

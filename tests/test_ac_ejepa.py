@@ -128,6 +128,49 @@ class EntityJEPATests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ema_momentum(101, 100)
 
+    def test_compact_preset_reduces_parameters_and_supports_aux_kinematic_loss(self):
+        from ssl_levjepa.ac_ejepa import ARCHITECTURE_PRESETS, CONTEXT
+
+        base = ActionFreeJEPA(24, **ARCHITECTURE_PRESETS["base"])
+        compact = ActionFreeJEPA(24, **ARCHITECTURE_PRESETS["compact"], aux_kinematic=True)
+        base_params = sum(p.numel() for p in base.encoder.parameters())
+        compact_params = sum(p.numel() for p in compact.encoder.parameters())
+        self.assertLess(compact_params, base_params / 3)
+
+        history = torch.randn(4, CONTEXT, 7, 24)
+        targets = torch.randn(4, 3, CONTEXT, 7, 24)
+        valid = torch.ones(4, 7, dtype=torch.bool)
+        predicted, _ = compact(history, valid)
+        aux = compact.kinematic_auxiliary_loss(predicted, targets, valid)
+        self.assertTrue(torch.isfinite(aux))
+        aux.backward()
+        self.assertTrue(any(p.grad is not None for p in compact.encoder.parameters()))
+        self.assertTrue(all(p.grad is None for p in compact.target_encoder.parameters()))
+
+    def test_preloaded_batches_match_disk_batches_deterministically(self):
+        import tempfile
+        from pathlib import Path
+        import numpy as np
+        from ssl_levjepa.train_entity import batches, preload_split, preloaded_batches
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rng = np.random.default_rng(7)
+            state = rng.normal(0.0, 0.5, size=(4, 45, 7, 24)).astype(np.float16)
+            valid = np.ones((4, 7), dtype=bool)
+            np.savez(root / "shard_0.npz", state=state, valid=valid)
+            entries = [{"file": "shard_0.npz", "episodes": 4}]
+            disk_out = list(batches(root, entries, batch_size=4, random=np.random.default_rng(1),
+                                    windows_per_episode=3, shuffle=False))
+            pre_states, pre_masks = preload_split(root, entries, torch.device("cpu"))
+            mem_out = list(preloaded_batches(pre_states, pre_masks, batch_size=4, random=np.random.default_rng(1),
+                                             windows_per_episode=3, shuffle=False))
+            self.assertEqual(len(disk_out), len(mem_out))
+            for (dh, dt, dm), (mh, mt, mm) in zip(disk_out, mem_out, strict=True):
+                torch.testing.assert_close(dh, mh)
+                torch.testing.assert_close(dt, mt)
+                torch.testing.assert_close(dm, mm)
+
 
 if __name__ == "__main__":
     unittest.main()

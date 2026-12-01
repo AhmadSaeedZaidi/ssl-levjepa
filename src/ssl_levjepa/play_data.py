@@ -108,7 +108,7 @@ def transitions(episode):
     metrics["eligible_decisions"] = sum(decision["legal_alternatives"] for decision in decisions)
     metrics["scheduled_decisions"] = len(decisions)
 
-    rewards = []
+    rewards, reward_terms = [], []
     for index, (start, end) in enumerate(zip(times, times[1:])):
         progress = np.clip(sign * (balls[index + 1, 0] - balls[index, 0]) / (field[0] / 2), -1, 1)
         lane = lane_clearance(anchors[index + 1], team) - lane_clearance(anchors[index], team)
@@ -116,6 +116,7 @@ def transitions(episode):
         terms = {"progression": progress, "lane_gain": lane, "shot_xg": sum(xg for _, xg in window_shots),
                  "turnover": sum(start <= stamp < end for stamp in turnover_times),
                  "opponent_shot": sum(actor != team for actor, _ in window_shots)}
+        reward_terms.append([terms[key] for key in REWARD_WEIGHTS])
         rewards.append(sum(REWARD_WEIGHTS[key] * amount for key, amount in terms.items()))
     legal = np.ones((len(times), 6), dtype=bool)
     legal[:-1, 1:] = np.asarray([decision["legal_alternatives"] for decision in decisions])[:, None]
@@ -126,4 +127,5 @@ def transitions(episode):
     done = np.arange(len(decisions)) == len(decisions) - 1
     return {"history": np.asarray(contexts), "valid": np.asarray(masks), "legal": legal, "action": action,
             "reward": np.asarray(rewards, dtype=np.float32), "done": done, "decision_ns": np.asarray(times),
+            "reward_terms": np.asarray(reward_terms, dtype=np.float32),
             "propensity": np.asarray([decision["propensity"] for decision in decisions], dtype=np.float32)}, metrics

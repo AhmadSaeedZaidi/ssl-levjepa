@@ -59,7 +59,8 @@ def capture_stage(root, tasks, classes, java, controller, workers, port, exports
             capture(destination, classes, java, controller, port=port + index * 10,
                     onnx=graph, learned=graph is not None, **options)
         evidence = json.loads((destination / "protocol.json").read_text(encoding="utf-8"))
-        if evidence["onnx_sha256"] != registered["model_sha256"].get(task.get("policy")):
+        if (evidence["onnx_sha256"] != registered["model_sha256"].get(task.get("policy"))
+                or evidence["autoref_mode"] != "ACTIVE" or evidence["build_sha256"] != registered["build_sha256"]):
             raise ValueError("Simulation used a different policy checkpoint")
         result = summarize_smoke([destination])
         if [row["episode_id"] for row in result["per_episode"]] != list(range(task["first"], task["first"] + task["episodes"])):

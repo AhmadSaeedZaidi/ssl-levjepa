@@ -29,6 +29,11 @@ def pack(captures, output):
     entries, seen = [], set()
     for task in plan["schedule"]:
         directory = captures / task["name"]
+        protocol_path = directory / "protocol.json"
+        protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+        if (protocol["autoref_mode"] != "ACTIVE" or protocol["division"] != task["division"]
+                or protocol["build_sha256"] != plan["build_sha256"]):
+            raise ValueError("Training requires the registered arena and active-referee build")
         records = list(source_episodes(directory))
         identities = [episode["episode_id"] for episode in records]
         if (identities != list(range(task["first"], task["first"] + task["episodes"])) or seen.intersection(identities)
@@ -41,9 +46,14 @@ def pack(captures, output):
             np.savez_compressed(stream, episode_id=np.asarray(identities),
                                 **{key: np.stack([row[key] for row in rows]) for key in rows[0]})
         entries.append({**task, "file": path.name, "sha256": checksum(path), "episode_ids": identities,
+                        "transitions": sum(len(row["action"]) for row in rows),
+                        "action_counts": np.bincount(np.concatenate([row["action"] for row in rows]), minlength=6).tolist(),
+                        "moving_initial_histories": sum(bool(np.ptp(row["history"][0, :, :, :2], axis=0).any()) for row in rows),
+                        "protocol_sha256": checksum(protocol_path),
                         "source_sha256": checksum(directory / "episodes.jsonl")})
     write_json(output / "manifest.json", {"schema": "play-transitions-v1", "shards": entries,
-                                          "source_schedule_sha256": checksum(source), "reward_weights": REWARD_WEIGHTS})
+                                          "source_schedule_sha256": checksum(source), "reward_weights": REWARD_WEIGHTS,
+                                          "reward_term_fields": list(REWARD_WEIGHTS)})
 
 
 def multistep(reward, done, gamma=GAMMA, steps=N_STEP):

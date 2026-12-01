@@ -14,6 +14,8 @@ import edu.tigers.sumatra.skillsystem.GenericSkillSystem;
 import edu.tigers.sumatra.snapshot.SnapObject;
 import edu.tigers.sumatra.snapshot.Snapshot;
 import edu.tigers.sumatra.wp.AWorldPredictor;
+import edu.tigers.autoreferee.engine.EAutoRefMode;
+import edu.tigers.autoreferee.module.AutoRefModule;
 import ssl.levjepa.PlaySelector;
 import ssl.levjepa.PlayInference;
 import ssl.levjepa.SupportFeatures;
@@ -90,6 +92,8 @@ public final class PlaySelectorRollout {
                 || Geometry.getFieldWidth() != (divisionA ? 9_000 : 6_000))
             throw new IllegalStateException("Sumatra did not load the registered field geometry");
         var model = SumatraModel.getInstance();
+        if (model.getModule(AutoRefModule.class).getMode() != EAutoRefMode.ACTIVE)
+            throw new IllegalStateException("Normal match segments require the native active referee");
         var agent = model.getModule(Agent.class);
         var simulator = model.getModule(SumatraSimulator.class);
         var skills = (GenericSkillSystem) model.getModule(ASkillSystem.class);

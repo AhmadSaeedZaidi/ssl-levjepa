@@ -37,6 +37,7 @@ def summarize_smoke(sources):
     if len({row["episode_id"] for row in runs}) != len(runs):
         raise ValueError("Smoke sources contain duplicate episodes")
     means = [{"division": division, "play": play, "episodes": len(rows),
+              "episodes_with_shot_fraction": float(np.mean([row["shots"] > 0 for row in rows])),
               **{key: float(np.mean([row[key] for row in rows])) for key in EVALUATION_FIELDS}}
              for (division, play), rows in sorted(strata.items())]
     latency = None
@@ -49,6 +50,8 @@ def summarize_smoke(sources):
         preparation = [row["prepare_ms"] for row in timed if "prepare_ms" in row]
         if preparation:
             latency["causal_preparation_ms_p50_p95_p99"] = np.quantile(preparation, [.5, .95, .99]).tolist()
+            latency["active_compute_ms_p50_p95_p99"] = np.quantile(
+                [row["prepare_ms"] + row["latency_ms"] for row in timed if "prepare_ms" in row], [.5, .95, .99]).tolist()
     return {"episodes": len(runs), "means_by_division_and_play": means, "per_episode": runs, "embedded_latency": latency}
 
 

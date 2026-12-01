@@ -34,13 +34,14 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
     text = replace_one(text, "<source>CI</source>", f"<source>CI</source>\n            <division>{division}</division>")
     xml.write_text(text, encoding="utf-8")
     path = output / "episodes.jsonl"
-    args = [str(java), "-Xmx2g", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+    args = [str(java), "-Xmx2g", "-Dautoref.mode=ACTIVE", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
             "-cp", os.pathsep.join((str(classes), str(SUMATRA_RUNTIME / "lib/*"))),
             "PlaySelectorRollout", str(path), *map(str, (first, episodes, seconds, *roster, play, division))]
     if onnx is not None:
         args.extend((str(onnx.resolve()), "policy" if learned else "shadow"))
     write_json(output / "protocol.json", {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
                                          "duration_s": seconds, "play": play, "seed_rule": "episode_id", "command": args,
+                                         "autoref_mode": "ACTIVE",
                                          "onnx_sha256": checksum(onnx) if onnx is not None else None, "learned": learned,
                                          "runtime_config_sha256": checksum(xml), "controller_sha256": checksum(controller),
                                          "build_sha256": checksum(classes.parent / "build.json")})

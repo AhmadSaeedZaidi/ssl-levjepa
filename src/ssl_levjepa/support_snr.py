@@ -27,6 +27,23 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def validate_repeat(directory, condition, plan):
+    protocol = read(directory / "protocol.json")
+    runtime = read(directory / "runtime.json")
+    options = CONDITIONS[condition]
+    actuators = "idle_until_referee_release" if options["dynamic_pretrigger"] else "all_robots_idle"
+    expected = {"layout_ids": list(LAYOUTS), "replicates": 5, "min_legal": 2, "action_order_seed": 11,
+                "start_generator": "balanced_starts_v5", "seed_native_math": True, "synchronous_skills": True,
+                "paused_release": True, "lockstep_warmup": True, "normalize_held_command_feedback": True,
+                "pretrigger_actuator_policy": actuators, "override_duration_ms": options["override_duration_ms"],
+                "release_physics_ticks_before_t0": options["release_ticks"]}
+    if (runtime["status"] != "completed" or any(protocol[key] != value for key, value in expected.items())
+            or read(directory / "private_controller.json")["binary_sha256"] != plan["controller_sha256"]
+            or read(directory / "build.json")["lombok_sha256"] != plan["lombok_sha256"]):
+        raise ValueError(f"Incomplete or incompatible audit repeat at {directory}")
+    return runtime
+
+
 def capture(root, java, lombok, controller, workers, port):
     root.mkdir(parents=True, exist_ok=True)
     plan = {"layouts": list(LAYOUTS), "repeats": REPEATS, "conditions": CONDITIONS, "action_order_seed": 11,
@@ -50,14 +67,7 @@ def capture(root, java, lombok, controller, workers, port):
                           starts_version=5, lockstep_warmup=True, private_controller_binary=controller,
                           private_port_base=port + index * 10, physics_trace_ticks=0,
                           action_order_seed=11, min_legal=2, **options)
-            protocol = read(destination / "protocol.json")
-            if (read(destination / "runtime.json")["status"] != "completed"
-                    or protocol["layout_ids"] != list(LAYOUTS) or protocol["replicates"] != 5
-                    or protocol["min_legal"] != 2 or protocol["action_order_seed"] != 11
-                    or protocol["override_duration_ms"] != options["override_duration_ms"]
-                    or protocol["release_physics_ticks_before_t0"] != options["release_ticks"]
-                    or read(destination / "private_controller.json")["binary_sha256"] != plan["controller_sha256"]):
-                raise ValueError(f"Incomplete or incompatible audit repeat at {destination}")
+            validate_repeat(destination, condition, plan)
             print(f"Captured {condition} repeat {repeat + 1}/{REPEATS}", flush=True)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -131,13 +141,18 @@ def rollout_values(packed):
 
 
 def analyze(root, condition):
-    directories = [root / f"{condition}_{repeat}" for repeat in range(REPEATS)]
-    paths = [directory / "states.jsonl" for directory in directories]
-    sources = [{"repeat": index, "source_sha256": checksum(path),
-                "runtime": read(path.parent / "runtime.json"),
-                "protocol_sha256": checksum(path.parent / "protocol.json")} for index, path in enumerate(paths)]
-    if any(item["runtime"]["status"] != "completed" for item in sources):
-        raise ValueError(f"The {condition} condition requires five completed repeat captures")
+    plan = read(root / "schedule.json")
+    paths, sources = [], []
+    for index in range(REPEATS):
+        directory = root / f"{condition}_{index}"
+        runtime = validate_repeat(directory, condition, plan)
+        path = directory / "states.jsonl"
+        digest = checksum(path)
+        if digest != read(directory / "support_interface.json")["source_sha256"]:
+            raise ValueError(f"Audit trace changed after capture at {directory}")
+        paths.append(path)
+        sources.append({"repeat": index, "source_sha256": digest, "runtime": runtime,
+                        "protocol_sha256": checksum(directory / "protocol.json")})
     counts, family_counts, exposure = Counter(), Counter(), []
     within_fields, first_history_divergence = Counter(), Counter()
     trigger_distances = []
@@ -156,6 +171,8 @@ def analyze(root, condition):
                 within_fields.update(field for field, matches in quality["matches"].items() if matches)
                 counts["motion_contexts"] += sum(map(moving, rows))
                 counts["legal_matched_repeat_slates"] += quality["included"]
+                counts["reset_state_matches"] += len({state_hash(row["initial"]) for row in rows}) == 1
+                counts["native_math_state_matches_at_t0"] += len({row["native_math_state_at_t0"] for row in rows}) == 1
                 hashes.append(tuple(state_hash(row["intervention_state"]) for row in rows))
                 if len(set(hashes[-1])) != 1:
                     histories = [causal_window(row["history"], row["intervention_state"]["timestamp_ns"]) for row in rows]

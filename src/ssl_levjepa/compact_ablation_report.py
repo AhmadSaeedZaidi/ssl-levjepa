@@ -11,6 +11,10 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def throughput(epochs):
+    return sum(row["train"]["windows"] for row in epochs) / sum(row["train"]["seconds"] for row in epochs)
+
+
 def summarize(artifacts):
     coverage = read(artifacts / "issue7_archived_subset_audit.json")
     subset = read(artifacts / "issue7_legal_subset_pack_v1/verification.json")["splits"]["development"]
@@ -19,6 +23,13 @@ def summarize(artifacts):
     forecast = read(artifacts / "issue7_forecast_all_seeds_v1/report.json")
     controls = read(artifacts / "issue7_random_compact_v1/completed_metrics.json")
     old_ball = forecast["metrics"]["all"]["models"]["kinematic_checkpoint"]["xy_rmse_m"]
+    legacy_base = {}
+    for seed in SEEDS:
+        root = artifacts / "stage1_three_seed_v3" / f"seed_{seed}"
+        legacy_base[str(seed)] = {
+            "probe": read(root / "probe/metrics.json"),
+            "training_windows_per_second": throughput(read(root / "training/epochs.json")),
+        }
     by_arm = {}
     for arm, weight in (("pure", 0.), ("aux", .25)):
         runs = {}
@@ -46,8 +57,8 @@ def summarize(artifacts):
                 "ball_rmse_m": ball, "lane_rmse_m": lane, "shot_log_loss": entity["shot"]["log_loss"],
                 "min_dim_std": latent["min_dim_std"], "effective_rank_fraction": latent["effective_rank"] / latent["width"],
                 "training_wall_seconds": completion["wall_seconds"],
-                "training_windows_per_second": (sum(row["train"]["windows"] for row in epochs)
-                                                / sum(row["train"]["seconds"] for row in epochs)),
+                "training_windows_per_second": throughput(epochs),
+                "throughput_ratio_vs_archived_base": throughput(epochs) / legacy_base[str(seed)]["training_windows_per_second"],
                 "peak_reserved_vram_bytes": max(row["peak_reserved_vram_bytes"] for row in epochs),
                 "checkpoint_sha256": completion["checkpoint_sha256"],
                 "checks": {"ball_beats_random": ball < random["forecast_ball_1s_rmse_m"],
@@ -81,8 +92,7 @@ def summarize(artifacts):
                        "kinematic_checkpoint_lane_rmse_m": probe["frozen_probes"]["kinematic"]["lane_rmse_m"],
                        "kinematic_checkpoint_shot_log_loss": probe["frozen_probes"]["kinematic"]["shot"]["log_loss"],
                        "random_compact": controls,
-                       "archived_base": {str(seed): read(artifacts / "stage1_three_seed_v3" / f"seed_{seed}/probe/metrics.json")
-                                         for seed in SEEDS},
+                       "archived_base": legacy_base,
                        "ball_forecast_by_motion_regime": forecast["metrics"]},
         "coverage": {"archived": coverage, "fresh_subset_smoke": subset, "masked_backward_smoke": backward_smoke},
         "latency": {"scheduled": scheduled, "eligible": eligible,

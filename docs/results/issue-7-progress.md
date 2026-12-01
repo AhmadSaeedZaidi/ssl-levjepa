@@ -1,4 +1,6 @@
-# Issue #7 experiment progress
+# Issue #7 compact support experiments
+
+The 200-start latency gate and the variable legal-action coverage gate passed. Neither compact Stage-1 arm passed the representation gate, so the conditional Stage-2 pilot was not launched. Full measurements, checks, and checkpoint hashes are in [the results JSON](issue-7-compact-ablation.json).
 
 The archived 500-layout cohort contains 472 matched starts with native support and at least one legal alternative. The original five-action requirement retained 139 starts. Wing coverage rises from 14/100 to 78/100 and direct-free-kick coverage from 7/85 to 80/85. The archived collector could provide labels for 139 complete slates. It did not execute the newly eligible alternatives.
 
@@ -7,3 +9,41 @@ The compact CUDA smoke checks passed for both objective weights after fixing the
 The corrected full-model live run completed 200 scheduled starts, with 195 eligible decisions and zero deadlines or worker failures. Full decision p50/p95/p99 was 1.342/2.044/2.850 ms. The result passes the 3.5 ms gate and misses the 2.5 ms target. An earlier capture was rejected because the Java scorer used an all-legal mask. The fixed scorer uses the recorded candidate legality and was rerun on the same 200-start schedule.
 
 The variable-mask path preserves native legality and limits Stage-2 objectives, pairwise concordance and validation gate selection to assigned legal actions. A fresh four-layout simulator smoke retained every layout, with zero assignment mismatches. A CPU backward pass on those records produced finite losses and gradients for all three model arms. The full suite passes 113 tests. The Stage-2 pilot remains conditional on the three issue gates.
+
+## Compact training
+
+All six RTX 3060 runs completed 3,600 optimizer steps. They processed 8,151–9,022 training windows/sec, 9.07–9.97× the corresponding archived base runs. Width, batch size, and preloading changed together in this throughput comparison. The table reports the frozen validation probes for 1,200 episodes, including 32 shot positives.
+
+| Arm | Seed | 1 s ball RMSE (m) | Lane RMSE (m) | Shot log loss | Minimum latent SD | Effective rank / 96 |
+|---|---:|---:|---:|---:|---:|---:|
+| Pure | 11 | 0.970 | 0.025743 | 0.075769 | 0.652 | 0.217 |
+| Pure | 29 | 0.970 | 0.026195 | 0.075049 | 0.650 | 0.224 |
+| Pure | 47 | 0.976 | 0.025461 | 0.075137 | 0.646 | 0.227 |
+| Aux 0.25 | 11 | 0.957 | 0.025771 | 0.075998 | 0.676 | 0.189 |
+| Aux 0.25 | 29 | 0.956 | 0.025710 | 0.078714 | 0.592 | 0.195 |
+| Aux 0.25 | 47 | 0.953 | 0.025707 | 0.077130 | 0.637 | 0.203 |
+
+All six runs improved the ball forecast over matched compact random initializations. Auxiliary shaping improved ball RMSE over pure JEPA on each seed. Every run missed the 0.75 minimum latent SD and trailed the kinematic checkpoint's 0.927 m ball RMSE. Only pure seed 47 matched or improved the old lane benchmark of 0.025625 m. The archived base models had 0.945–0.963 m ball RMSE. Their throughput and probe metrics, the three compact random controls, and persistence and constant-velocity forecasts are included in the JSON.
+
+| Ball motion at decision time | Episodes | Pure RMSE, seeds 11/29/47 (m) | Aux RMSE, seeds 11/29/47 (m) | Kinematic RMSE (m) |
+|---|---:|---|---|---:|
+| Stationary, ≤0.1 m/s | 696 | 0.896 / 0.892 / 0.895 | 0.888 / 0.894 / 0.889 | 0.924 |
+| Slow, >0.1–1 m/s | 385 | 0.843 / 0.831 / 0.855 | 0.849 / 0.848 / 0.821 | 0.818 |
+| Fast, >1 m/s | 119 | 1.578 / 1.613 / 1.596 | 1.515 / 1.486 / 1.537 | 1.226 |
+| Airborne, >0.05 m | 49 | 1.798 / 1.852 / 1.859 | 1.689 / 1.711 / 1.757 | 1.443 |
+
+Airborne episodes overlap the speed groups. The largest error gaps versus the older checkpoint occur for fast and airborne balls.
+
+## Full-path timing
+
+The warmed timing run used compact random weights, two ONNX Runtime threads, version-5 development layouts 1604–1803, and the actual legal slate at each intervention. The simulator shared the machine with training during the capture.
+
+| Component | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---:|---:|---:|
+| Candidate generation | 0.046 | 0.118 | 0.265 |
+| Feature packing | 0.046 | 0.099 | 0.138 |
+| Worker and gate | 1.214 | 1.753 | 2.727 |
+| Post-inference safety and execution | 0.031 | 0.077 | 0.153 |
+| Full decision | 1.342 | 2.044 | 2.850 |
+
+All 195 eligible decisions returned a score, with 174 override statuses and 21 native-score statuses. Five starts were ineligible. These timings measure a compact scoring graph in the live simulator using an untrained tooling policy.

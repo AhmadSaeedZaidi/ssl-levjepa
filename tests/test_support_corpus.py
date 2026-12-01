@@ -3,7 +3,13 @@ import unittest
 import numpy as np
 
 from ssl_levjepa.ac_ejepa import HORIZONS_MS
-from ssl_levjepa.support_corpus import execution_order, split_for, target_windows
+from ssl_levjepa.support_corpus import (
+    eligible_subset_summary,
+    execution_order,
+    is_legal_subset_eligible,
+    split_for,
+    target_windows,
+)
 
 
 class SupportCorpusTest(unittest.TestCase):
@@ -36,3 +42,28 @@ class SupportCorpusTest(unittest.TestCase):
             split_for(100, ranges, True)
         with self.assertRaises(ValueError):
             split_for(399, ranges, False)
+
+    def test_variable_legal_subset_eligibility_preserves_native_requirement(self):
+        self.assertTrue(is_legal_subset_eligible([True, True, False, False, False], min_legal=2))
+        self.assertFalse(is_legal_subset_eligible([True, False, False, False, False], min_legal=2))
+        self.assertFalse(is_legal_subset_eligible([False, True, True, True, True], min_legal=2))
+        self.assertFalse(is_legal_subset_eligible([True, True, True, True, False], min_legal=5))
+        self.assertTrue(is_legal_subset_eligible([True, True, True, True, True], min_legal=5))
+
+    def test_eligible_subset_summary_tracks_k5_and_variable_retention(self):
+        rows = [
+            {"family": "wing_overload", "matches": {"a": True},
+             "eligible_by_action": [True, True, False, False, False],
+             "legal_by_action": [True, True, False, False, False]},
+            {"family": "wing_overload", "matches": {"a": True},
+             "eligible_by_action": [True, True, True, True, True],
+             "legal_by_action": [True, True, True, True, True]},
+            {"family": "set_piece_direct", "matches": {"a": False},
+             "eligible_by_action": [True, True, True, True, True],
+             "legal_by_action": [True, True, True, True, True]},
+        ]
+        summary = eligible_subset_summary(rows, min_legal=2)
+        self.assertEqual(summary["k5_retained"], 1)
+        self.assertEqual(summary["subset_retained"], 2)
+        self.assertEqual(summary["by_family"]["wing_overload"]["subset_retained"], 2)
+        self.assertEqual(summary["by_family"]["set_piece_direct"]["subset_retained"], 0)

@@ -148,6 +148,14 @@ class EntityJEPATests(unittest.TestCase):
         self.assertTrue(any(p.grad is not None for p in compact.encoder.parameters()))
         self.assertTrue(all(p.grad is None for p in compact.target_encoder.parameters()))
 
+    def test_cosine_learning_rate_is_indexed_by_optimizer_updates(self):
+        from ssl_levjepa.train_entity import learning_rate_at_step
+
+        self.assertEqual(learning_rate_at_step(.0003, 9000, 18000, False), .0003)
+        self.assertAlmostEqual(learning_rate_at_step(.001, 0, 18000, True), .001)
+        self.assertAlmostEqual(learning_rate_at_step(.001, 9000, 18000, True), .0005)
+        self.assertAlmostEqual(learning_rate_at_step(.001, 18000, 18000, True), 0.)
+
     def test_preloaded_batches_match_disk_batches_deterministically(self):
         import tempfile
         from pathlib import Path

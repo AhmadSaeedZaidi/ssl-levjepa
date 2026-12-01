@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from contextlib import nullcontext
 import json
+import math
 import os
 from pathlib import Path
 from time import perf_counter
@@ -14,6 +15,11 @@ from .entity_data import FEATURES, HORIZON_TICKS, mirror_batch, paired_windows, 
 from .experiment import checksum, snapshot_sources, write_json
 
 SEEDS = (11, 29, 47)
+
+
+def learning_rate_at_step(lr, step, total_steps, cosine_lr):
+    """Compute the optimizer rate from its completed update count."""
+    return lr * .5 * (1. + math.cos(math.pi * step / total_steps)) if cosine_lr else lr
 
 
 def latent_statistics(samples):
@@ -102,9 +108,11 @@ def preloaded_batches(states, masks, batch_size, random, windows_per_episode, sh
 
 def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8, cuda=True,
         compile_encoder=True, compile_backend="inductor", resume=False, preset="base",
-        preload=False, aux_kinematic_weight=0.0):
+        preload=False, aux_kinematic_weight=0.0, lr=.0003, cosine_lr=False, reg_weight=.05):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or windows < 1 or aux_kinematic_weight < 0:
         raise ValueError("Invalid seed, epochs, batch size, window count or aux_kinematic_weight")
+    if not math.isfinite(lr) or lr <= 0 or not math.isfinite(reg_weight) or reg_weight < 0:
+        raise ValueError("Learning rate must be positive and regularization weight must be nonnegative")
     if preset not in ARCHITECTURE_PRESETS:
         raise ValueError(f"Unknown architecture preset: {preset}")
     arch = ARCHITECTURE_PRESETS[preset]
@@ -136,7 +144,8 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
     protocol = {"seed": seed, "epochs": epochs, "batch_size": batch_size,
                "windows_per_episode": windows, "device": str(device), "torch": torch.__version__,
                "compile_backend": compile_backend if compile_encoder else None, "amp_bf16": cuda, "smoke": smoke,
-               "data_verification": verification, "learning_rate": .0003, "weight_decay": .01,
+               "data_verification": verification, "learning_rate": lr, "cosine_lr": cosine_lr,
+               "weight_decay": .01,
                "public_match_episodes": manifest["public_match_episodes"], "mirror_probability": .5,
                "gpu": torch.cuda.get_device_name() if cuda else None,
                "numpy": np.__version__, "torch_cuda": torch.version.cuda, "cpu_threads": torch.get_num_threads(),
@@ -144,7 +153,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
                "architecture": {"preset": preset, "width": arch["width"], "heads": arch["heads"],
                                 "spatial_layers": arch["layers"], "feedforward": arch["feedforward"]},
                "preload": preload, "aux_kinematic_weight": aux_kinematic_weight,
-               "objective": {"prediction": "layer-normalized smooth L1", "regularization": .05,
+               "objective": {"prediction": "layer-normalized smooth L1", "regularization": reg_weight,
                              "covariance_multiplier": .04, "variance_hinge_std": 1.,
                              "gradient_clip_norm": 1., "ema_start": .996, "ema_end": .9995}}
     if resume:
@@ -174,7 +183,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
         "validation": preload_split(data, validation, device),
     } if preload else None
     forward = torch.compile(model, backend=compile_backend, fullgraph=True) if compile_encoder else model
-    optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=.0003, weight_decay=.01)
+    optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=lr, weight_decay=.01)
     amp = lambda: torch.autocast("cuda", dtype=torch.bfloat16) if cuda else nullcontext()
     started = perf_counter()
     step = 0
@@ -226,7 +235,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
                     with amp():
                         predicted, entities = forward(history, mask)
                         target = model.targets(targets, mask)
-                    loss, terms = pretraining_loss(predicted, target, entities, mask)
+                    loss, terms = pretraining_loss(predicted, target, entities, mask, regularization=reg_weight)
                     if aux_kinematic_weight > 0:
                         aux_loss = model.kinematic_auxiliary_loss(predicted, targets, mask)
                         loss = loss + aux_kinematic_weight * aux_loss
@@ -236,6 +245,8 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
                 if training:
                     loss.backward()
                     torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+                    for group in optimizer.param_groups:
+                        group["lr"] = learning_rate_at_step(lr, step, total_steps, cosine_lr)
                     optimizer.step()
                     step += 1
                     model.update_target(ema_momentum(step, total_steps))
@@ -251,7 +262,8 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
                              "loss_terms": {term: total / samples for term, total in term_totals.items()}}
             if ball_latents:
                 metrics[name]["ball_latent"] = latent_statistics(torch.cat(ball_latents))
-        metrics.update(epoch=epoch, cumulative_seconds=duration_before_resume + perf_counter() - started,
+        metrics.update(epoch=epoch, last_update_learning_rate=optimizer.param_groups[0]["lr"],
+                       cumulative_seconds=duration_before_resume + perf_counter() - started,
                        epoch_seconds=perf_counter() - epoch_started,
                        peak_vram_bytes=torch.cuda.max_memory_allocated() if cuda else 0,
                        peak_reserved_vram_bytes=torch.cuda.max_memory_reserved() if cuda else 0)
@@ -297,8 +309,12 @@ if __name__ == "__main__":
     parser.add_argument("--preset", choices=tuple(ARCHITECTURE_PRESETS), default="base")
     parser.add_argument("--preload", action="store_true")
     parser.add_argument("--aux-kinematic-weight", type=float, default=0.0)
+    parser.add_argument("--lr", type=float, default=.0003)
+    parser.add_argument("--cosine-lr", action="store_true")
+    parser.add_argument("--reg-weight", type=float, default=.05)
     args = parser.parse_args()
     print(run(args.data, args.output, args.seed, smoke=args.smoke, epochs=args.epochs,
               batch_size=args.batch_size, windows=args.windows, cuda=not args.cpu, compile_encoder=not args.eager,
               compile_backend=args.compile_backend, resume=args.resume, preset=args.preset,
-              preload=args.preload, aux_kinematic_weight=args.aux_kinematic_weight))
+              preload=args.preload, aux_kinematic_weight=args.aux_kinematic_weight,
+              lr=args.lr, cosine_lr=args.cosine_lr, reg_weight=args.reg_weight))

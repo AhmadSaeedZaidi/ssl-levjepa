@@ -1,0 +1,1074 @@
+{
+  "schema": "support-snr-v1",
+  "schedule": {
+    "layouts": [
+      30000,
+      30001,
+      30002,
+      30003,
+      30004,
+      30005,
+      30006,
+      30007,
+      30008,
+      30009,
+      30010,
+      30011,
+      30012,
+      30013,
+      30014,
+      30015,
+      30016,
+      30017,
+      30018,
+      30019,
+      30020,
+      30021,
+      30022,
+      30023,
+      30024,
+      30025,
+      30026,
+      30027,
+      30028,
+      30029,
+      30030,
+      30031,
+      30032,
+      30033,
+      30034,
+      30035,
+      30036,
+      30037,
+      30038,
+      30039,
+      30040,
+      30041,
+      30042,
+      30043,
+      30044,
+      30045,
+      30046,
+      30047,
+      30048,
+      30049
+    ],
+    "repeats": 5,
+    "conditions": {
+      "static": {
+        "release_ticks": 10,
+        "override_duration_ms": 600,
+        "dynamic_pretrigger": false
+      },
+      "dynamic": {
+        "release_ticks": 80,
+        "override_duration_ms": 1300,
+        "dynamic_pretrigger": true
+      }
+    },
+    "action_order_seed": 11,
+    "controller_sha256": "f233091bebc3322b31c63cd1b5c0cf79c67a2e513eb2678b9c4918f605906f77",
+    "lombok_sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+  },
+  "schedule_sha256": "675c0be2e31d77aa0cfbd20a0562e2db67cdc2fcfb5d92638c850fdeb7a1fff4",
+  "tie_margins": {
+    "defender_disp_m": 1e-06,
+    "lane_open_delta_m": 1e-06,
+    "same_pos_shot": 1e-06,
+    "composite_value": 0.01
+  },
+  "conditions": {
+    "static": {
+      "sources": [
+        {
+          "repeat": 0,
+          "source_sha256": "5ef1d4ee2db67c7c07d95291001503e0099fbe36961099a22b81c62e25276266",
+          "runtime": {
+            "wall_seconds": 520.670999999973,
+            "status": "completed"
+          },
+          "protocol_sha256": "6b5c8aa2791f26d9517ef4395821803ac7e6a2641dbdc5c38941fdd4e5697759"
+        },
+        {
+          "repeat": 1,
+          "source_sha256": "2f0be39f501716c930589dfd975c55391fae8b8d1ee0c216d766ca39e758c9ba",
+          "runtime": {
+            "wall_seconds": 520.8279999999795,
+            "status": "completed"
+          },
+          "protocol_sha256": "856e1f3b59875e71f8974130113e68a6015801403df6c30b4bdd12d1fba9f291"
+        },
+        {
+          "repeat": 2,
+          "source_sha256": "6c9fb623a4d1c56cae677d2bba85c86a675affc7704a4a68a38cccd9f0044d67",
+          "runtime": {
+            "wall_seconds": 355.3279999999795,
+            "status": "completed"
+          },
+          "protocol_sha256": "fd6bac093ae3dec0d0d32d228815df4ce1a8ddd814a8e37671a026bdc9307d56"
+        },
+        {
+          "repeat": 3,
+          "source_sha256": "2cf8e426c5bea93f3b9f7b12c8fd20c4b9e325a497174f38a39f05d5720fdbc9",
+          "runtime": {
+            "wall_seconds": 360.59399999998277,
+            "status": "completed"
+          },
+          "protocol_sha256": "9fb6d7dc7328ec346ef46395bcf85fde8f3f39b0fdaa0c7cb630c2db66387257"
+        },
+        {
+          "repeat": 4,
+          "source_sha256": "0143e214ae279ff66994713cb7dc82b37589ae5df3e37d86a13445a29834274d",
+          "runtime": {
+            "wall_seconds": 292.5470000000205,
+            "status": "completed"
+          },
+          "protocol_sha256": "0e89ae4f962ddedc777b958eade8b7803bdfc30bb794954bc67783c4318b3ca1"
+        }
+      ],
+      "families": {
+        "open_midfield_transition": 20,
+        "central_press": 13,
+        "wing_overload": 9,
+        "set_piece_direct": 8
+      },
+      "scheduled_repeat_layouts": 250,
+      "scheduled_between_repeat_pairs": 500,
+      "counts": {
+        "motion_contexts": 0,
+        "legal_matched_repeat_slates": 235,
+        "reset_state_matches": 250,
+        "native_math_state_matches_at_t0": 250,
+        "within_repeat_state_matches": 250,
+        "between_repeat_state_matches": 500,
+        "comparable_repeat_pairs": 470
+      },
+      "within_repeat_state_hash_match": 1.0,
+      "between_repeat_state_hash_match": 1.0,
+      "within_repeat_field_matches": {
+        "intervention_state": 250,
+        "intervention_observation": 250,
+        "decision_context": 250,
+        "robot": 250,
+        "history": 250,
+        "candidates": 250,
+        "target_prefix_physics": 250
+      },
+      "first_history_divergence_ms_before_trigger": {},
+      "trigger_difference_columns": [
+        "ball_position_m",
+        "largest_robot_position_m"
+      ],
+      "mismatched_trigger_distance_p50_p95_max": null,
+      "motion_context_fraction": 0.0,
+      "assigned_non_native_trials": 695,
+      "applied_waypoint_ticks_p0_p50_p95_p100": [
+        2.0,
+        50.0,
+        60.0,
+        60.0
+      ],
+      "concordance": {
+        "defender_disp_m": {
+          "concordance": 0.5540540540540541,
+          "informative_action_pairs": 2960,
+          "contributing_layouts": 47,
+          "layout_ci95": [
+            0.5225318309859155,
+            0.5881513409961686
+          ]
+        },
+        "lane_open_delta_m": {
+          "concordance": 0.5735930735930735,
+          "informative_action_pairs": 1848,
+          "contributing_layouts": 31,
+          "layout_ci95": [
+            0.5342901572112099,
+            0.6172562307548556
+          ]
+        },
+        "same_pos_shot": {
+          "concordance": 0.5043290043290043,
+          "informative_action_pairs": 462,
+          "contributing_layouts": 17,
+          "layout_ci95": [
+            0.47791983878190775,
+            0.5403731033408883
+          ]
+        },
+        "composite_value": {
+          "concordance": 0.5350877192982456,
+          "informative_action_pairs": 684,
+          "contributing_layouts": 20,
+          "layout_ci95": [
+            0.494515716374269,
+            0.5889591562316161
+          ]
+        }
+      },
+      "layouts": [
+        {
+          "layout_id": 30000,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30001,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30002,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30003,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30004,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30005,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30006,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30007,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30008,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30009,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30010,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30011,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30012,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30013,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30014,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30015,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30016,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30017,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30018,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30019,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30020,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30021,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30022,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30023,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30024,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30025,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30026,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30027,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30028,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30029,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30030,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30031,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30032,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30033,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30034,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30035,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30036,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30037,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30038,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30039,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30040,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30041,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30042,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30043,
+          "family": "set_piece_direct",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30044,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30045,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30046,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30047,
+          "family": "wing_overload",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30048,
+          "family": "central_press",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        },
+        {
+          "layout_id": 30049,
+          "family": "open_midfield_transition",
+          "within": 5,
+          "between": 10,
+          "comparable": 10
+        }
+      ]
+    },
+    "dynamic": {
+      "sources": [
+        {
+          "repeat": 0,
+          "source_sha256": "84111151a31e580a272c1eeb6336009d5f84717d3920a7fd9050359b8c029c1c",
+          "runtime": {
+            "wall_seconds": 491.905999999959,
+            "status": "completed"
+          },
+          "protocol_sha256": "7a238777a2ba6e23c9b78cef120ef617b9d5463d1f15b02ec7ded5c258f42b4c"
+        },
+        {
+          "repeat": 1,
+          "source_sha256": "ac6374ca85e6a0daa49bf9190b6a14c61c3c6f8ed4a94f04d23e91033e924d64",
+          "runtime": {
+            "wall_seconds": 478.155999999959,
+            "status": "completed"
+          },
+          "protocol_sha256": "31c78c818ef5aed04fdbf722797b72831982df709f7b8c39174cd2ded33812e5"
+        },
+        {
+          "repeat": 2,
+          "source_sha256": "a609f3c6439a769f8967db56be82599006895d9d1132e603491ee7efc0b61a46",
+          "runtime": {
+            "wall_seconds": 545.3910000000033,
+            "status": "completed"
+          },
+          "protocol_sha256": "9a2c42c02b06a9cad57ca1ea7c70dfff3bf56277fc12bf68d768e15b5523d872"
+        },
+        {
+          "repeat": 3,
+          "source_sha256": "16d3f876f03e907c73490bb31aa1ef15b6c9d7d8d0a275eaca9659fa3e5721c8",
+          "runtime": {
+            "wall_seconds": 555.234999999986,
+            "status": "completed"
+          },
+          "protocol_sha256": "5c9040fa2132aa6ae3c1dce885cc06317e06083d9af88284b6c5a1c1a7a49880"
+        },
+        {
+          "repeat": 4,
+          "source_sha256": "23ca83c87099920955c07bd68bee00e7d9b9ad5f354d622cb6bad7ed5766b690",
+          "runtime": {
+            "wall_seconds": 579.6869999999763,
+            "status": "completed"
+          },
+          "protocol_sha256": "42ed7e5ca632a8c653b9b4e4e43491b7862e928079f3526869723d204091f61e"
+        }
+      ],
+      "families": {
+        "open_midfield_transition": 20,
+        "central_press": 13,
+        "wing_overload": 9,
+        "set_piece_direct": 8
+      },
+      "scheduled_repeat_layouts": 250,
+      "scheduled_between_repeat_pairs": 500,
+      "counts": {
+        "motion_contexts": 1250,
+        "legal_matched_repeat_slates": 0,
+        "reset_state_matches": 250,
+        "native_math_state_matches_at_t0": 245,
+        "within_repeat_state_matches": 0,
+        "between_repeat_state_matches": 0,
+        "comparable_repeat_pairs": 0
+      },
+      "within_repeat_state_hash_match": 0.0,
+      "between_repeat_state_hash_match": 0.0,
+      "within_repeat_field_matches": {
+        "decision_context": 247,
+        "robot": 119
+      },
+      "first_history_divergence_ms_before_trigger": {
+        "-760": 250
+      },
+      "trigger_difference_columns": [
+        "ball_position_m",
+        "largest_robot_position_m"
+      ],
+      "mismatched_trigger_distance_p50_p95_max": [
+        [
+          0.0,
+          0.39420044093272066
+        ],
+        [
+          1.05413822661699,
+          0.892390771338587
+        ],
+        [
+          2.3164062453095524,
+          1.3140461087317157
+        ]
+      ],
+      "motion_context_fraction": 1.0,
+      "assigned_non_native_trials": 604,
+      "applied_waypoint_ticks_p0_p50_p95_p100": [
+        1.0,
+        51.5,
+        130.0,
+        130.0
+      ],
+      "concordance": {
+        "defender_disp_m": {
+          "concordance": null,
+          "informative_action_pairs": 0,
+          "contributing_layouts": 0,
+          "layout_ci95": null
+        },
+        "lane_open_delta_m": {
+          "concordance": null,
+          "informative_action_pairs": 0,
+          "contributing_layouts": 0,
+          "layout_ci95": null
+        },
+        "same_pos_shot": {
+          "concordance": null,
+          "informative_action_pairs": 0,
+          "contributing_layouts": 0,
+          "layout_ci95": null
+        },
+        "composite_value": {
+          "concordance": null,
+          "informative_action_pairs": 0,
+          "contributing_layouts": 0,
+          "layout_ci95": null
+        }
+      },
+      "layouts": [
+        {
+          "layout_id": 30000,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30001,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30002,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30003,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30004,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30005,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30006,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30007,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30008,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30009,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30010,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30011,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30012,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30013,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30014,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30015,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30016,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30017,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30018,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30019,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30020,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30021,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30022,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30023,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30024,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30025,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30026,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30027,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30028,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30029,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30030,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30031,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30032,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30033,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30034,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30035,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30036,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30037,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30038,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30039,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30040,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30041,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30042,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30043,
+          "family": "set_piece_direct",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30044,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30045,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30046,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30047,
+          "family": "wing_overload",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30048,
+          "family": "central_press",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        },
+        {
+          "layout_id": 30049,
+          "family": "open_midfield_transition",
+          "within": 0,
+          "between": 0,
+          "comparable": 0
+        }
+      ]
+    }
+  },
+  "gate_13a_pass": false,
+  "excluded_capture_attempts": [
+    {
+      "attempt": "dynamic_0-timeout",
+      "runtime": {
+        "wall_seconds": 600.140000000014,
+        "status": "failed"
+      },
+      "completed_layouts": 46,
+      "source_sha256": "8c110160cca6f5039ce610849b11057471c2e29c2ab964187f290c9bf57a17d4",
+      "exclusion": "Capture timeout before the registered 50 layouts completed"
+    },
+    {
+      "attempt": "dynamic_1-timeout",
+      "runtime": {
+        "wall_seconds": 600.140000000014,
+        "status": "failed"
+      },
+      "completed_layouts": 47,
+      "source_sha256": "2757f8bf0a19b6338f34314716d296c750e79f4a046791cc2fbf39616c057d83",
+      "exclusion": "Capture timeout before the registered 50 layouts completed"
+    }
+  ],
+  "python_tests_passed": 120,
+  "downstream": {
+    "selected_intervention": null,
+    "dynamic_corpus_collected": false,
+    "stage2_trained": false,
+    "gate_13b_evaluated": false,
+    "onnx_exported": false,
+    "live_evaluation_run": false
+  }
+}

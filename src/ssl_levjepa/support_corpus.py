@@ -174,7 +174,7 @@ def pack_layout(rows, min_legal=K):
         included = (
             all(matched.values())
             and is_legal_subset_eligible(legal_flags, min_legal=min_legal)
-            and all(eligible[i] for i, ok in enumerate(legal_flags) if ok)
+            and eligible == legal_flags
         )
     quality = {"layout_id": rows[0]["layout_id"], "family": rows[0]["source_family"],
                "matches": matched, "eligible_by_action": eligible, "legal_by_action": legal_flags,
@@ -214,8 +214,11 @@ def pack_layout(rows, min_legal=K):
         futures.append(future)
         history_times.append(stamps)
         future_times.append(next_stamps)
-        outcomes = label_rollout(row)
-        labels.append([outcomes[field] for field in OUTCOME_FIELDS])
+        if legal_flags[index]:
+            outcomes = label_rollout(row)
+            labels.append([outcomes[field] for field in OUTCOME_FIELDS])
+        else:
+            labels.append([0.] * len(OUTCOME_FIELDS))
     labels = np.asarray(labels, dtype=np.float32)
     if not np.isfinite(labels).all():
         raise ValueError("Nonfinite rollout labels")
@@ -228,10 +231,14 @@ def pack_layout(rows, min_legal=K):
     if prefixes:
         item["target_prefix"] = np.stack(target_prefixes)
         item["target_prefix_ns"] = np.stack(target_prefix_times)
+    if min_legal < K:
+        item["legal"] = np.asarray(legal_flags, dtype=np.bool_)
     return quality, item
 
 
-def pack(sources, campaign, output, development=False, shard_size=64):
+def pack(sources, campaign, output, development=False, shard_size=64, *, min_legal=K):
+    if not 2 <= min_legal <= K:
+        raise ValueError(f"min_legal must be between 2 and {K}")
     config = json.loads(campaign.read_text())
     ranges = config["splits"]
     validate_ranges(ranges)
@@ -260,7 +267,7 @@ def pack(sources, campaign, output, development=False, shard_size=64):
                         raise ValueError(f"Duplicate or non-contiguous layout {layout}")
                     seen.add(layout)
                     split = split_for(layout, ranges, development)
-                    quality, item = pack_layout(list(group))
+                    quality, item = pack_layout(list(group), min_legal=min_legal)
                     observed_fields = TARGET_PAIRING_FIELDS if "target_prefix_physics" in quality["matches"] else PAIRING_FIELDS
                     if trace_fields is None:
                         trace_fields = observed_fields
@@ -283,6 +290,7 @@ def pack(sources, campaign, output, development=False, shard_size=64):
         raise ValueError("No scheduled layouts")
     version = "v2" if trace_fields == TARGET_PAIRING_FIELDS else "v1"
     result = {"schema": f"support-counterfactual-{version}", "development_only": development,
+              "min_legal": min_legal,
               "campaign_sha256": checksum(campaign), "ranges": ranges, "actions": ACTIONS,
               "features": FEATURES, "action_features": ACTION_FEATURES, "outcomes": OUTCOME_FIELDS,
               "max_entities": MAX_ENTITIES, "sources": provenance, "shards": shards,
@@ -297,6 +305,9 @@ def pack(sources, campaign, output, development=False, shard_size=64):
 
 def verify(root, split_allowlist=None):
     manifest = json.loads((root / "manifest.json").read_text())
+    min_legal = manifest.get("min_legal", K)
+    if type(min_legal) is not int or not 2 <= min_legal <= K:
+        raise ValueError("Invalid minimum legal action count")
     exact_targets = manifest["schema"] == "support-counterfactual-v2"
     trace_fields = TARGET_PAIRING_FIELDS if exact_targets else PAIRING_FIELDS
     if ((not exact_targets and (manifest["schema"] != "support-counterfactual-v1" or not manifest["development_only"]))
@@ -309,12 +320,13 @@ def verify(root, split_allowlist=None):
     audit_path = root / "layout_audit.jsonl"
     if checksum(audit_path) != manifest["layout_audit_sha256"]:
         raise ValueError("Pairing audit checksum mismatch")
-    retained, audited = set(), set()
+    retained, audited, expected_legal = set(), set(), {}
     registered_splits = {"development"} if manifest["development_only"] else set(ranges)
     verified_splits = registered_splits if split_allowlist is None else set(split_allowlist)
     if not verified_splits or not verified_splits <= registered_splits:
         raise ValueError("Requested splits differ from the registered corpus")
-    counts, matched, eligible = Counter(), {}, {}
+    counts, matched, eligible, legal_assignment_mismatches = Counter(), {}, {}, Counter()
+    coverage_rows = {}
     for line in audit_path.read_text().splitlines():
         row = json.loads(line)
         split, layout = row["split"], row["layout_id"]
@@ -327,13 +339,24 @@ def verify(root, split_allowlist=None):
         counts[split] += 1
         matched.setdefault(split, Counter()).update(name for name, value in row["matches"].items() if value)
         eligible.setdefault(split, np.zeros(K, dtype=np.int64))[:] += row["eligible_by_action"]
-        inclusion = all(row["matches"].values()) and all(row["eligible_by_action"])
+        assignments = row["eligible_by_action"]
+        legal = row.get("legal_by_action", assignments) if min_legal == K else row["legal_by_action"]
+        if len(legal) != K or any(type(flag) is not bool for flag in legal):
+            raise ValueError("Invalid candidate legality flags")
+        if split in verified_splits and "family" in row:
+            coverage_rows.setdefault(split, []).append(row)
+        if min_legal < K and all(row["matches"].values()) and is_legal_subset_eligible(legal, min_legal):
+            legal_assignment_mismatches[split] += int(assignments != legal)
+        inclusion = all(row["matches"].values()) and (
+            all(assignments) if min_legal == K else
+            is_legal_subset_eligible(legal, min_legal) and assignments == legal)
         if inclusion != row["included"]:
             raise ValueError("Inclusion conflicts with raw pairing eligibility")
         if inclusion and split in verified_splits:
             retained.add(layout)
+            expected_legal[layout] = legal
     seen = set()
-    outcome_sums, outcome_counts, shot_headroom = {}, Counter(), Counter()
+    outcome_sums, outcome_counts, action_counts, shot_headroom = {}, Counter(), {}, Counter()
     shot_index = OUTCOME_FIELDS.index("same_pos_shot")
     verified_shards = 0
     for shard in manifest["shards"]:
@@ -351,6 +374,8 @@ def verify(root, split_allowlist=None):
                   "outcomes": (n, K, len(OUTCOME_FIELDS)), "history_ns": (n, K, HISTORY), "future_ns": (n, K, 50),
                   "history": (n, K, HISTORY, MAX_ENTITIES, len(FEATURES)),
                   "future": (n, K, 50, MAX_ENTITIES, len(FEATURES))}
+        if min_legal < K:
+            shapes["legal"] = (n, K)
         if exact_targets:
             shapes["target_prefix_ns"] = shapes["history_ns"]
             shapes["target_prefix"] = shapes["history"]
@@ -360,6 +385,10 @@ def verify(root, split_allowlist=None):
             data = {key: archive[key] for key in shapes}
             if any(data[key].shape != shape for key, shape in shapes.items()):
                 raise ValueError(f"Wrong tensor schema in {path}")
+            if min_legal < K and (data["legal"].dtype != np.bool_ or any(
+                    flags.tolist() != expected_legal.get(layout)
+                    for layout, flags in zip(data["layout_id"].tolist(), data["legal"], strict=True))):
+                raise ValueError(f"Packed legal mask disagrees with raw audit in {path}")
             if any(not np.isfinite(data[key]).all() for key in shapes):
                 raise ValueError(f"Nonfinite tensor in {path}")
             hist, fut, trigger = (data[key] for key in ("history_ns", "future_ns", "trigger_ns"))
@@ -384,10 +413,14 @@ def verify(root, split_allowlist=None):
                     or np.any((data["family_id"] < 0) | (data["family_id"] >= len(FAMILIES)))):
                 raise ValueError(f"Invalid mask, controlled robot or outcome in {path}")
             outcomes = data["outcomes"]
-            outcome_sums.setdefault(split, np.zeros((K, len(OUTCOME_FIELDS)), dtype=np.float64))[:] += outcomes.sum(axis=0, dtype=np.float64)
+            mask = data.get("legal", np.ones((n, K), dtype=bool))
+            if min_legal < K and np.any(outcomes[~mask] != 0):
+                raise ValueError(f"Illegal actions must have zero placeholder labels in {path}")
+            outcome_sums.setdefault(split, np.zeros((K, len(OUTCOME_FIELDS)), dtype=np.float64))[:] += np.where(mask[..., None], outcomes, 0).sum(axis=0, dtype=np.float64)
+            action_counts.setdefault(split, np.zeros(K, dtype=np.int64))[:] += mask.sum(axis=0)
             outcome_counts[split] += n
             shot_headroom[split] += int(np.count_nonzero((outcomes[:, 0, shot_index] == 0)
-                                                        & (outcomes[:, 1:, shot_index] == 1).any(axis=1)))
+                                                        & ((outcomes[:, 1:, shot_index] == 1) & mask[:, 1:]).any(axis=1)))
             for layout in data["layout_id"].tolist():
                 if layout in seen or layout not in retained or split_for(layout, ranges, manifest["development_only"]) != shard["split"]:
                     raise ValueError("A retained layout is duplicated, mismatched or leaking across splits")
@@ -404,12 +437,18 @@ def verify(root, split_allowlist=None):
         match = {name: matched[split][name] / count for name in trace_fields}
         results[split] = {"scheduled": count, "retained": outcome_counts[split],
                           "match_rate": match, "eligible_by_action": totals.tolist(),
-                          "eligible_relative_gap": gap, "pairing_pass": min(match.values()) >= .98 and gap is not None and gap < .01}
+                          "eligible_relative_gap": gap, "legal_assignment_mismatches": legal_assignment_mismatches[split],
+                          "pairing_pass": min(match.values()) >= .98 and (gap is not None and gap < .01 if min_legal == K
+                                                                         else legal_assignment_mismatches[split] == 0)}
+        if split in coverage_rows:
+            results[split]["candidate_coverage"] = eligible_subset_summary(coverage_rows[split], min_legal=2)
         if outcome_counts[split]:
-            means = outcome_sums[split] / outcome_counts[split]
+            counts_by_action = action_counts[split]
+            means = outcome_sums[split] / counts_by_action[:, None].clip(min=1)
+            results[split]["retained_legal_counts_by_action"] = counts_by_action.tolist()
             results[split]["retained_outcome_means_by_action"] = {
-                action: dict(zip(OUTCOME_FIELDS, row.tolist(), strict=True))
-                for action, row in zip(ACTIONS, means, strict=True)}
+                action: dict(zip(OUTCOME_FIELDS, row.tolist(), strict=True)) if count else None
+                for action, row, count in zip(ACTIONS, means, counts_by_action, strict=True)}
             results[split]["retained_layouts_with_alternative_same_possession_shot_only"] = shot_headroom[split]
     return {"verified_shards": verified_shards, "retained_layouts": len(seen), "splits": results,
             "development_only": manifest["development_only"],
@@ -425,6 +464,7 @@ if __name__ == "__main__":
     parser.add_argument("--campaign", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--development", action="store_true")
+    parser.add_argument("--min-legal", type=int, choices=range(2, K + 1), default=K)
     args = parser.parse_args()
     if args.verify:
         result = verify(args.verify)
@@ -436,4 +476,4 @@ if __name__ == "__main__":
     else:
         if args.campaign is None or args.output is None:
             parser.error("--source requires --campaign and --output")
-        print(pack(args.source, args.campaign, args.output, development=args.development))
+        print(pack(args.source, args.campaign, args.output, development=args.development, min_legal=args.min_legal))

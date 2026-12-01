@@ -126,7 +126,10 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
             raise ValueError("Use the verified two-shard pack for the smoke")
     elif not manifest["complete_simulator_corpus"]:
         raise ValueError("Full training requires the complete simulator corpus")
-    total_steps = epochs * sum((row["episodes"] * windows + batch_size - 1) // batch_size for row in train)
+    window_counts = [row["episodes"] * windows for row in train]
+    if preload:
+        window_counts = [sum(window_counts)]
+    total_steps = epochs * sum((count + batch_size - 1) // batch_size for count in window_counts)
     device = torch.device("cuda" if cuda else "cpu")
     source_paths = [Path(__file__).with_name(name) for name in
                     ("train_entity.py", "entity_data.py", "ac_ejepa.py", "experiment.py", "layout.py")]

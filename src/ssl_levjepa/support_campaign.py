@@ -80,7 +80,9 @@ def audit_probe(path):
     return result
 
 
-def audit_support(path):
+def audit_support(path, *, min_legal=5):
+    if type(min_legal) is not int or not 2 <= min_legal <= 5:
+        raise ValueError("Minimum legal action count must be between two and five")
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     groups = {}
     for row in rows:
@@ -124,6 +126,17 @@ def audit_support(path):
     eligible = [sum(any(e["event"] == "support_assignment" for e in row["support_events"])
                     for row in completed if row["replicate"] == action) for action in range(5)]
     relative_gap = (max(eligible) - min(eligible)) / max(eligible) if max(eligible) else None
+    legal_assignment_mismatches = 0
+    if min_legal < 5:
+        for row in completed:
+            legal = next((event["legal"] for event in row["support_events"]
+                          if event["event"] == "support_candidates"), [False] * 5)
+            assigned = any(event["event"] == "support_assignment" for event in row["support_events"])
+            expected = legal[0] and sum(legal) >= min_legal and legal[row["replicate"]]
+            legal_assignment_mismatches += int(assigned != expected)
+    eligibility_pass = relative_gap is not None and relative_gap < .01
+    if min_legal < 5:
+        eligibility_pass = bool(sum(eligible)) and legal_assignment_mismatches == 0
     halted_ball_drifts = [max(float(np.linalg.norm(np.asarray(frame["ball"]["position_m"])
                                   - row["initial"]["ball"]["position_m"]))
                               for frame in [*row["history"], row["trigger"]]
@@ -138,13 +151,14 @@ def audit_support(path):
               "controlled_robot_match": robot_matches / len(groups),
               "candidate_set_match": candidate_matches / len(groups),
               "eligibility_relative_gap": relative_gap,
+              "min_legal": min_legal, "legal_assignment_mismatches": legal_assignment_mismatches,
               "halted_ball_displacement_max_m": max(halted_ball_drifts, default=0.),
               "gate_support_cohort_pass": not unsupported and matches / len(groups) >= .98
                   and observation_matches / len(groups) >= .98
                   and context_matches / len(groups) >= .98
                   and history_matches / len(groups) >= .98
                   and candidate_matches / len(groups) >= .98 and robot_matches / len(groups) >= .98
-                  and relative_gap is not None and relative_gap < .01
+                  and eligibility_pass
                   and max(halted_ball_drifts, default=0.) <= .001
                   and not sum(r["missed_ai_ticks"] for r in completed),
               "eligible_by_action": eligible, "waypoint_application_frames": sum(
@@ -238,9 +252,11 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
               prepare_history=False, warm_deadline_worker=False, private_controller_binary=None, private_port_base=None,
               stable_bot_id_hash=False, seeded_pathfinder=False, physics_trace_ticks=10, ordered_pass_sampling=False,
               warm_decision_path=False, action_order_seed=None, live_policy_export=None, tooling_policy=False,
-              fixed_policy_action=None):
+              fixed_policy_action=None, min_legal=5):
     """Compile and measure the pinned native reset interface in a bounded smoke run."""
     from .simulator import SUMATRA_RUNTIME, SUMATRA_COMMIT
+    if type(min_legal) is not int or not 2 <= min_legal <= 5 or (min_legal != 5 and not support):
+        raise ValueError("Variable legal candidates require support mode and a minimum between two and five")
     if fixed_policy_action is not None and (type(fixed_policy_action) is not int or not 0 <= fixed_policy_action < 5
             or not (support and fixed_possession and synchronous_skills and hold_before_trigger)
             or full_onnx is not None or dummy_onnx is not None or native_shot_only or live_policy_export is not None
@@ -364,7 +380,7 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                         str(live_policy["gate"]["minimum_gain"]) if live_policy else ".02",
                         str(live_policy["gate"]["maximum_extra_risk"]) if live_policy else ".025",
                         "native_only" if live_policy and live_policy["gate"]["native_only"] else "score_candidates",
-                        "-1" if fixed_policy_action is None else str(fixed_policy_action)])
+                        "-1" if fixed_policy_action is None else str(fixed_policy_action), str(min_legal)])
     schedule = list(range(layouts)) if layout_ids is None else list(layout_ids)
     commands = [command]
     if fresh_process_per_action:
@@ -388,6 +404,7 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                "source_sha256": {p.name: checksum(p) for p in sources},
                "live_policy": live_policy,
                "fixed_policy_action": fixed_policy_action,
+               "min_legal": min_legal,
                "execution_contract": "support-execution-v1" if live_policy or fixed_policy_action is not None else None,
                "git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                "command": command, "trigger_tick": 81, "timeout_seconds": timeout_seconds,
@@ -466,7 +483,8 @@ def run_probe(output, layouts, java, fixed_possession=False, *, support=False, l
                 raise ValueError("Native shot probe completed the wrong number of layouts")
             write_json(output / "native_shot_balance.json", result)
         else:
-            result = (audit_support if support else audit_probe)(output / "states.jsonl")
+            result = (audit_support(output / "states.jsonl", min_legal=min_legal)
+                      if support else audit_probe(output / "states.jsonl"))
         status = "completed"
         return result
     finally:
@@ -482,6 +500,7 @@ def main():
     audit.add_argument("path", type=Path)
     support_audit = commands.add_parser("audit-support")
     support_audit.add_argument("path", type=Path)
+    support_audit.add_argument("--min-legal", type=int, choices=range(2, 6), default=5)
     gate = commands.add_parser("phase-zero-metrics")
     gate.add_argument("--manifest", type=Path, required=True)
     gate.add_argument("--support", type=Path, required=True)
@@ -508,6 +527,7 @@ def main():
     probe.add_argument("--live-policy-export", type=Path, help="Execute one gated decision per layout using a trained export and its validation-selected thresholds")
     probe.add_argument("--tooling-policy", action="store_true", help="Allow an explicitly labeled untrained interface check on development layouts only")
     probe.add_argument("--fixed-policy-action", type=int, choices=range(5), help="One deadline-bounded native (0) or fixed-decoy action per layout; no neural scorer")
+    probe.add_argument("--min-legal", type=int, choices=range(2, 6), default=5)
     probe.add_argument("--onnx-entities", type=int, default=13, help="Entity capacity from the full ONNX export")
     probe.add_argument("--onnx-threads", type=int, default=1, help="ORT intra-op threads for the full graph")
     probe.add_argument("--deadline-shadow", action="store_true", help="Measure native fallback with a 5 ms decision budget")
@@ -532,7 +552,7 @@ def main():
         print(json.dumps(audit_probe(args.path), indent=2))
         return
     if args.command == "audit-support":
-        print(json.dumps(audit_support(args.path), indent=2))
+        print(json.dumps(audit_support(args.path, min_legal=args.min_legal), indent=2))
         return
     if args.command == "phase-zero-metrics":
         paths = (args.manifest, args.support, args.latency)
@@ -575,7 +595,8 @@ def main():
                                    physics_trace_ticks=args.physics_trace_ticks, ordered_pass_sampling=args.ordered_pass_sampling,
                                    warm_decision_path=args.warm_decision_path,
                                    action_order_seed=args.action_order_seed, live_policy_export=args.live_policy_export,
-                                   tooling_policy=args.tooling_policy, fixed_policy_action=args.fixed_policy_action), indent=2))
+                                   tooling_policy=args.tooling_policy, fixed_policy_action=args.fixed_policy_action,
+                                   min_legal=args.min_legal), indent=2))
         return
     validate_ranges(SPLITS)
     args.output.mkdir(parents=True, exist_ok=True)

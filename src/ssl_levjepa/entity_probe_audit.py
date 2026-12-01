@@ -34,7 +34,7 @@ def summarize(actual, predictions, speed, height):
         for name, value in predictions.items()} if mask.any() else {}} for regime, mask in masks.items()}
 
 
-def audit(source, probes, output):
+def audit(source, probes, output, kinematic_checkpoint=None):
     output.mkdir(parents=True, exist_ok=False)
     source_index = source / "dataset_index.json"
     index = json.loads(source_index.read_text())
@@ -59,7 +59,15 @@ def audit(source, probes, output):
         predictions[name] = forecast
         provenance[name] = {"probe": str(probe.resolve()), "metrics_sha256": checksum(probe / "metrics.json"),
                             "predictions_sha256": checksum(probe / "predictions.npz"), "seed": metrics["seed"]}
-    records = {}
+    records, legacy_inputs = {}, {}
+    if kinematic_checkpoint is not None:
+        import torch
+        from .state_pretraining import SCALE, StateForecaster, convert_episode
+
+        torch.set_num_threads(2)
+        checkpoint = torch.load(kinematic_checkpoint, weights_only=True, map_location="cpu")
+        legacy_model = StateForecaster(checkpoint["config"]["width"]).eval()
+        legacy_model.load_state_dict(checkpoint["model"], strict=True)
     sources = []
     for shard in index["shards"]:
         if shard["split"] != "validation":
@@ -86,6 +94,9 @@ def audit(source, probes, output):
                 record = kinematic_predictions(history, sign)
                 record["actual_raw_m"] = np.asarray(frames[CONTEXT + 19][1][:2], dtype=float) * sign
                 records[identity] = record
+                if kinematic_checkpoint is not None:
+                    legacy, valid = convert_episode(episode)
+                    legacy_inputs[identity] = legacy[:CONTEXT].copy(), valid
     if set(records) != set(common_ids):
         raise ValueError("Saved probes do not cover the entire common validation set")
     source_targets = np.stack([records[identity]["actual_raw_m"] for identity in common_ids])
@@ -97,6 +108,18 @@ def audit(source, probes, output):
         if name in predictions:
             raise ValueError("Probe names collide with nonlearned controls")
         predictions[name] = np.stack([records[identity][name] for identity in common_ids])
+    if kinematic_checkpoint is not None:
+        if "kinematic_checkpoint" in predictions:
+            raise ValueError("Probe name collides with the kinematic checkpoint control")
+        batches = []
+        with torch.inference_mode():
+            for start in range(0, len(common_ids), 64):
+                states, masks = zip(*(legacy_inputs[identity] for identity in common_ids[start:start + 64]))
+                forecast = legacy_model(torch.from_numpy(np.stack(states)), torch.from_numpy(np.stack(masks)))
+                batches.append(forecast[:, -1, 0, :2].numpy() * SCALE[:2])
+        predictions["kinematic_checkpoint"] = np.concatenate(batches)
+        provenance["kinematic_checkpoint"] = {"checkpoint_sha256": checksum(kinematic_checkpoint),
+                                                "forecast": "Direct 1 s ball position from native kinematic forecast head"}
     speed, height = (np.asarray([records[identity][field] for identity in common_ids]) for field in ("speed_mps", "height_m"))
     result = {"scope": "Validation-only diagnosis of the one-second ball forecast. No tactical-quality or policy-selection claim.",
               "source_index_sha256": checksum(source_index), "probe_provenance": provenance,
@@ -118,8 +141,9 @@ if __name__ == "__main__":
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--probes", nargs="+", required=True, help="Unique NAME=PROBE_DIRECTORY entries")
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--kinematic-checkpoint", type=Path)
     args = parser.parse_args()
     pairs = [value.split("=", 1) for value in args.probes]
     if any(len(pair) != 2 for pair in pairs) or len({pair[0] for pair in pairs}) != len(pairs):
         parser.error("Specify unique NAME=PROBE_DIRECTORY entries")
-    audit(args.source, {name: Path(path) for name, path in pairs}, args.output)
+    audit(args.source, {name: Path(path) for name, path in pairs}, args.output, args.kinematic_checkpoint)

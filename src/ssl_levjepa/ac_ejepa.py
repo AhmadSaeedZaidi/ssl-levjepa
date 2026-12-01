@@ -21,6 +21,16 @@ ARCHITECTURE_PRESETS = {
 KINEMATIC_TARGET_CHANNELS = (0, 1, 3, 4)  # x_field, y_field, vx_mps, vy_mps
 
 
+def checkpoint_architecture(checkpoint):
+    """Read model dimensions, retaining compatibility with older base checkpoints."""
+    config = checkpoint.get("architecture")
+    if config is None:
+        return dict(ARCHITECTURE_PRESETS["base"])
+    return {"width": config["width"], "heads": config["heads"],
+            "layers": config.get("spatial_layers", config.get("layers")),
+            "feedforward": config["feedforward"]}
+
+
 class CausalEntityTemporal(nn.Module):
     """Two left-padded convolutions process each entity's real observation history."""
 
@@ -129,7 +139,7 @@ class ActionFreeJEPA(nn.Module):
         """Optional Stage-1 auxiliary Smooth-L1 decode of future (x, y, vx, vy) from predicted latents."""
         if self.kinematic_head is None:
             raise ValueError("kinematic_auxiliary_loss requires aux_kinematic=True")
-        decoded = self.kinematic_head(predicted).float()  # (B, H, E, 4)
+        decoded = self.kinematic_head(predicted.float())  # (B, H, E, 4)
         truth = target_windows[:, :, -1, :, list(KINEMATIC_TARGET_CHANNELS)].float()
         per_entity = F.smooth_l1_loss(decoded, truth, reduction="none", beta=0.10).mean(dim=-1)
         weights = valid[:, None, :].float().expand_as(per_entity).clone()

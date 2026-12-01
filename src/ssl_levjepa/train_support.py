@@ -7,7 +7,7 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from .ac_ejepa import HORIZONS_MS, EntityEncoder
+from .ac_ejepa import ARCHITECTURE_PRESETS, HORIZONS_MS, EntityEncoder, checkpoint_architecture
 from .entity_data import FEATURES
 from .experiment import checksum, write_json
 from .support_corpus import ACTION_FEATURES, target_windows, verify
@@ -22,22 +22,30 @@ DELTAS_GAIN = (.0, .02, .04, .08, .16)
 DELTAS_RISK = (.0, .01, .025, .05)
 
 
-def load_scorer(arm, seed, checkpoint=None):
+def load_scorer(arm, seed, checkpoint=None, *, architecture=None):
     if arm not in ARMS or (arm == "pretrained") != (checkpoint is not None):
         raise ValueError("Only the pretrained arm requires a Stage-1 checkpoint")
     if arm == "raw_state":
         return RawStateSupportMLP(len(FEATURES), len(ACTION_FEATURES))
-    encoder = EntityEncoder(len(FEATURES))
     if checkpoint is not None:
         saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
         if saved["seed"] != seed or tuple(saved["features"]) != FEATURES:
             raise ValueError("Stage-1 checkpoint seed or feature schema differs from the registered arm")
+        saved_architecture = checkpoint_architecture(saved)
+        if architecture is not None and architecture != saved_architecture:
+            raise ValueError("Requested architecture differs from the Stage-1 checkpoint")
+        architecture = saved_architecture
+    architecture = architecture or ARCHITECTURE_PRESETS["base"]
+    encoder = EntityEncoder(len(FEATURES), **architecture)
+    if checkpoint is not None:
         encoder.load_state_dict({name.removeprefix("encoder."): value for name, value in saved["model"].items()
                                  if name.startswith("encoder.")}, strict=True)
-    return CounterfactualJEPA(encoder, len(ACTION_FEATURES))
+    scorer = CounterfactualJEPA(encoder, len(ACTION_FEATURES), heads=architecture["heads"])
+    scorer.architecture = dict(architecture)
+    return scorer
 
 
-def batches(root, shards, batch_size, device, random=None, latent_targets=False):
+def batches(root, shards, batch_size, device, random=None, latent_targets=False, *, include_legal=False):
     order = range(len(shards)) if random is None else random.permutation(len(shards))
     for index in order:
         shard = shards[index]
@@ -45,6 +53,8 @@ def batches(root, shards, batch_size, device, random=None, latent_targets=False)
             arrays = {key: data[key] for key in ("layout_id", "family_id", "history", "valid", "opponent",
                                                   "actions", "controlled", "outcomes")}
             arrays["history"] = arrays["history"][:, 0]
+            if include_legal:
+                arrays["legal"] = data["legal"] if "legal" in data else np.ones(arrays["outcomes"].shape[:2], dtype=bool)
             if latent_targets:
                 arrays["target_prefix"], arrays["future"] = data["target_prefix"], data["future"]
         schedule = np.arange(shard["layouts"]) if random is None else random.permutation(shard["layouts"])
@@ -57,10 +67,11 @@ def batches(root, shards, batch_size, device, random=None, latent_targets=False)
             if latent_targets:
                 windows = target_windows(arrays["target_prefix"][rows], arrays["future"][rows], HORIZONS_MS)
                 windows = torch.from_numpy(windows).to(device, dtype=torch.float32)
-            yield inputs, tensor("outcomes"), windows, arrays["layout_id"][rows], arrays["family_id"][rows]
+            item = inputs, tensor("outcomes"), windows, arrays["layout_id"][rows], arrays["family_id"][rows]
+            yield (*item, tensor("legal")) if include_legal else item
 
 
-def decision_metrics(predictions, labels, actions):
+def decision_metrics(predictions, labels, actions, legal=None):
     shot_col = OUTCOME_FIELDS.index("same_pos_shot")
     risk_col = OUTCOME_FIELDS.index("turnover")
     xg_col = OUTCOME_FIELDS.index("xg_proxy")
@@ -68,6 +79,8 @@ def decision_metrics(predictions, labels, actions):
     observed_values = tactical_value(labels[..., [OUTCOME_FIELDS.index(name) for name in HEAD_FIELDS]])
     score = tactical_value(predictions)
     informative = (observed_values[:, :, None] - observed_values[:, None, :]) > .01
+    if legal is not None:
+        informative &= legal[:, :, None] & legal[:, None, :]
     score_diff = score[:, :, None] - score[:, None, :]
     concordance = ((score_diff > 0).float() + .5 * (score_diff == 0))[informative]
     return {"eligible_layouts": len(actions), "overrides": int(actions.count_nonzero()),
@@ -77,18 +90,19 @@ def decision_metrics(predictions, labels, actions):
             "pairwise_win_rate": float(concordance.mean()) if concordance.numel() else None}
 
 
-def tune_validation_gate(predictions, labels):
-    legal = torch.ones(predictions.shape[:2], dtype=torch.bool)
+def tune_validation_gate(predictions, labels, legal=None):
+    if legal is None:
+        legal = torch.ones(predictions.shape[:2], dtype=torch.bool)
     fallback = torch.zeros(len(predictions), dtype=torch.long)
     best = {"native_only": True, "minimum_gain": None, "maximum_extra_risk": None,
-            **decision_metrics(predictions, labels, fallback)}
+            **decision_metrics(predictions, labels, fallback, legal)}
     best_key = (0., 0., 0., 0)
     rows = []
     for gain in DELTAS_GAIN:
         for risk in DELTAS_RISK:
             actions = gated_choice(predictions, legal, gain, risk)
             item = {"native_only": False, "minimum_gain": gain, "maximum_extra_risk": risk,
-                    **decision_metrics(predictions, labels, actions)}
+                    **decision_metrics(predictions, labels, actions, legal)}
             rows.append(item)
             key = (item["same_possession_shot_gain"], item["xg_proxy_gain"], -item["turnover_change"], -item["overrides"])
             if item["turnover_change"] <= 0 and key > best_key:
@@ -99,15 +113,15 @@ def tune_validation_gate(predictions, labels):
 @torch.no_grad()
 def validation_predictions(model, root, shards, batch_size, device):
     model.eval()
-    result = {key: [] for key in ("layout_id", "family_id", "logits", "labels")}
-    for inputs, labels, _, layouts, families in batches(root, shards, batch_size, device):
+    result = {key: [] for key in ("layout_id", "family_id", "logits", "labels", "legal")}
+    for inputs, labels, _, layouts, families, legal in batches(root, shards, batch_size, device, include_legal=True):
         logits = model.scorer(*inputs)[1] if isinstance(model, CounterfactualJEPA) else model(*inputs)
-        for name, value in zip(result, (layouts, families, logits.cpu().numpy(), labels.cpu().numpy()), strict=True):
+        for name, value in zip(result, (layouts, families, logits.cpu().numpy(), labels.cpu().numpy(), legal.cpu().numpy()), strict=True):
             result[name].append(value)
     return {name: np.concatenate(values) for name, values in result.items()}
 
 
-def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile_backend=None, smoke=False):
+def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile_backend=None, smoke=False, preset=None):
     if seed not in SEEDS or min(epochs, batch_size) < 1:
         raise ValueError("Invalid seed, epoch or batch count")
     manifest_path = root / "manifest.json"
@@ -125,7 +139,9 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
     output.mkdir(parents=True, exist_ok=False)
     torch.manual_seed(seed)
     random = np.random.default_rng(seed)
-    model = load_scorer(arm, seed, checkpoint).to(device)
+    model = load_scorer(arm, seed, checkpoint,
+                        architecture=ARCHITECTURE_PRESETS[preset] if preset else None).to(device)
+    architecture = getattr(model, "architecture", None)
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=.0003, weight_decay=.01)
     use_jepa = isinstance(model, CounterfactualJEPA)
     forward = torch.compile(model, backend=compile_backend, fullgraph=True) if compile_backend else model
@@ -133,6 +149,7 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
     if smoke:
         training, validation, epochs = training[:1], validation[:1], 2
     protocol = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size,
+                "architecture": architecture,
                 "corpus_manifest_sha256": checksum(manifest_path), "verified_training_splits": report,
                 "stage1_sha256": checksum(checkpoint) if checkpoint else None, "compile_backend": compile_backend,
                 "learning_rate": .0003, "weight_decay": .01, "accelerator": torch.cuda.get_device_name(),
@@ -149,8 +166,7 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
         epoch_start = perf_counter()
         model.train()
         train_loss, samples = 0., 0
-        for inputs, labels, windows, _, _ in batches(root, training, batch_size, device, random, use_jepa):
-            legal = torch.ones(labels.shape[:2], device=device, dtype=torch.bool)
+        for inputs, labels, windows, _, _, legal in batches(root, training, batch_size, device, random, use_jepa, include_legal=True):
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 if use_jepa:
@@ -165,7 +181,7 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
             samples += len(labels)
         predictions = validation_predictions(model, root, validation, batch_size, device)
         logits, labels = (torch.from_numpy(predictions[key]) for key in ("logits", "labels"))
-        score, _ = outcome_objective(logits, labels, torch.ones(logits.shape[:2], dtype=torch.bool))
+        score, _ = outcome_objective(logits, labels, torch.from_numpy(predictions["legal"]))
         score = float(score)
         peak = torch.cuda.max_memory_reserved()
         metrics = {"epoch": epoch, "train_loss": train_loss / samples, "val_value_rank_loss": score,
@@ -177,12 +193,13 @@ def run(root, output, arm, seed, checkpoint, *, epochs=8, batch_size=16, compile
         print(metrics, flush=True)
         if score < best_loss:
             best_loss, best_epoch = score, epoch
-            torch.save({"model": model.state_dict(), "epoch": epoch, "seed": seed, "arm": arm}, output / ".best.pt.partial")
+            torch.save({"model": model.state_dict(), "epoch": epoch, "seed": seed, "arm": arm,
+                        "architecture": architecture}, output / ".best.pt.partial")
             (output / ".best.pt.partial").replace(output / "best.pt")
             best_predictions = predictions
     values = outcome_values(torch.from_numpy(best_predictions["logits"]))
     labels = torch.from_numpy(best_predictions["labels"])
-    gate, search, choices = tune_validation_gate(values, labels)
+    gate, search, choices = tune_validation_gate(values, labels, torch.from_numpy(best_predictions["legal"]))
     with (output / "predictions_val.npz").open("xb") as stream:
         np.savez_compressed(stream, **best_predictions, choices=choices.numpy())
     result = {"best_epoch": best_epoch, "best_validation_loss": best_loss, "seconds": perf_counter() - started,
@@ -200,10 +217,11 @@ if __name__ == "__main__":
     parser.add_argument("--arm", choices=ARMS, required=True)
     parser.add_argument("--seed", type=int, choices=SEEDS, required=True)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--preset", choices=ARCHITECTURE_PRESETS)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--compile-backend", choices=("aot_eager", "inductor"))
     parser.add_argument("--smoke", action="store_true", help="Use one train shard and one validation shard for two epochs")
     args = parser.parse_args()
     print(run(args.data, args.output, args.arm, args.seed, args.checkpoint, epochs=args.epochs,
-              batch_size=args.batch_size, compile_backend=args.compile_backend, smoke=args.smoke))
+              batch_size=args.batch_size, compile_backend=args.compile_backend, smoke=args.smoke, preset=args.preset))

@@ -14,6 +14,7 @@ from .experiment import checksum, write_json
 from .native_onnx import NativeSession, export_opset17
 from .support_corpus import verify
 from .support_learning import CounterfactualJEPA, HEAD_FIELDS, outcome_values
+from .ac_ejepa import ARCHITECTURE_PRESETS, checkpoint_architecture
 from .train_support import ARMS, batches, load_scorer
 
 
@@ -74,7 +75,7 @@ def export_and_benchmark(model, examples, output, calls=200, intra_threads=1):
             "runtime_ms_max": max(delays), "calls_at_least_5_ms": sum(delay >= 5 for delay in delays)}
 
 
-def run(data, output, arm, *, training=None, calls=200, entity_slots=MAX_ENTITIES, intra_threads=1):
+def run(data, output, arm, *, training=None, calls=200, entity_slots=MAX_ENTITIES, intra_threads=1, preset="base"):
     if not 3 <= entity_slots <= MAX_ENTITIES:
         raise ValueError("Invalid exported entity capacity")
     torch.set_num_threads(1)
@@ -106,7 +107,8 @@ def run(data, output, arm, *, training=None, calls=200, entity_slots=MAX_ENTITIE
             raise ValueError("Checkpoint belongs to a different registered arm or seed")
     torch.manual_seed(seed)
     build_arm = "random_encoder" if arm == "pretrained" else arm
-    model = load_scorer(build_arm, seed)
+    architecture = checkpoint_architecture(saved) if training is not None else ARCHITECTURE_PRESETS[preset]
+    model = load_scorer(build_arm, seed, architecture=architecture)
     if training is not None:
         model.load_state_dict(saved["model"], strict=True)
     validation_inputs = []
@@ -123,7 +125,7 @@ def run(data, output, arm, *, training=None, calls=200, entity_slots=MAX_ENTITIE
     result = export_and_benchmark(model, validation_inputs, output, calls, intra_threads)
     fixture = output / "replay.bin"
     write_replay_fixture(fixture, inference, validation_inputs)
-    result.update(arm=arm, seed=seed, stage2_checkpoint_sha256=trained_hash,
+    result.update(arm=arm, seed=seed, architecture=architecture if arm != "raw_state" else None, stage2_checkpoint_sha256=trained_hash,
                   stage1_checkpoint_sha256=run_protocol.get("stage1_sha256"),
                   training_protocol_sha256=checksum(training / "protocol.json") if training is not None else None,
                   validation_metrics_sha256=checksum(training / "validation.json") if training is not None else None,
@@ -144,8 +146,9 @@ if __name__ == "__main__":
     parser.add_argument("--calls", type=int, default=200)
     parser.add_argument("--entity-slots", type=int, default=MAX_ENTITIES)
     parser.add_argument("--intra-threads", type=int, default=1)
+    parser.add_argument("--preset", choices=ARCHITECTURE_PRESETS, default="base", help="Architecture for untrained exports")
     args = parser.parse_args()
     if args.arm == "pretrained" and args.training is None:
         parser.error("The pretrained arm requires the selected Stage-2 training run")
     print(run(args.data, args.output, args.arm, training=args.training, calls=args.calls,
-              entity_slots=args.entity_slots, intra_threads=args.intra_threads))
+              entity_slots=args.entity_slots, intra_threads=args.intra_threads, preset=args.preset))

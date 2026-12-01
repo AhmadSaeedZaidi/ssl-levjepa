@@ -326,6 +326,7 @@ def verify(root, split_allowlist=None):
     if not verified_splits or not verified_splits <= registered_splits:
         raise ValueError("Requested splits differ from the registered corpus")
     counts, matched, eligible, legal_assignment_mismatches = Counter(), {}, {}, Counter()
+    coverage_rows = {}
     for line in audit_path.read_text().splitlines():
         row = json.loads(line)
         split, layout = row["split"], row["layout_id"]
@@ -342,6 +343,8 @@ def verify(root, split_allowlist=None):
         legal = row.get("legal_by_action", assignments) if min_legal == K else row["legal_by_action"]
         if len(legal) != K or any(type(flag) is not bool for flag in legal):
             raise ValueError("Invalid candidate legality flags")
+        if split in verified_splits and "family" in row:
+            coverage_rows.setdefault(split, []).append(row)
         if min_legal < K and all(row["matches"].values()) and is_legal_subset_eligible(legal, min_legal):
             legal_assignment_mismatches[split] += int(assignments != legal)
         inclusion = all(row["matches"].values()) and (
@@ -437,6 +440,8 @@ def verify(root, split_allowlist=None):
                           "eligible_relative_gap": gap, "legal_assignment_mismatches": legal_assignment_mismatches[split],
                           "pairing_pass": min(match.values()) >= .98 and (gap is not None and gap < .01 if min_legal == K
                                                                          else legal_assignment_mismatches[split] == 0)}
+        if split in coverage_rows:
+            results[split]["candidate_coverage"] = eligible_subset_summary(coverage_rows[split], min_legal=2)
         if outcome_counts[split]:
             counts_by_action = action_counts[split]
             means = outcome_sums[split] / counts_by_action[:, None].clip(min=1)

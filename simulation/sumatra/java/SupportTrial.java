@@ -275,7 +275,9 @@ public final class SupportTrial {
             long packingStarted = System.nanoTime();
             var inputs = packSupport(frame, choices);
             long packed = System.nanoTime();
-            var decision = deadlineShadow.decide(started, new boolean[]{true, true, true, true, true}, selectionThresholds,
+            var legal = new boolean[choices.size()];
+            for (int index = 0; index < legal.length; index++) legal[index] = choices.get(index).legal();
+            var decision = deadlineShadow.decide(started, legal, selectionThresholds,
                     () -> inputs.score(fullShadow));
             var event = new java.util.LinkedHashMap<String, Object>(Map.of(
                     "event", eventName, "timestamp_ns", trigger, "latency_ms", decision.elapsedNs() / 1e6,

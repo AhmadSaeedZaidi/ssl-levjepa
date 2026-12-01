@@ -5,7 +5,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .ac_ejepa import (BINARY_OUTCOMES, CONTEXT, CandidateValueJEPA,
+from .ac_ejepa import (BINARY_OUTCOMES, CONTEXT, CandidateValueJEPA, counterfactual_difference_loss,
                       counterfactual_ranking, masked_variance_covariance)
 from .entity_data import FEATURES
 from .support_outcomes import OUTCOME_FIELDS
@@ -113,7 +113,7 @@ class CounterfactualJEPA(nn.Module):
             target.lerp_(source, 1 - momentum)
 
     def forward(self, history, valid, opponent, descriptors, controlled, windows, labels, legal,
-                regularization=.05, value_weight=1., rank_weight=1.):
+                regularization=.05, value_weight=1., rank_weight=1., cf_diff_weight=0.):
         prediction, logits, context = self.scorer.predict(history, valid, opponent, descriptors, controlled)
         batch, actions, horizons, ticks, entities, features = windows.shape
         with torch.no_grad():
@@ -129,4 +129,8 @@ class CounterfactualJEPA(nn.Module):
         _, outcome_terms = outcome_objective(logits, labels, legal)
         loss = (latent + regularization * (variance + .04 * covariance)
                 + value_weight * outcome_terms["value"] + rank_weight * outcome_terms["rank"])
+        if cf_diff_weight:
+            delta_loss = counterfactual_difference_loss(prediction, target, valid, legal)
+            loss = loss + cf_diff_weight * delta_loss
+            outcome_terms["cf_diff"] = delta_loss
         return loss, {"latent": latent, "variance": variance, "covariance": covariance, **outcome_terms}

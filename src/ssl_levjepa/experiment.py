@@ -24,6 +24,23 @@ def checksum(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+def snapshot_sources(output, sources):
+    """Preserve exact source bytes beside a run, including uncommitted research code."""
+    sources = list(map(Path, sources))
+    if len({path.name for path in sources}) != len(sources):
+        raise ValueError("Source snapshot filenames must be unique")
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    hashes = {}
+    for source in sources:
+        content = source.read_bytes()
+        with (output / source.name).open("xb") as stream:
+            stream.write(content)
+        hashes[source.name] = hashlib.sha256(content).hexdigest()
+    write_json(output / "manifest.json", hashes)
+    return hashes
+
+
 def paths(output=None, name="sumatra_baseline"):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("Experiment name must contain letters, numbers, underscores or hyphens")

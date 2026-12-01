@@ -13,6 +13,50 @@ import java.util.SplittableRandom;
 
 /** Reproducible initial conditions. Sumatra computes every action and trajectory after the restart. */
 final class TacticalStarts {
+    static String supportFamily(int layout, int version) {
+        if (layout < 0 || version < 1 || version > 5) throw new IllegalArgumentException("Invalid support schedule");
+        String[] families = {"open_midfield_transition", "wing_overload", "central_press", "set_piece_direct"};
+        if (version < 5) return families[layout % 4];
+        // Preregistered inverse native-shot-yield mixture from the two v4 development cohorts.
+        // Multiplication by 37 permutes each 100-ID block, interleaving rather than grouping families.
+        int index = (int) Math.floorMod(layout * 37L, 100L);
+        return families[index < 38 ? 0 : index < 58 ? 1 : index < 83 ? 2 : 3];
+    }
+
+    static Snapshot supportSnapshot(long seed, String family, ETeamColor attack, boolean halted) {
+        return supportSnapshot(seed, family, attack, halted, 1);
+    }
+
+    static Snapshot supportSnapshot(long seed, String family, ETeamColor attack, boolean halted, int version) {
+        String source = switch (family) {
+            case "open_midfield_transition" -> version >= 4 ? "support_midfield_advanced" : "moving_support";
+            case "wing_overload" -> version >= 4 ? "support_wing_advanced" : "wide_progression";
+            case "central_press" -> version >= 3 ? "support_press_midrange"
+                    : version == 2 ? "support_press_advanced" : "pressed_center";
+            case "set_piece_direct" -> version == 2 ? "support_direct_deeper" : "attacking_third";
+            default -> throw new IllegalArgumentException("Unknown support scenario " + family);
+        };
+        var base = snapshot(seed, source, attack, 4);
+        var builder = base.toBuilder().clearBots();
+        var command = family.equals("set_piece_direct")
+                ? (attack == ETeamColor.BLUE ? SslGcRefereeMessage.Referee.Command.DIRECT_FREE_BLUE
+                                            : SslGcRefereeMessage.Referee.Command.DIRECT_FREE_YELLOW)
+                : SslGcRefereeMessage.Referee.Command.FORCE_START;
+        builder.command(halted ? SslGcRefereeMessage.Referee.Command.HALT : command);
+        var ball = base.getBall().getPos();
+        // HALT moves the ball to the referee's designated position after 0.5 s.
+        // Keep that native behavior aligned with the sampled fixed-possession scenario.
+        builder.placementPos(ball.getXYVector());
+        double sign = attack == ETeamColor.BLUE ? 1 : -1;
+        base.getBots().forEach((bot, state) -> {
+            var position = bot.equals(BotID.createBotId(1, attack))
+                    ? Vector3.fromXYZ(ball.x() - sign * 105, ball.y(), attack == ETeamColor.BLUE ? 0 : Math.PI)
+                    : state.getPos();
+            builder.bot(bot, new SnapObject(position, Vector3.zero()));
+        });
+        return builder.build();
+    }
+
     private record Point(double x, double y) {
         double distance(Point other) {
             return Math.hypot(x - other.x, y - other.y);
@@ -23,12 +67,17 @@ final class TacticalStarts {
         var random = new SplittableRandom(seed);
         double side = random.nextBoolean() ? 1 : -1;
         double pressure = uniform(random, 430, 1050);
-        boolean moving = family.equals("moving_support");
+        boolean moving = family.equals("moving_support") || family.equals("support_midfield_advanced");
         Point ball = switch (family) {
             case "pressed_center" -> point(random, -1100, 1350, -850, 850);
+            case "support_press_advanced" -> point(random, 500, 2050, -850, 850);
+            case "support_press_midrange" -> point(random, 0, 1750, -850, 850);
+            case "support_direct_deeper" -> point(random, 1000, 2350, -1700, 1700);
             case "wide_progression" -> new Point(uniform(random, -1700, 1800), side * uniform(random, 1550, 2500));
+            case "support_wing_advanced" -> new Point(uniform(random, -1350, 2150), side * uniform(random, 1550, 2500));
             case "defensive_exit" -> point(random, -2900, -1400, -1750, 1750);
             case "moving_support" -> point(random, -1600, 1600, -1300, 1300);
+            case "support_midfield_advanced" -> point(random, -1250, 1950, -1300, 1300);
             case "attacking_third" -> point(random, 1550, 2850, -1700, 1700);
             case "crowded_flank" -> {
                 pressure = uniform(random, 320, 620);

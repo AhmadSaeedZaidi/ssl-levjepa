@@ -11,9 +11,7 @@ from .layout import CACHE, ROOT, UPSTREAM, TOY_CHECKPOINT, enable_upstream, reso
 
 enable_upstream()
 
-import lance
 import numpy as np
-import pyarrow as pa
 from PIL import Image, ImageDraw
 
 KIND = "SUMATRA_NATIVE_AI_VS_AI_IDEALIZED_PHYSICS_NOT_REAL_RGB"
@@ -83,6 +81,8 @@ def build(dataset: Path):
     existing=[str(p) for p in derived if p.exists()]
     if existing:
         raise FileExistsError("Refusing to overwrite derived dataset artifacts: "+", ".join(existing))
+    import lance
+    import pyarrow as pa
     files=sorted((dataset/"trajectories").glob("session_*.jsonl"))
     assert len(files)==12, f"Expected 12 complete sessions, got {len(files)}"
     split_sessions={"train":list(range(8)),"validation":[8,9],"test":[10,11]}
@@ -345,6 +345,8 @@ def render_expanded(dataset: Path):
     for name in ("train", "validation", "test", "clips.jsonl"):
         if (dataset/name).exists():
             raise FileExistsError(f"Derived output exists: {dataset/name}")
+    import lance
+    import pyarrow as pa
     samples = protocol["frames_per_episode"]
     metadata = {"version": 2, "dataset_kind": KIND, "render_version": 1, "size": [256,256],
                 "fps_nominal": protocol["fps"], "protocol_sha256": digest(dataset/"protocol.json"),
@@ -438,6 +440,7 @@ def audit_expanded(dataset: Path, output: Path | None = None):
     output = resolve_path(output) if output is not None else None
     if output is not None and output.exists():
         raise FileExistsError(output)
+    import lance
     protocol = json.loads((dataset/"protocol.json").read_text())
     meta = json.loads((dataset/"metadata.json").read_text())
     assert digest(dataset/"protocol.json") == meta["protocol_sha256"]

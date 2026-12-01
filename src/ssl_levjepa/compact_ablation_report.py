@@ -15,11 +15,47 @@ def throughput(epochs):
     return sum(row["train"]["windows"] for row in epochs) / sum(row["train"]["seconds"] for row in epochs)
 
 
-def summarize(artifacts):
+def summarize_latency(run):
+    path = run / "full_onnx_latency.json"
+    latency = read(path)
+    starts = latency["starts"]
+    scheduled = latency["scheduled_starts"]
+    if (latency["runtime"]["status"] != "completed" or scheduled != 200
+            or sorted(row["layout_id"] for row in starts) != list(range(1604, 1804))):
+        raise ValueError("Expected the complete registered 200-start live capture")
+    eligible = sum(row["eligible"] for row in starts)
+    deadlines = sum(row["eligible"] and row["status"] == "deadline" for row in starts)
+    failed = sum(row["eligible"] and row["status"] not in {"override", "native_score"} for row in starts)
+    p99 = (latency["p50_p95_p99"] or {}).get("latency_ms", [None])[-1]
+    rate = failed / eligible if eligible else None
+    return {"scheduled": scheduled, "eligible": eligible,
+            "timed_counts": latency["timing_sample_counts"], "status_counts": latency["status_counts"],
+            "p50_p95_p99_ms": latency["p50_p95_p99"], "model_sha256": latency["model"]["sha256"],
+            "source_report_sha256": checksum(path), "wall_seconds": latency["runtime"]["wall_seconds"],
+            "eligible_non_scoring_fallbacks": failed, "fallback_rate_per_eligible_start": rate,
+            "deadline_fallbacks": deadlines, "deadline_rate_per_eligible_start": deadlines / eligible if eligible else None,
+            "gate_pass": p99 is not None and rate is not None and rate < .005 and p99 < 3.5,
+            "target_p99_below_2_5ms": p99 is not None and p99 < 2.5,
+            "zero_deadline_target": eligible > 0 and deadlines == 0,
+            "scope": "Warm development capture with compact random weights and full Java execution timing"}
+
+
+def summarize(artifacts, replication=None):
     coverage = read(artifacts / "issue7_archived_subset_audit.json")
     subset = read(artifacts / "issue7_legal_subset_pack_v1/verification.json")["splits"]["development"]
     backward_smoke = read(artifacts / "issue7_masked_stage2_backward_smoke.json")
-    latency = read(artifacts / "issue7_compact_live200_v2/full_onnx_latency.json")
+    primary_capture = artifacts / "issue7_compact_live200_v2"
+    latency = summarize_latency(primary_capture)
+    second = None
+    if replication is not None:
+        original, repeated = (read(run / "protocol.json") for run in (primary_capture, replication))
+        protocol_fields = ("source_sha256", "sumatra_pin", "start_generator", "min_legal", "layout_ids",
+                           "full_onnx", "warm_deadline_worker", "warm_decision_path_during_halt",
+                           "execution_contract", "synchronous_skills", "lockstep_warmup")
+        if (any(original[key] != repeated[key] for key in protocol_fields)
+                or latency["model_sha256"] != repeated["full_onnx"]["sha256"]):
+            raise ValueError("Latency replication must use the original simulator and inference protocol")
+        second = summarize_latency(replication)
     forecast = read(artifacts / "issue7_forecast_all_seeds_v1/report.json")
     controls = read(artifacts / "issue7_random_compact_v1/completed_metrics.json")
     old_ball = forecast["metrics"]["all"]["models"]["kinematic_checkpoint"]["xy_rmse_m"]
@@ -69,16 +105,7 @@ def summarize(artifacts):
             }
         by_arm[arm] = {"aux_kinematic_weight": weight, "seeds": runs,
                        "pass": all(all(run["checks"].values()) for run in runs.values())}
-    starts = latency["starts"]
-    scheduled = latency["scheduled_starts"]
-    if latency["runtime"]["status"] != "completed" or scheduled != 200 or len(starts) != scheduled:
-        raise ValueError("Expected a completed 200-start live capture")
-    eligible = sum(row["eligible"] for row in starts)
-    deadlines = sum(row["eligible"] and row["status"] == "deadline" for row in starts)
-    failed = sum(row["eligible"] and row["status"] not in {"override", "native_score"} for row in starts)
-    p99 = (latency["p50_p95_p99"] or {}).get("latency_ms", [None])[-1]
-    rate = failed / eligible if eligible else None
-    latency_gate = p99 is not None and rate is not None and rate < .005 and p99 < 3.5
+    latency_gate = latency["gate_pass"]
     coverage_gate = subset["pairing_pass"] and not subset["legal_assignment_mismatches"] and all(
         coverage["by_family"][family]["subset_retained"] > coverage["by_family"][family]["k5_retained"]
         for family in ("wing_overload", "set_piece_direct"))
@@ -95,15 +122,8 @@ def summarize(artifacts):
                        "archived_base": legacy_base,
                        "ball_forecast_by_motion_regime": forecast["metrics"]},
         "coverage": {"archived": coverage, "fresh_subset_smoke": subset, "masked_backward_smoke": backward_smoke},
-        "latency": {"scheduled": scheduled, "eligible": eligible,
-                    "timed_counts": latency["timing_sample_counts"], "status_counts": latency["status_counts"],
-                    "p50_p95_p99_ms": latency["p50_p95_p99"],
-                    "eligible_non_scoring_fallbacks": failed, "fallback_rate_per_eligible_start": rate,
-                    "deadline_fallbacks": deadlines,
-                    "deadline_rate_per_eligible_start": deadlines / eligible if eligible else None,
-                    "target_p99_below_2_5ms": p99 is not None and p99 < 2.5,
-                    "zero_deadline_target": eligible > 0 and deadlines == 0,
-                    "scope": "Warm development capture with compact random weights and full Java execution timing"},
+        "latency": latency,
+        "latency_replication_after_training": second,
         "notes": ["The representation gate is assessed on each seed against its matched random control and the prior kinematic checkpoint.",
                   "Latents are assessed using the registered minimum standard deviation. Effective rank is reported separately.",
                   "The live latency gate counts all eligible non-scoring fallbacks, including errors and busy workers."],
@@ -114,9 +134,10 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--artifacts", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--latency-replication", type=Path, help="Optional second capture on the same schedule and model")
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(args.output)
-    report = summarize(args.artifacts)
+    report = summarize(args.artifacts, args.latency_replication)
     write_json(args.output, report)
     print(json.dumps({"gates": report["gates"], "stage2_unlocked": report["stage2_unlocked"]}))

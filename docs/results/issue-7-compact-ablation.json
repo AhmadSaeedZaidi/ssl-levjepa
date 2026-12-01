@@ -944,11 +944,69 @@
         0.15280400000000008
       ]
     },
+    "model_sha256": "8b6ccdb17978edcfbed6dd91fcfaf586874b90bebb2d1f575248236f5502a632",
+    "source_report_sha256": "0d28bac8dc3f308227bb4088ea5ceeef16be0688cfc2b25b580950ac6667e049",
+    "wall_seconds": 263.15600000001723,
     "eligible_non_scoring_fallbacks": 0,
     "fallback_rate_per_eligible_start": 0.0,
     "deadline_fallbacks": 0,
     "deadline_rate_per_eligible_start": 0.0,
+    "gate_pass": true,
     "target_p99_below_2_5ms": false,
+    "zero_deadline_target": true,
+    "scope": "Warm development capture with compact random weights and full Java execution timing"
+  },
+  "latency_replication_after_training": {
+    "scheduled": 200,
+    "eligible": 195,
+    "timed_counts": {
+      "latency_ms": 195,
+      "candidate_ms": 195,
+      "packing_ms": 195,
+      "worker_and_gate_ms": 195,
+      "post_inference_ms": 195
+    },
+    "status_counts": {
+      "override": 174,
+      "ineligible": 5,
+      "native_score": 21
+    },
+    "p50_p95_p99_ms": {
+      "latency_ms": [
+        1.326,
+        1.64817,
+        2.149326
+      ],
+      "candidate_ms": [
+        0.0452,
+        0.07995999999999996,
+        0.1629760000000005
+      ],
+      "packing_ms": [
+        0.0436,
+        0.07862,
+        0.2194860000000001
+      ],
+      "worker_and_gate_ms": [
+        1.2052,
+        1.4710799999999993,
+        1.8553460000000002
+      ],
+      "post_inference_ms": [
+        0.026699999999999946,
+        0.04911999999999994,
+        0.09203600000000013
+      ]
+    },
+    "model_sha256": "8b6ccdb17978edcfbed6dd91fcfaf586874b90bebb2d1f575248236f5502a632",
+    "source_report_sha256": "ffe45a54599d4d6633b7ac93b4933ccb5f472f351f9b782c728b73fbb4de6954",
+    "wall_seconds": 238.60899999999674,
+    "eligible_non_scoring_fallbacks": 0,
+    "fallback_rate_per_eligible_start": 0.0,
+    "deadline_fallbacks": 0,
+    "deadline_rate_per_eligible_start": 0.0,
+    "gate_pass": true,
+    "target_p99_below_2_5ms": true,
     "zero_deadline_target": true,
     "scope": "Warm development capture with compact random weights and full Java execution timing"
   },

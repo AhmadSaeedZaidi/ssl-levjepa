@@ -1,6 +1,6 @@
 # Issue #7 compact support experiments
 
-The 200-start latency gate and the variable legal-action coverage gate passed. Neither compact Stage-1 arm passed the representation gate, so the conditional Stage-2 pilot was not launched. Full measurements, checks, and checkpoint hashes are in [the results JSON](issue-7-compact-ablation.json).
+The 200-start latency gate and the variable legal-action coverage gate passed. The post-training latency replication reached 2.149 ms p99 with zero deadline fallbacks. Neither compact Stage-1 arm passed the representation gate, so the conditional Stage-2 pilot was not launched. Full measurements, checks, and checkpoint hashes are in [the results JSON](issue-7-compact-ablation.json).
 
 The archived 500-layout cohort contains 472 matched starts with native support and at least one legal alternative. The original five-action requirement retained 139 starts. Wing coverage rises from 14/100 to 78/100 and direct-free-kick coverage from 7/85 to 80/85. The archived collector could provide labels for 139 complete slates. It did not execute the newly eligible alternatives.
 
@@ -47,3 +47,11 @@ The warmed timing run used compact random weights, two ONNX Runtime threads, ver
 | Full decision | 1.342 | 2.044 | 2.850 |
 
 All 195 eligible decisions returned a score, with 174 override statuses and 21 native-score statuses. Five starts were ineligible. These timings measure a compact scoring graph in the live simulator using an untrained tooling policy.
+
+A second completed capture repeated the same 200 layouts, ONNX graph, Java compiler inputs, warm-up, and scoring protocol without concurrent training. All 195 eligible decisions again scored, with five ineligible starts and zero deadline fallbacks. Full decision latency was **1.326/1.648/2.149 ms** at p50/p95/p99. The 2.5 ms target was met on this repeat. The original 2.850 ms p99 remains the primary gate measurement. The full component breakdown for both runs is in the JSON. An earlier interrupted repetition preserved 105 raw records and is excluded from the timing summaries.
+
+## Verification artifacts
+
+The archived raw artifacts are under the Git-ignored `outputs/ac_ejepa_campaign/` directory in the original checkout. `issue7_compact_ablation_v1/` contains per-seed training telemetry, checkpoint hashes, and frozen-probe predictions. `issue7_forecast_all_seeds_v1/report.json` records probe alignment and motion-regime metrics. `issue7_compact_live200_v2/` and `issue7_compact_live200_idle_v2/` contain the two complete timing captures, simulator logs, and protocols. `issue7_legal_subset_pack_v1/verification.json` and `issue7_masked_stage2_backward_smoke.json` record the variable-mask checks.
+
+Run the unit suite with `python -m unittest discover -s tests -v`. The local verification log is `issue7_rebased_pr_tests.log`. Regenerate the summary with `python -m ssl_levjepa.compact_ablation_report --artifacts <campaign-output-directory> --output <new-json-file>`. Use `--latency-replication <completed-run-directory>` to include the second timing capture.

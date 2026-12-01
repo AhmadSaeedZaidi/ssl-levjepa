@@ -186,6 +186,8 @@ def export_opset17(model, examples, path, input_names, output_names, dynamic_axe
                 raise RuntimeError("Export unexpectedly requires external weights")
             with Path(path).open("xb") as file:
                 file.write(proto)
+        if isinstance(expected, (tuple, list)):
+            return tuple(tensor.detach().cpu().numpy() for tensor in expected)
         return expected.detach().cpu().numpy()
     finally:
         torch.backends.mha.set_fastpath_enabled(previous_fastpath)

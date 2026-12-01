@@ -1,0 +1,244 @@
+"""Train matched play selectors on whole-session-disjoint 2 Hz transitions."""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import torch
+
+from .entity_data import mirror_batch
+from .experiment import checksum, write_json
+from .play_campaign import ROSTERS, exploration_plan
+from .play_data import REWARD_WEIGHTS, source_episodes, transitions
+from .play_learning import PlayLearner
+from .train_entity import SEEDS
+
+
+ARMS = ("pretrained", "random_encoder", "raw_state")
+GAMMA = .97
+N_STEP = 3
+
+
+def pack(captures, output):
+    source = captures / "schedule.json"
+    plan = json.loads(source.read_text(encoding="utf-8"))
+    if plan["schedule"] != list(exploration_plan()):
+        raise ValueError("Training requires the registered session-separated exploration plan")
+    output.mkdir(parents=True, exist_ok=False)
+    entries, seen = [], set()
+    for task in plan["schedule"]:
+        directory = captures / task["name"]
+        records = list(source_episodes(directory))
+        identities = [episode["episode_id"] for episode in records]
+        if (identities != list(range(task["first"], task["first"] + task["episodes"])) or seen.intersection(identities)
+                or any(episode["roster"] != task["roster"] or episode["fixed_play"] != -1 for episode in records)):
+            raise ValueError("Missing, duplicate, or mixed-policy exploration episode")
+        seen.update(identities)
+        rows = [transitions(record)[0] for record in records]
+        path = output / f"{task['name']}.npz"
+        with path.open("xb") as stream:
+            np.savez_compressed(stream, episode_id=np.asarray(identities),
+                                **{key: np.stack([row[key] for row in rows]) for key in rows[0]})
+        entries.append({**task, "file": path.name, "sha256": checksum(path), "episode_ids": identities,
+                        "source_sha256": checksum(directory / "episodes.jsonl")})
+    write_json(output / "manifest.json", {"schema": "play-transitions-v1", "shards": entries,
+                                          "source_schedule_sha256": checksum(source), "reward_weights": REWARD_WEIGHTS})
+
+
+def multistep(reward, done, gamma=GAMMA, steps=N_STEP):
+    """Build finite-horizon returns without bootstrapping after the logged final transition."""
+    if reward.shape != done.shape or not done[-1] or done[:-1].any():
+        raise ValueError("A complete segment needs exactly one terminal transition")
+    length = len(reward)
+    totals = np.zeros(length, dtype=np.float32)
+    for offset in range(steps):
+        if offset < length:
+            totals[:length - offset] += gamma ** offset * reward[offset:]
+    end = np.minimum(np.arange(length) + steps, length)
+    discount = np.where(end < length, gamma ** steps, 0).astype(np.float32)
+    return totals, discount, end
+
+
+def load(root, device):
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    if manifest["schema"] != "play-transitions-v1" or manifest["reward_weights"] != REWARD_WEIGHTS:
+        raise ValueError("Unknown play-transition schema or reward")
+    partitions = {"train": [], "validation": []}
+    sessions, identities = set(), set()
+    for row in manifest["shards"]:
+        file = root / row["file"]
+        if checksum(file) != row["sha256"] or row["name"] in sessions or identities.intersection(row["episode_ids"]):
+            raise ValueError("Changed dataset shard or leakage across training sessions")
+        sessions.add(row["name"])
+        identities.update(row["episode_ids"])
+        with np.load(file, allow_pickle=False) as source:
+            if source["episode_id"].tolist() != row["episode_ids"]:
+                raise ValueError("Dataset manifest episode IDs disagree with the shard")
+            arrays = {key: source[key] for key in ("history", "valid", "legal", "action", "reward", "done")}
+        for index in range(len(row["episode_ids"])):
+            episode = {key: value[index] for key, value in arrays.items()}
+            totals, discount, bootstrap = multistep(episode["reward"], episode["done"])
+            partitions[row["split"]].append({**episode, "returns": totals, "discount": discount, "bootstrap": bootstrap})
+    expected = set((division, roster) for division, roster in ROSTERS)
+    for split, rows in partitions.items():
+        if {(shard["division"], tuple(shard["roster"])) for shard in manifest["shards"] if shard["split"] == split} != expected:
+            raise ValueError("Each split must cover every registered arena and roster")
+        partitions[split] = {key: torch.as_tensor(np.stack([row[key] for row in rows]), device=device) for key in rows[0]}
+    return partitions
+
+
+def batch(rows, index, reflection):
+    ticks = rows["action"].shape[1]
+    episode, tick = index // ticks, index % ticks
+    last = rows["bootstrap"][episode, tick]
+    h, v, l = (rows[key] for key in ("history", "valid", "legal"))
+    action = rows["action"][episode, tick]
+    history, immediate, bootstrap = h[episode, tick], h[episode, tick + 1], h[episode, last]
+    legal, last_legal = l[episode, tick], l[episode, last]
+    if reflection is not None:
+        history, future = mirror_batch(history, torch.stack((immediate, bootstrap), 1), reflection)
+        immediate, bootstrap = future.unbind(1)
+        mirror = torch.tensor([0, 1, 3, 2, 4, 5], device=index.device)
+        action = torch.where(reflection, mirror[action], action)
+        legal = torch.where(reflection[:, None], legal[:, mirror], legal)
+        last_legal = torch.where(reflection[:, None], last_legal[:, mirror], last_legal)
+    return (history, v[episode, tick], legal, action, immediate, v[episode, tick + 1],
+            rows["returns"][episode, tick], rows["discount"][episode, tick], bootstrap, v[episode, last], last_legal)
+
+
+def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64):
+    if seed not in SEEDS or epochs < 1 or batch_size < 2:
+        raise ValueError("Invalid play training seed or schedule")
+    output.mkdir(parents=True, exist_ok=False)
+    torch.manual_seed(seed)
+    torch.set_num_threads(2)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    splits = load(data, device)
+    model = PlayLearner(arm, seed, stage1).to(device)
+    encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
+    ids = {id(parameter) for parameter in encoder}
+    groups = [{"params": [parameter for parameter in model.online.parameters() if id(parameter) not in ids]}]
+    if encoder:
+        groups.append({"params": encoder, "lr": .0003 * .05})
+    optimizer = torch.optim.AdamW(groups, lr=.0003, weight_decay=.01)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
+    started, best = perf_counter(), float("inf")
+    epochs_log = []
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats()
+    for epoch in range(1, epochs + 1):
+        result = {}
+        for split, rows in splits.items():
+            training = split == "train"
+            model.train(training)
+            total = rows["action"].numel()
+            indexes = torch.randperm(total, device=device) if training else torch.arange(total, device=device)
+            sums = {}
+            with torch.set_grad_enabled(training):
+                for selected in indexes.split(batch_size):
+                    mirror = torch.rand(len(selected), device=device) < .5 if training else None
+                    loss, terms = model.loss(*batch(rows, selected, mirror))
+                    if not torch.isfinite(loss):
+                        raise RuntimeError("Nonfinite play training objective")
+                    if training:
+                        optimizer.zero_grad(set_to_none=True)
+                        loss.backward()
+                        torch.nn.utils.clip_grad_norm_(model.online.parameters(), 1.)
+                        optimizer.step()
+                        model.update_target()
+                    for name, value in {**terms, "objective": loss.detach()}.items():
+                        sums[name] = sums.get(name, 0.) + float(value) * len(selected)
+            result[split] = {key: value / total for key, value in sums.items()}
+        if result["validation"]["td"] < best:
+            best = result["validation"]["td"]
+            temp, checkpoint = output / ".best.pt.partial", output / "best.pt"
+            torch.save({"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch}, temp)
+            temp.replace(checkpoint)
+        scheduler.step()
+        epochs_log.append({"epoch": epoch, "elapsed_seconds": perf_counter() - started, **result})
+        write_json(output / "epochs.json", epochs_log)
+        print(epochs_log[-1], flush=True)
+    result = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size, "step_discount": GAMMA,
+              "n_step": N_STEP, "selection": "minimum validation TD loss", "best_validation_td": best,
+              "counts": {name: rows["action"].numel() for name, rows in splits.items()},
+              "manifest_sha256": checksum(data / "manifest.json"), "checkpoint_sha256": checksum(checkpoint),
+              "stage1_sha256": checksum(stage1) if stage1 else None, "wall_seconds": perf_counter() - started,
+              "device": torch.cuda.get_device_name() if device.type == "cuda" else "CPU",
+              "peak_reserved_bytes": torch.cuda.max_memory_reserved() if device.type == "cuda" else None}
+    write_json(output / "training.json", result)
+    return result
+
+
+def campaign(data, output, stage1, *, epochs=20, batch_size=64):
+    from .export_play import export
+
+    outputs = []
+    examples = []
+    manifest_path = data / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_hash = checksum(manifest_path)
+    for shard in manifest["shards"]:
+        if shard["split"] == "validation":
+            with np.load(data / shard["file"], allow_pickle=False) as source:
+                for index in (0, 10, 20):
+                    examples.append(tuple(torch.from_numpy(source[name][0, index:index + 1])
+                                          for name in ("history", "valid", "legal")))
+    output.mkdir(parents=True, exist_ok=True)
+    for seed in SEEDS:
+        for arm in ARMS:
+            name = f"{arm}_{seed}"
+            destination = output / "training" / name
+            initializer = stage1 / f"seed_{seed}/training/epoch_060.pt" if arm == "pretrained" else None
+            training = (json.loads((destination / "training.json").read_text(encoding="utf-8")) if destination.exists()
+                        else run(data, destination, arm, seed, initializer, epochs=epochs, batch_size=batch_size))
+            checkpoint = destination / "best.pt"
+            if (training["checkpoint_sha256"] != checksum(checkpoint) or training["manifest_sha256"] != manifest_hash
+                    or training["seed"] != seed or training["arm"] != arm or training["epochs"] != epochs):
+                raise ValueError("Incompatible training checkpoint or campaign registration")
+            publication = output / "exports" / name
+            if publication.exists():
+                report = json.loads((publication / "export.json").read_text(encoding="utf-8"))
+            else:
+                saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+                from .play_learning import PlayValue
+                model = PlayValue(raw=arm == "raw_state")
+                model.load_state_dict(saved["online"], strict=True)
+                report = export(model, examples, publication, calls=100)
+                report["checkpoint_sha256"] = checksum(checkpoint)
+                write_json(publication / "export.json", report)
+            if (not report["parity_pass"] or report["checkpoint_sha256"] != checksum(checkpoint)
+                    or report["model_sha256"] != checksum(publication / "play_selector.onnx")):
+                raise ValueError(f"ONNX export does not qualify for live scoring at {publication}")
+            outputs.append({"training": training, "export": report})
+            write_json(output / "partial_results.json", {"models": outputs})
+            print(f"Qualified {name}", flush=True)
+    write_json(output / "results.json", {"models": outputs, "manifest_sha256": manifest_hash})
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    packing = commands.add_parser("pack")
+    packing.add_argument("--captures", type=Path, required=True)
+    training = commands.add_parser("train")
+    training.add_argument("--data", type=Path, required=True)
+    training.add_argument("--arm", choices=ARMS, required=True)
+    training.add_argument("--seed", type=int, choices=SEEDS, required=True)
+    training.add_argument("--stage1", type=Path)
+    training.add_argument("--epochs", type=int, default=20)
+    training.add_argument("--batch-size", type=int, default=64)
+    main_campaign = commands.add_parser("campaign")
+    main_campaign.add_argument("--data", type=Path, required=True)
+    main_campaign.add_argument("--stage1", type=Path, required=True)
+    main_campaign.add_argument("--epochs", type=int, default=20)
+    main_campaign.add_argument("--batch-size", type=int, default=64)
+    for command in (packing, training, main_campaign):
+        command.add_argument("--output", type=Path, required=True)
+    args = vars(parser.parse_args())
+    command = args.pop("command")
+    print({"pack": pack, "train": run, "campaign": campaign}[command](**args))
+
+
+if __name__ == "__main__":
+    main()

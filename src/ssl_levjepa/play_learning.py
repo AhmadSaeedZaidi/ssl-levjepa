@@ -1,0 +1,94 @@
+"""State-only action values and next-step latents for the six Sumatra plays."""
+from copy import deepcopy
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .ac_ejepa import ARCHITECTURE_PRESETS, EntityEncoder, checkpoint_architecture, masked_variance_covariance
+from .entity_data import FEATURES, PLAY_FEATURES
+
+
+PLAYS = ("native_auto", "central_attack", "left_overload", "right_overload", "press_shoot", "possession_recycle")
+INVALID_Q = -1e6
+
+
+def load_stage1(backbone, checkpoint, seed):
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    if checkpoint_architecture(saved) != ARCHITECTURE_PRESETS["compact"] or saved["seed"] != seed:
+        raise ValueError("Play initialization requires the matching compact Stage-1 checkpoint")
+    state = {name.removeprefix("encoder."): value for name, value in saved["model"].items() if name.startswith("encoder.")}
+    first = state["temporal.first.weight"]
+    if first.shape[1] != len(FEATURES):
+        raise ValueError("Stage 1 must use the registered legacy feature prefix")
+    state["temporal.first.weight"] = F.pad(first, (0, 0, 0, len(PLAY_FEATURES) - len(FEATURES)))
+    backbone.load_state_dict(state, strict=True)
+
+
+class PlayValue(nn.Module):
+    """One shared state encode, then one Q value and pooled latent per play."""
+    def __init__(self, raw=False):
+        super().__init__()
+        width = ARCHITECTURE_PRESETS["compact"]["width"]
+        self.backbone = None if raw else EntityEncoder(len(PLAY_FEATURES), **ARCHITECTURE_PRESETS["compact"])
+        self.raw = nn.Sequential(nn.Linear(6 * len(PLAY_FEATURES), width), nn.GELU(), nn.LayerNorm(width)) if raw else None
+        self.play = nn.Embedding(len(PLAYS), 16)
+        self.fuse = nn.Sequential(nn.Linear(width + 16, width), nn.GELU())
+        self.q = nn.Linear(width, 1)
+        self.future = nn.Linear(width, width)
+
+    def encode(self, history, valid):
+        history = history.masked_fill(~valid[:, None, :, None], 0.)
+        if self.backbone is not None:
+            return self.backbone(history, valid)
+        features = []
+        for state in (history[:, -1], history.mean(1)):
+            for membership in (18, 19, 20):
+                weights = state[..., membership:membership + 1]
+                features.append((state * weights).sum(1) / weights.sum(1).clamp_min(1.))
+        return None, self.raw(torch.cat(features, dim=-1))
+
+    def predict(self, scene, legal_plays):
+        play = self.play.weight[None].expand(scene.shape[0], -1, -1)
+        hidden = self.fuse(torch.cat((scene[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
+        return self.q(hidden).squeeze(-1).masked_fill(~legal_plays, INVALID_Q), self.future(hidden)
+
+    def forward(self, history, valid, legal_plays):
+        _, scene = self.encode(history, valid)
+        return self.predict(scene, legal_plays)
+
+
+class PlayLearner(nn.Module):
+    def __init__(self, arm, seed, checkpoint=None):
+        super().__init__()
+        if arm not in ("pretrained", "random_encoder", "raw_state") or (arm == "pretrained") != (checkpoint is not None):
+            raise ValueError("Invalid play learning arm or checkpoint")
+        self.online = PlayValue(raw=arm == "raw_state")
+        if checkpoint is not None:
+            load_stage1(self.online.backbone, checkpoint, seed)
+        self.target = deepcopy(self.online).requires_grad_(False)
+
+    @torch.no_grad()
+    def update_target(self, momentum=.996):
+        for target, source in zip(self.target.parameters(), self.online.parameters(), strict=True):
+            target.lerp_(source, 1 - momentum)
+
+    def loss(self, history, valid, legal, action, immediate, immediate_valid, returns, discount, bootstrap,
+             bootstrap_valid, bootstrap_legal):
+        entities, scene = self.online.encode(history, valid)
+        q, next_latent = self.online.predict(scene, legal)
+        batch = torch.arange(action.shape[0], device=action.device)
+        with torch.no_grad():
+            choices = self.online(bootstrap, bootstrap_valid, bootstrap_legal)[0].argmax(dim=-1)
+            target = self.target(bootstrap, bootstrap_valid, bootstrap_legal)[0][batch, choices]
+            td = returns + discount * target
+        value_loss = F.smooth_l1_loss(q[batch, action].float(), td.float())
+        if entities is None:
+            return value_loss, {"td": value_loss.detach()}
+        with torch.no_grad():
+            _, future_scene = self.target.encode(immediate, immediate_valid)
+        latent_loss = F.smooth_l1_loss(next_latent[batch, action].float(), future_scene.float())
+        variance, covariance = masked_variance_covariance(entities, valid)
+        loss = value_loss + .5 * latent_loss + .05 * (variance + .04 * covariance)
+        return loss, {"td": value_loss.detach(), "latent": latent_loss.detach(),
+                      "variance": variance.detach(), "covariance": covariance.detach()}

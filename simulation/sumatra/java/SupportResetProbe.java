@@ -114,7 +114,7 @@ public final class SupportResetProbe {
                         "velocity_mps", new double[] {ball.getVel3().x(), ball.getVel3().y(), ball.getVel3().z()}));
     }
 
-    private static Map<String, Object> kinematics(SimState state) {
+    static Map<String, Object> kinematics(SimState state) {
         var robots = new ArrayList<Map<String, Object>>();
         for (var robot : state.getSimulatedBots().values()) {
             var current = robot.getState();
@@ -131,7 +131,7 @@ public final class SupportResetProbe {
                         "velocity_mps", SumatraRecorder.xyz(ball.getVel(), .001)));
     }
 
-    private static Map<String, Object> outcomeTick(SimState state) {
+    static Map<String, Object> outcomeTick(SimState state) {
         var row = new java.util.LinkedHashMap<String, Object>();
         row.put("timestamp_ns", state.getSimTime());
         row.put("robots", state.getSimulatedBots().values().stream().filter(bot -> bot.getState().isBarrierInterrupted())
@@ -161,7 +161,7 @@ public final class SupportResetProbe {
         return row;
     }
 
-    private static void captureOffense(AIInfoFrame frame, List<Map<String, Object>> output) {
+    static void captureOffense(AIInfoFrame frame, List<Map<String, Object>> output) {
         var roles = frame.getPlayStrategy().getActiveRoles();
         frame.getTacticalField().getOffensiveActions().forEach((id, rated) -> {
             var move = rated.getMove();
@@ -200,7 +200,7 @@ public final class SupportResetProbe {
                 "native_roles", activeRoles(frame), "native_offense", offense);
     }
 
-    private static void awaitAiBootstrap(Agent agent, long timestamp) throws InterruptedException {
+    static void awaitAiBootstrap(Agent agent, long timestamp) throws InterruptedException {
         long deadline = System.nanoTime() + 2_000_000_000L;
         // Native Ai intentionally consumes its first frame without publishing an IAIObserver event.
         for (var team : edu.tigers.sumatra.ids.EAiTeam.values()) {
@@ -212,7 +212,7 @@ public final class SupportResetProbe {
         }
     }
 
-    private static final class Barrier implements IAIObserver {
+    static final class Barrier implements IAIObserver {
         private final Map<ETeamColor, Long> latest = new EnumMap<>(ETeamColor.class);
         private final Map<ETeamColor, AIInfoFrame> frames = new EnumMap<>(ETeamColor.class);
 
@@ -610,7 +610,7 @@ public final class SupportResetProbe {
         }
     }
 
-    private static void processSkills(GenericSkillSystem skills, Barrier barrier) {
+    static void processSkills(GenericSkillSystem skills, Barrier barrier) {
         var frame = barrier.frame(ETeamColor.BLUE).getWorldFrameWrapper();
         skills.process(frame, ETeamColor.BLUE);
         skills.process(frame, ETeamColor.YELLOW);

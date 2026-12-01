@@ -19,6 +19,7 @@ FEATURES = (
     "goal_bearing_cos", "goal_bearing_sin", "is_ball", "is_ally", "is_enemy",
     "ball_contact", "contact_known", "acceleration_known",
 )
+PLAY_FEATURES = (*FEATURES, "field_length_over_12m", "field_width_over_9m")
 MIRROR_COLUMNS = tuple(FEATURES.index(name) for name in (
     "y_field", "vy_mps", "ay_mps2", "heading_sin", "angular_velocity_radps",
     "ball_dy_m", "goal_bearing_sin",
@@ -79,6 +80,17 @@ def canonical_episode(episode, attack_sign, attacking_team, *, minimum_frames=CO
     return state.astype(np.float16), valid, timestamps
 
 
+def canonical_play_history(episode, attack_sign, attacking_team):
+    """Extend the archived feature prefix with the live play selector's arena scales."""
+    if len(episode["frames"]) != CONTEXT:
+        raise ValueError("A play choice needs exactly sixteen 20 Hz observations")
+    base, valid, timestamps = canonical_episode(episode, attack_sign, attacking_team, minimum_frames=CONTEXT)
+    state = np.zeros((*base.shape[:-1], len(PLAY_FEATURES)), dtype=np.float32)
+    state[..., :len(FEATURES)] = base
+    state[:, valid, len(FEATURES):] = np.asarray(episode["field_size_m"], dtype=np.float32) / (12., 9.)
+    return state, valid, timestamps
+
+
 def paired_windows(state, start):
     """Target windows end at the requested offsets from the last context observation."""
     end = start + CONTEXT
@@ -94,10 +106,10 @@ def mirror_batch(history, targets, selected):
     import torch
 
     if (history.ndim != 4 or targets.ndim != 5 or targets.shape[0] != history.shape[0]
-            or history.shape[-1] != len(FEATURES) or targets.shape[-1] != len(FEATURES)
+            or history.shape[-1] not in (len(FEATURES), len(PLAY_FEATURES)) or targets.shape[-1] != history.shape[-1]
             or selected.shape != (history.shape[0],) or selected.dtype != torch.bool):
         raise ValueError("Mirror augmentation requires aligned canonical context and target batches")
-    signs = torch.ones(len(FEATURES), device=history.device, dtype=history.dtype)
+    signs = torch.ones(history.shape[-1], device=history.device, dtype=history.dtype)
     signs[list(MIRROR_COLUMNS)] = -1
     per_episode = torch.where(selected[:, None], signs[None, :], 1)
     return history * per_episode[:, None, None, :], targets * per_episode[:, None, None, None, :]

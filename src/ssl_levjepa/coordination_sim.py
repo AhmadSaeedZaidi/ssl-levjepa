@@ -27,7 +27,9 @@ def replace_one(source, old, new):
 
 
 def compile_overlay(output, lombok=None, *, support=False, java="java", prepare_runtime=True, stable_bot_id_hash=False,
-                    seeded_pathfinder=False, ordered_pass_sampling=False):
+                    seeded_pathfinder=False, ordered_pass_sampling=False, strategy=False):
+    if strategy and not support:
+        raise ValueError("The strategy runner requires the native support recording helpers")
     if prepare_runtime:
         _prepare_runtime()
     sources = output/"overlay_sources"
@@ -136,6 +138,20 @@ def compile_overlay(output, lombok=None, *, support=False, java="java", prepare_
             "\t\tfor (var role : findRoles(SupportRole.class))")
         edits["SupportPlay.java"] = replace_one(support_play, "role.setTarget(target);",
             "role.setTarget(ssl.levjepa.SupportTrial.apply(getAiFrame().getBaseAiFrame(), role.getBotID(), target));")
+    if strategy:
+        edits["Metis.java"] = replace_one(edits["Metis.java"], "\t\tcalculators.forEach(c -> c.calculate(baseAiFrame));",
+            "\t\tssl.levjepa.PlaySelector.onFrame(baseAiFrame);\n\t\tcalculators.forEach(c -> c.calculate(baseAiFrame));")
+        edits["OffensiveActionsCalc.java"] = replace_one(edits["OffensiveActionsCalc.java"],
+            "return bestAction;", "return ssl.levjepa.PlaySelector.offense(getAiFrame(), bestAction, actions);")
+        assignments = native_source("metis/support/SupportBehaviorAssignmentCalc.java")
+        assignments = replace_one(assignments, "for (ESupportBehavior behavior : ESupportBehavior.values())",
+                                  "for (ESupportBehavior behavior : ssl.levjepa.PlaySelector.supportOrder(getAiFrame()))")
+        edits["SupportBehaviorAssignmentCalc.java"] = replace_one(assignments,
+            "(BotID botId) -> getViability(behavior, botId)", """(BotID botId) -> {
+                        var target = viabilityMap.get().get(botId).get(behavior).getPosition();
+                        return ssl.levjepa.PlaySelector.supportScore(getAiFrame(), getViability(behavior, botId),
+                                target.x(), target.y());
+                    }""")
     if stable_bot_id_hash:
         source = "modules/common/src/main/java/edu/tigers/sumatra/ids/BotID.java"
         bot_id = _run(["git", "show", f"{SUMATRA_COMMIT}:{source}"], cwd=SUMATRA_SOURCE, capture_output=True).stdout
@@ -163,6 +179,8 @@ def compile_overlay(output, lombok=None, *, support=False, java="java", prepare_
     if support:
         input_files.extend(JAVA_DIR / name for name in ("SupportTrial.java", "SupportPolicy.java", "SupportResetProbe.java",
                                                       "NativeOnnxScorer.java", "SupportFeatures.java", "DeadlineSupportPolicy.java"))
+    if strategy:
+        input_files.extend(JAVA_DIR / name for name in ("PlaySelector.java", "PlayInference.java", "PlaySelectorRollout.java"))
     preview = ["--enable-preview", "--release", "21"] if support else []
     _run([str(java),"--add-modules","jdk.unsupported","-m","jdk.compiler/com.sun.tools.javac.Main",
           *preview,

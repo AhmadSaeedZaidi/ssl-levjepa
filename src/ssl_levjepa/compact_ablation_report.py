@@ -63,6 +63,7 @@ def summarize(artifacts):
     if latency["runtime"]["status"] != "completed" or scheduled != 200 or len(starts) != scheduled:
         raise ValueError("Expected a completed 200-start live capture")
     eligible = sum(row["eligible"] for row in starts)
+    deadlines = sum(row["eligible"] and row["status"] == "deadline" for row in starts)
     failed = sum(row["eligible"] and row["status"] not in {"override", "native_score"} for row in starts)
     p99 = (latency["p50_p95_p99"] or {}).get("latency_ms", [None])[-1]
     rate = failed / eligible if eligible else None
@@ -88,8 +89,10 @@ def summarize(artifacts):
                     "timed_counts": latency["timing_sample_counts"], "status_counts": latency["status_counts"],
                     "p50_p95_p99_ms": latency["p50_p95_p99"],
                     "eligible_non_scoring_fallbacks": failed, "fallback_rate_per_eligible_start": rate,
+                    "deadline_fallbacks": deadlines,
+                    "deadline_rate_per_eligible_start": deadlines / eligible if eligible else None,
                     "target_p99_below_2_5ms": p99 is not None and p99 < 2.5,
-                    "zero_deadline_target": eligible > 0 and failed == 0,
+                    "zero_deadline_target": eligible > 0 and deadlines == 0,
                     "scope": "Warm development capture with compact random weights and full Java execution timing"},
         "notes": ["The representation gate is assessed on each seed against its matched random control and the prior kinematic checkpoint.",
                   "Latents are assessed using the registered minimum standard deviation. Effective rank is reported separately.",

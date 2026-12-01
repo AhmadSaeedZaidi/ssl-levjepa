@@ -141,7 +141,8 @@ class EntityJEPATests(unittest.TestCase):
         targets = torch.randn(4, 3, CONTEXT, 7, 24)
         valid = torch.ones(4, 7, dtype=torch.bool)
         predicted, _ = compact(history, valid)
-        aux = compact.kinematic_auxiliary_loss(predicted, targets, valid)
+        # CUDA autocast leaves predicted latents in BF16 when this decoder runs.
+        aux = compact.kinematic_auxiliary_loss(predicted.to(torch.bfloat16), targets, valid)
         self.assertTrue(torch.isfinite(aux))
         aux.backward()
         self.assertTrue(any(p.grad is not None for p in compact.encoder.parameters()))

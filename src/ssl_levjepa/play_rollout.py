@@ -18,12 +18,13 @@ def build(output, java, lombok):
 
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
-            onnx=None, learned=False):
+            onnx=None, learned=False, cpu_threads=None):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
             or first < 0 or episodes < 1 or not 1 <= seconds <= 20 or not -2 <= play <= 5
-            or (onnx is not None and not onnx.is_file()) or (learned and (onnx is None or play != 0))):
+            or (onnx is not None and not onnx.is_file()) or (learned and (onnx is None or play != 0))
+            or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
         raise ValueError("Invalid play-selector rollout schedule")
     output.mkdir(parents=True, exist_ok=False)
     runtime, controller_args = configure(output, SUMATRA_RUNTIME, controller, port)
@@ -37,11 +38,14 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
     args = [str(java), "-Xmx2g", "-Dautoref.mode=ACTIVE", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
             "-cp", os.pathsep.join((str(classes), str(SUMATRA_RUNTIME / "lib/*"))),
             "PlaySelectorRollout", str(path), *map(str, (first, episodes, seconds, *roster, play, division))]
+    if cpu_threads is not None:
+        args.insert(2, f"-XX:ActiveProcessorCount={cpu_threads}")
     if onnx is not None:
         args.extend((str(onnx.resolve()), "policy" if learned else "shadow"))
     write_json(output / "protocol.json", {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
                                          "duration_s": seconds, "play": play, "seed_rule": "episode_id", "command": args,
                                          "autoref_mode": "ACTIVE",
+                                         "jvm_active_processor_count": cpu_threads,
                                          "onnx_sha256": checksum(onnx) if onnx is not None else None, "learned": learned,
                                          "runtime_config_sha256": checksum(xml), "controller_sha256": checksum(controller),
                                          "build_sha256": checksum(classes.parent / "build.json")})
@@ -78,6 +82,7 @@ def main():
     rollout.add_argument("--play", type=int, default=-1, help="-1 epsilon-greedy, -2 fixed by episode ID modulo six")
     rollout.add_argument("--onnx", type=Path, help="Shadow-score this model during fixed or exploratory play")
     rollout.add_argument("--learned", action="store_true", help="Execute the deadline-guarded selection from --onnx")
+    rollout.add_argument("--cpu-threads", type=int, help="Cap JVM parallelism without changing ONNX intra-op threads")
     for command in (compiler, rollout):
         command.add_argument("--java", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)

@@ -17,6 +17,7 @@ from .train_play import ARMS
 
 DIVISIONS = (("DIV_B", 6), ("DIV_A", 11))
 LIVE_ARMS = ("native", "native_repeat", "fixed", *(f"{arm}_{seed}" for arm in ARMS for seed in SEEDS))
+LIVE_JVM_PROCESSORS = 4
 
 
 def fixed_schedule():
@@ -43,6 +44,9 @@ def capture_stage(root, tasks, classes, java, controller, workers, port, exports
     graphs = {name: exports / name / "play_selector.onnx" for name in graph_names}
     registered = {"schedule": tasks, "build_sha256": checksum(classes.parent / "build.json"),
                   "controller_sha256": checksum(controller), "model_sha256": {name: checksum(path) for name, path in graphs.items()}}
+    cpu_threads = LIVE_JVM_PROCESSORS if graph_names else None
+    if cpu_threads is not None:
+        registered["jvm_active_processor_count"] = cpu_threads
     manifest = root / "schedule.json"
     if manifest.exists():
         if json.loads(manifest.read_text(encoding="utf-8")) != registered:
@@ -57,10 +61,11 @@ def capture_stage(root, tasks, classes, java, controller, workers, port, exports
         if not destination.exists():
             options = {key: value for key, value in task.items() if key not in ("name", "policy", "block")}
             capture(destination, classes, java, controller, port=port + index * 10,
-                    onnx=graph, learned=graph is not None, **options)
+                    onnx=graph, learned=graph is not None, cpu_threads=cpu_threads, **options)
         evidence = json.loads((destination / "protocol.json").read_text(encoding="utf-8"))
         if (evidence["onnx_sha256"] != registered["model_sha256"].get(task.get("policy"))
-                or evidence["autoref_mode"] != "ACTIVE" or evidence["build_sha256"] != registered["build_sha256"]):
+                or evidence["autoref_mode"] != "ACTIVE" or evidence["build_sha256"] != registered["build_sha256"]
+                or evidence.get("jvm_active_processor_count") != cpu_threads):
             raise ValueError("Simulation used a different policy checkpoint")
         result = summarize_smoke([destination])
         if [row["episode_id"] for row in result["per_episode"]] != list(range(task["first"], task["first"] + task["episodes"])):

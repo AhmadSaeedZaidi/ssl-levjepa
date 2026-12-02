@@ -1,0 +1,130 @@
+# Issue #17 Conservative Play Selector
+
+Gate 17A **failed**. Gate 17B **failed**. Isolated 11v11 timing and fallback qualification **passed**.
+
+## Stage 1
+
+The compact 26-feature encoder trained for 100 epochs in each of three seeds. The state corpus contained 784 simulator episodes and 0 public match episodes.
+
+Training used width 96, 4 heads, feedforward size 256, and preloaded batches of 256. It used cosine decay from learning rate 0.001, regularization weight 0.1, and kinematic auxiliary loss weight 0.25. The JSON includes the per-epoch curves.
+
+The public archive contained 82,317 filtered observations from 6 matches and 0 windows at the required exact 20 Hz cadence.
+
+Forecast errors are in meters. Each cell pairs the pretrained and matched random encoder.
+
+| Seed | Arena | Ball RMSE (trained / random) | Lane RMSE (trained / random) | Trained min latent std |
+|---|---|---|---|---|
+| 11 | DIV_B | 0.9561 / 1.3283 | 0.0453 / 0.0539 | 0.7915 |
+| 11 | DIV_A | 1.0649 / 1.5129 | 0.0627 / 0.0693 | 0.8002 |
+| 29 | DIV_B | 0.9331 / 1.3125 | 0.0460 / 0.0540 | 0.7958 |
+| 29 | DIV_A | 1.0532 / 1.5206 | 0.0636 / 0.0681 | 0.8659 |
+| 47 | DIV_B | 0.9316 / 1.3894 | 0.0458 / 0.0554 | 0.8336 |
+| 47 | DIV_A | 1.0298 / 1.4966 | 0.0627 / 0.0701 | 0.7440 |
+
+The retrospective checkpoint check uses the same validation episodes. The 100-epoch checkpoints remained the TD initializers.
+
+| Earlier checkpoint | Seeds passing every Stage-1 check | Smallest arena latent std |
+|---|---|---|
+| 80 | 3/3 | 0.7581 |
+| 90 | 2/3 | 0.7443 |
+
+The same readout protocol also scored Round-2 validation episodes, with the readouts fit on Round-1 training data. These episodes were collected with a different behavior policy.
+
+| Checkpoint epoch | Seeds passing all checks on Round 2 | Smallest arena latent std |
+|---|---|---|
+| 80 | 2/3 | 0.7453 |
+| 100 | 2/3 | 0.7420 |
+
+The follow-up fit on all three rounds used 2,100 training and 252 validation episodes and **passed** the Stage-1 checks, with a minimum latent standard deviation of 0.7603. It retains the original model and epoch schedule. More episodes also give more optimizer updates at the same epoch count. The paired live policies use the original Round-1 initializers.
+
+
+## Sticky exploration and conservative fitting
+
+| Round | Train episodes | Train transitions | Validation episodes | Validation transitions | Train selector fallbacks | Retried captures |
+|---|---|---|---|---|---|---|
+| 1 | 700 | 21,000 | 84 | 2,520 | 0/0 | 1 |
+| 2 | 700 | 21,000 | 84 | 2,520 | 191/5100 | 0 |
+| 3 | 700 | 21,000 | 84 | 2,520 | 138/5066 | 0 |
+
+Round 1 used uniform exploration. Rounds 2 and 3 used the previous round’s pretrained Q scorer with Boltzmann exploration. Each sampled play lasted three or four 500 ms ticks unless referee stoppage cleared the hold. During a hold, the fitted Q target and CQL penalty use the one available action. Each split retained whole simulator sessions.
+
+Only 15,070 of 63,000 training ticks (23.9%) had a choice between legal plays with no active hold. The training data recorded 75 official goals, 99 conceded goals, and 617 ticks with positive shot xG in the reward. The total transition count includes forced actions and therefore overstates the number of opportunities to learn a play comparison.
+
+The final CQL sweep consumed 4.44 hours of training wall time. The FQE model fitted training transitions and scored validation starts to select alpha and margin. The selected FQE estimates can be optimistic because the same validation data drove selection. FQE uses the logged previous play and remaining hold at each observed state. It does not simulate the states or hold histories that an alternative action would create. The independently scheduled live comparison measures executed tactical performance.
+
+| Arm | CQL alpha | Margin | Validation TD | Validation FQE | ONNX max abs error | 11v11 p99 (ms) | Isolated fallbacks |
+|---|---|---|---|---|---|---|---|
+| pretrained_11 | 0.1 | 0.025 | 0.04515 | -0.08871 | 3.58e-06 | 1.782 | 0/222 |
+| random_encoder_11 | 1.0 | 0.0 | 0.04389 | -0.06513 | 7.15e-07 | 2.387 | 0/233 |
+| raw_state_11 | 0.3 | 0.075 | 0.04285 | -0.10065 | 4.47e-07 | 0.841 | 0/223 |
+| pretrained_29 | 0.1 | 0.025 | 0.04398 | -0.11632 | 2.62e-06 | 1.748 | 0/228 |
+| random_encoder_29 | 0.1 | 0.0 | 0.04387 | -0.04788 | 5.96e-07 | 2.395 | 0/238 |
+| raw_state_29 | 0.3 | 0.075 | 0.04210 | -0.11077 | 4.47e-07 | 0.808 | 0/241 |
+| pretrained_47 | 0.1 | 0.025 | 0.04386 | -0.00648 | 3.16e-06 | 1.804 | 0/214 |
+| random_encoder_47 | 0.1 | 0.025 | 0.04307 | -0.03636 | 7.15e-07 | 1.861 | 0/257 |
+| raw_state_47 | 0.1 | 0.025 | 0.04231 | -0.03050 | 3.87e-07 | 0.780 | 0/251 |
+
+For each pretrained seed, the table counts the tested settings that beat the selected control on both validation TD loss and FQE. It includes the zero-penalty ablation.
+
+| Seed | Against random encoder | Against raw state |
+|---|---|---|
+| 11 | 0/20 | 0/20 |
+| 29 | 0/20 | 0/20 |
+| 47 | 0/20 | 0/20 |
+
+The expanded Stage-1 checkpoints **failed** Gate 17B in a separate TD sweep on the same transitions, with the original matched controls.
+
+| Seed | Original pretrained TD | Expanded pretrained TD | Original pretrained FQE | Expanded pretrained FQE |
+|---|---|---|---|---|
+| 11 | 0.04515 | 0.04447 | -0.08871 | -0.11684 |
+| 29 | 0.04398 | 0.04538 | -0.11632 | -0.12420 |
+| 47 | 0.04386 | 0.04681 | -0.00648 | -0.11701 |
+
+In the preliminary 11v11 timing trial, p99 was 3.23 ms with the existing scorer and 3.68 ms with reused ONNX input buffers. The same graph and layout seeds were used in both runs while the GPU sweep continued. The formal trial uses the existing scorer.
+
+
+## Live results
+
+Each arm ran 240 fresh 20-second segments, half 6v6 and half 11v11. Initial kinematics agreed across all arms on 240/240 layout seeds. The fixed-play control was native_auto.
+
+Cells show the per-segment mean followed by the 95% session-bootstrap interval. The switch fraction uses adjacent open-play ticks and counts changes into a non-native play.
+
+| Arm | Shots | Same-possession xG | Turnovers | Possession share | Official goals | Non-native switch fraction |
+|---|---|---|---|---|---|---|
+| native | 0.408 [0.367, 0.454] | 0.018 [0.015, 0.020] | 0.888 [0.758, 1.008] | 0.141 [0.127, 0.154] | 0.063 [0.037, 0.092] | 0.000 [0.000, 0.000] |
+| native_repeat | 0.367 [0.283, 0.450] | 0.017 [0.013, 0.021] | 0.858 [0.750, 0.967] | 0.144 [0.125, 0.163] | 0.046 [0.017, 0.079] | 0.000 [0.000, 0.000] |
+| fixed | 0.425 [0.350, 0.504] | 0.019 [0.015, 0.024] | 0.946 [0.867, 1.021] | 0.142 [0.126, 0.160] | 0.046 [0.021, 0.075] | 0.000 [0.000, 0.000] |
+| pretrained_11 | 0.438 [0.325, 0.587] | 0.017 [0.013, 0.022] | 0.838 [0.742, 0.938] | 0.156 [0.138, 0.175] | 0.042 [0.017, 0.067] | 0.014 [0.011, 0.016] |
+| pretrained_29 | 0.392 [0.338, 0.446] | 0.018 [0.015, 0.021] | 0.842 [0.725, 0.967] | 0.145 [0.132, 0.158] | 0.050 [0.025, 0.079] | 0.003 [0.001, 0.005] |
+| pretrained_47 | 0.442 [0.275, 0.692] | 0.015 [0.012, 0.017] | 0.837 [0.733, 0.938] | 0.139 [0.124, 0.153] | 0.054 [0.029, 0.079] | 0.025 [0.022, 0.028] |
+| random_encoder_11 | 0.321 [0.229, 0.417] | 0.015 [0.010, 0.020] | 0.775 [0.692, 0.858] | 0.162 [0.142, 0.180] | 0.029 [0.013, 0.050] | 0.053 [0.045, 0.061] |
+| random_encoder_29 | 0.433 [0.342, 0.537] | 0.018 [0.014, 0.023] | 0.808 [0.708, 0.912] | 0.140 [0.123, 0.156] | 0.063 [0.033, 0.096] | 0.041 [0.036, 0.045] |
+| random_encoder_47 | 0.367 [0.308, 0.425] | 0.012 [0.010, 0.014] | 0.871 [0.754, 0.983] | 0.141 [0.125, 0.157] | 0.042 [0.021, 0.067] | 0.023 [0.020, 0.027] |
+| raw_state_11 | 0.408 [0.292, 0.562] | 0.016 [0.012, 0.019] | 0.812 [0.713, 0.917] | 0.149 [0.129, 0.170] | 0.058 [0.033, 0.083] | 0.016 [0.014, 0.019] |
+| raw_state_29 | 0.404 [0.329, 0.479] | 0.020 [0.016, 0.023] | 0.992 [0.846, 1.146] | 0.149 [0.133, 0.163] | 0.050 [0.017, 0.088] | 0.008 [0.006, 0.010] |
+| raw_state_47 | 0.367 [0.296, 0.437] | 0.016 [0.012, 0.020] | 0.833 [0.763, 0.912] | 0.147 [0.127, 0.168] | 0.054 [0.025, 0.087] | 0.054 [0.050, 0.058] |
+
+The archived issue #15 traces were recounted using the same switch metric. The earlier figure of 2,058 refers to delivered pretrained non-native selections. The fractions below pool eligible adjacent ticks within each family across seeds. The two campaigns used different starts and training, so this is a descriptive comparison.
+
+| Learned family | Issue #15 | Issue #17 |
+|---|---:|---:|
+| pretrained | 959/2,549 (37.6%) | 247/19,444 (1.3%) |
+| random_encoder | 775/2,591 (29.9%) | 708/19,662 (3.6%) |
+| raw_state | 895/2,388 (37.5%) | 476/19,981 (2.4%) |
+
+Pretrained minus the mean of Native and Native Repeat was +0.036 shots per segment (95% paired session interval -0.045 to +0.133).
+
+| Matched learned control | Pretrained shot difference | 95% paired session interval |
+|---|---:|---:|
+| random_encoder | +0.050 | [-0.024, +0.138] |
+| raw_state | +0.031 | [-0.067, +0.143] |
+
+The shot intervals include zero against the mean of the native replicates and against each matched learned control. This experiment leaves the tactical benefit uncertain.
+
+During the parallel live evaluation, there were 72 fallbacks in 18,653 eligible calls (0.39%). The highest per-arm p99 was 4.06 ms. The isolated qualification above used one simulator.
+
+Simulator trajectories can diverge after identical starting kinematics. Native Repeat measures that variability under the same layout schedule. The absolute difference between the native replicates was 0.042 shots per segment. The JSON includes arena and seed results and per-episode telemetry.
+
+## Reproduction
+
+Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.

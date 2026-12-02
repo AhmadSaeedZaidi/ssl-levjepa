@@ -386,6 +386,11 @@ def report(data):
         contrast = metrics["shots"]
         lo, hi = contrast["session_ci95"]
         lines.append(f"| {control} | {contrast['delta']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
+    shot_intervals = [shots["session_ci95"], *(row["shots"]["session_ci95"]
+                                              for row in live["pretrained_minus_matched_control"].values())]
+    if all(lo <= 0 <= hi for lo, hi in shot_intervals):
+        lines.extend(["", "The shot intervals include zero against the mean of the native replicates and "
+                      "against each matched learned control. This experiment leaves the tactical benefit uncertain."])
     native, repeat = (live["policy_metrics"][arm]["shots"]["mean"] for arm in ("native", "native_repeat"))
     inference = live["inference_by_arm"]
     calls = sum(row["eligible"] for row in inference.values())

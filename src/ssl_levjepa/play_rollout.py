@@ -9,7 +9,7 @@ from time import monotonic
 
 from .coordination_sim import compile_overlay, replace_one
 from .experiment import checksum, write_json
-from .private_controller import configure, running
+from .private_controller import ControllerExited, configure, running
 from .simulator import SUMATRA_RUNTIME
 
 
@@ -33,7 +33,7 @@ def capture_with_retry(output, *args, **kwargs):
             output.rename(archive / f"attempt_{len(archived) + 1:02}")
         try:
             return capture(output, *args, **kwargs)
-        except (CaptureFailed, subprocess.SubprocessError) as error:
+        except (CaptureFailed, ControllerExited, subprocess.SubprocessError) as error:
             if attempt == 3:
                 raise
             print(f"Retrying {output.name} with the same registered starts: {error}", flush=True)
@@ -93,7 +93,7 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
                 try:
                     while simulator.poll() is None:
                         if referee.poll() is not None:
-                            raise CaptureFailed(f"Private SSL Game Controller exited with status {referee.returncode}")
+                            raise ControllerExited(f"Private SSL Game Controller exited with status {referee.returncode}")
                         if monotonic() >= deadline:
                             raise CaptureFailed("Sumatra exceeded the capture time budget")
                         try:
@@ -102,8 +102,6 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
                             pass
                     if simulator.returncode:
                         raise CaptureFailed(f"Sumatra exited with status {simulator.returncode}")
-                    if referee.poll() is not None:
-                        raise CaptureFailed(f"Private SSL Game Controller exited with status {referee.returncode}")
                 finally:
                     if simulator.poll() is None:
                         simulator.kill()

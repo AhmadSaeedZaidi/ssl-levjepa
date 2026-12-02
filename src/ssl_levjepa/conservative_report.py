@@ -77,6 +77,25 @@ def assemble(root, tracker_archive=None):
         if replication["train_manifest_sha256"] != checksum(state_manifest):
             raise ValueError("Stage-1 replication refers to a different training corpus")
         stage1["cross_round_replication"] = replication
+    expanded_path = root / "stage1_expanded/gate_17a.json"
+    if expanded_path.exists():
+        expanded = read(expanded_path)
+        expanded_manifest_path = root / "stage1_expanded_data/manifest.json"
+        expanded_manifest = read(expanded_manifest_path)
+        if (expanded["epochs"] != stage1["epochs"] or set(expanded["seeds"]) != set(stage1["seeds"])
+                or expanded_manifest["episodes"] <= stage1["manifest"]["episodes"]):
+            raise ValueError("Expanded Stage-1 run differs from the planned corpus-size comparison")
+        for seed, row in expanded["seeds"].items():
+            folder = expanded_path.parent / f"seed_{seed}"
+            protocol = read(folder / "protocol.json")
+            if (protocol["data_verification"]["manifest_sha256"] != checksum(expanded_manifest_path)
+                    or checksum(folder / f"epoch_{expanded['epochs']:03}.pt") != row["checkpoint_sha256"]):
+                raise ValueError("Expanded Stage-1 gate refers to a different dataset or checkpoint")
+        stage1["expanded_corpus"] = {
+            **expanded, "manifest": expanded_manifest,
+            "train_episodes": sum(row["episodes"] for row in expanded_manifest["shards"] if row["split"] == "train"),
+            "validation_episodes": sum(row["episodes"] for row in expanded_manifest["shards"] if row["split"] == "validation"),
+        }
     trackers = read(tracker_archive) if tracker_archive else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
@@ -134,6 +153,14 @@ def report(data):
             passed = sum(row["gate_17a"] for row in rows.values())
             min_std = min(arena["min_dim_std"] for row in rows.values() for arena in row["pretrained"].values())
             lines.append(f"| {epoch} | {passed}/{len(rows)} | {min_std:.4f} |")
+    if "expanded_corpus" in stage1:
+        expanded = stage1["expanded_corpus"]
+        min_std = min(arena["min_dim_std"] for row in expanded["seeds"].values() for arena in row["pretrained"].values())
+        lines.extend(["", f"The follow-up fit on all three rounds used {expanded['train_episodes']:,} training "
+                      f"and {expanded['validation_episodes']} validation episodes and **{status(expanded['pass'])}** "
+                      f"the Stage-1 checks, with a minimum latent standard deviation of {min_std:.4f}. "
+                      "It retains the original model and epoch schedule. More episodes also give more optimizer updates "
+                      "at the same epoch count. The paired live policies use the original Round-1 initializers.", ""])
     lines.extend(["", "## Sticky exploration and conservative fitting", "",
                   "| Round | Train episodes | Train transitions | Validation episodes | Validation transitions | Train selector fallbacks | Retried captures |",
                   "|---|---|---|---|---|---|---|"])

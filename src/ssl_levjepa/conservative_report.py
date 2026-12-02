@@ -71,6 +71,12 @@ def assemble(root, tracker_archive=None):
         if sensitivity["manifest_sha256"] != checksum(state_manifest):
             raise ValueError("Stage-1 checkpoint sensitivity refers to a different corpus")
         stage1["checkpoint_sensitivity"] = sensitivity
+    replication_path = root / "stage1/cross_round_replication.json"
+    if replication_path.exists():
+        replication = read(replication_path)
+        if replication["train_manifest_sha256"] != checksum(state_manifest):
+            raise ValueError("Stage-1 replication refers to a different training corpus")
+        stage1["cross_round_replication"] = replication
     trackers = read(tracker_archive) if tracker_archive else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
@@ -114,6 +120,17 @@ def report(data):
                       "| Earlier checkpoint | Seeds passing every Stage-1 check | Smallest arena latent std |",
                       "|---|---|---|"])
         for epoch, rows in stage1["checkpoint_sensitivity"]["epochs"].items():
+            passed = sum(row["gate_17a"] for row in rows.values())
+            min_std = min(arena["min_dim_std"] for row in rows.values() for arena in row["pretrained"].values())
+            lines.append(f"| {epoch} | {passed}/{len(rows)} | {min_std:.4f} |")
+    if "cross_round_replication" in stage1:
+        endpoints = stage1["cross_round_replication"]["endpoints"]
+        lines.extend(["", "The same readout protocol also scored Round-2 validation episodes, with the readouts "
+                      "fit on Round-1 training data. These episodes were collected with a different behavior policy.", "",
+                      "| Checkpoint epoch | Seeds passing all checks on Round 2 | Smallest arena latent std |",
+                      "|---|---|---|"])
+        for epoch, result in endpoints.items():
+            rows = result["seeds"]
             passed = sum(row["gate_17a"] for row in rows.values())
             min_std = min(arena["min_dim_std"] for row in rows.values() for arena in row["pretrained"].values())
             lines.append(f"| {epoch} | {passed}/{len(rows)} | {min_std:.4f} |")

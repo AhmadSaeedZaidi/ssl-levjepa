@@ -87,8 +87,10 @@ def forecast_features(data, entries, model, device):
     return np.concatenate(features), np.concatenate(targets), torch.cat(tokens)
 
 
-def compare_forecasts(data, checkpoint, seed, device):
+def compare_forecasts(data, checkpoint, seed, device, *, evaluation_data=None):
     manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
+    evaluation_data = data if evaluation_data is None else evaluation_data
+    evaluation = json.loads((evaluation_data / "manifest.json").read_text(encoding="utf-8"))
     trained = torch.load(checkpoint, weights_only=True, map_location="cpu")
     if (tuple(trained["features"]) != PLAY_FEATURES or trained["seed"] != seed
             or trained["manifest_sha256"] != checksum(data / "manifest.json")):
@@ -102,9 +104,10 @@ def compare_forecasts(data, checkpoint, seed, device):
         model.eval().to(device)
         result[arm] = {}
         for division in ("DIV_A", "DIV_B"):
-            select = lambda split: [entry for entry in manifest["shards"] if entry["division"] == division and entry["split"] == split]
-            train_x, train_y, _ = forecast_features(data, select("train"), model, device)
-            val_x, val_y, latents = forecast_features(data, select("validation"), model, device)
+            train_entries = [entry for entry in manifest["shards"] if entry["division"] == division and entry["split"] == "train"]
+            eval_entries = [entry for entry in evaluation["shards"] if entry["division"] == division and entry["split"] == "validation"]
+            train_x, train_y, _ = forecast_features(data, train_entries, model, device)
+            val_x, val_y, latents = forecast_features(evaluation_data, eval_entries, model, device)
             predicted = ridge(train_x, train_y, val_x)
             error = np.square(predicted - val_y)
             result[arm][division] = {"ball_rmse_m": float(np.sqrt(error[:, :2].sum(-1).mean())),
@@ -114,6 +117,34 @@ def compare_forecasts(data, checkpoint, seed, device):
                              for division in ("DIV_A", "DIV_B") for key in ("ball_rmse_m", "lane_rmse_m")) and all(
                                  row["min_dim_std"] >= .75 for row in result["pretrained"].values())
     return result
+
+
+def replicate(data, evaluation_data, stage1, output):
+    """Evaluate fixed checkpoint endpoints on separately collected validation episodes."""
+    torch.set_num_threads(2)
+    checked = {root: verify_packed(root) for root in (data, evaluation_data)}
+    identities = []
+    for root in (data, evaluation_data):
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        ids = set()
+        for row in manifest["shards"]:
+            with np.load(root / row["file"], allow_pickle=False) as source:
+                ids.update(source["episode_id"].tolist())
+        identities.append(ids)
+    if identities[0] & identities[1]:
+        raise ValueError("Cross-round replication requires disjoint episodes")
+    endpoints = {}
+    for epoch in (80, 100):
+        rows = {}
+        for seed in SEEDS:
+            checkpoint = stage1 / f"seed_{seed}/epoch_{epoch:03}.pt"
+            rows[str(seed)] = compare_forecasts(data, checkpoint, seed, "cpu", evaluation_data=evaluation_data)
+            rows[str(seed)]["checkpoint_sha256"] = checksum(checkpoint)
+            print(f"Epoch {epoch}, seed {seed}, pass={rows[str(seed)]['gate_17a']}", flush=True)
+        endpoints[str(epoch)] = {"seeds": rows, "pass": all(row["gate_17a"] for row in rows.values())}
+    write_json(output, {"scope": "Readouts fit on Round-1 train, evaluated on independent Round-2 validation episodes",
+                        "train_manifest_sha256": checked[data]["manifest_sha256"],
+                        "evaluation_manifest_sha256": checked[evaluation_data]["manifest_sha256"], "endpoints": endpoints})
 
 
 def campaign(data, output, epochs):
@@ -142,10 +173,13 @@ def main():
     training = commands.add_parser("train")
     training.add_argument("--data", type=Path, required=True)
     training.add_argument("--epochs", type=int, default=100)
-    for command in (packing, training):
+    replication = commands.add_parser("replicate")
+    for name in ("data", "evaluation-data", "stage1"):
+        replication.add_argument(f"--{name}", type=Path, required=True)
+    for command in (packing, training, replication):
         command.add_argument("--output", type=Path, required=True)
     args = vars(parser.parse_args())
-    print((pack if args.pop("command") == "pack" else campaign)(**args))
+    print({"pack": pack, "train": campaign, "replicate": replicate}[args.pop("command")](**args))
 
 
 if __name__ == "__main__":

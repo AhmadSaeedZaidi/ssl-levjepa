@@ -20,6 +20,20 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def sweep_sensitivity(members):
+    """Count grid settings that meet both inequalities against each fixed control."""
+    sensitivity = {}
+    for seed in SEEDS:
+        candidates = members[f"pretrained_{seed}"]["validation_sweep"]
+        sensitivity[str(seed)] = {}
+        for control in ("random_encoder", "raw_state"):
+            reference = members[f"{control}_{seed}"]["selected"]
+            count = sum(row["best_validation_td"] < reference["best_validation_td"]
+                        and row["fqe_initial_value"] > reference["fqe_initial_value"] for row in candidates)
+            sensitivity[str(seed)][control] = {"beating_both_metrics": count, "total_settings": len(candidates)}
+    return sensitivity
+
+
 def assemble(root, tracker_archive=None):
     stage1 = read(root / "stage1/gate_17a.json")
     transitions = read(root / "packed_round3/manifest.json")
@@ -54,6 +68,7 @@ def assemble(root, tracker_archive=None):
         if {(row["alpha_cql"], row["margin"]) for row in rows} != {(a, m) for a in ALPHAS for m in MARGINS}:
             raise ValueError(f"Missing registered CQL or margin ablations for {key}")
         timings.update({row["candidate"]: row["wall_seconds"] for row in rows})
+    sweep["pretrained_grid_sensitivity"] = sweep_sensitivity(sweep["members"])
     stage1["training"] = {}
     for seed in SEEDS:
         folder = root / f"stage1/seed_{seed}"
@@ -188,6 +203,12 @@ def report(data):
         latency = "unavailable" if p99 is None else f"{p99:.3f}"
         lines.append(f"| {key} | {selected['alpha_cql']} | {selected['margin']} | {selected['best_validation_td']:.5f} | "
                      f"{selected['fqe_initial_value']:.5f} | {parity:.3g} | {latency} | {fallbacks}/{attempts} |")
+    lines.extend(["", "For each pretrained seed, the table counts the tested settings that beat the selected "
+                  "control on both validation TD loss and FQE. It includes the zero-penalty ablation.", "",
+                  "| Seed | Against random encoder | Against raw state |", "|---|---|---|"])
+    for seed, controls in sweep["pretrained_grid_sensitivity"].items():
+        counts = [f"{row['beating_both_metrics']}/{row['total_settings']}" for row in controls.values()]
+        lines.append(f"| {seed} | " + " | ".join(counts) + " |")
     lines.extend(["", "## Live results", "",
                   f"Each arm ran {live['matched_segments_per_arm']} fresh 20-second segments, half 6v6 and half 11v11. "
                   f"Initial kinematics agreed across all arms on {live['paired_exact_initial_kinematics']}/"

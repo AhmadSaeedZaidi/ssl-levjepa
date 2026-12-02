@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK
+from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
 from .conservative_sweep import ALPHAS, MARGINS
 from .experiment import checksum, write_json
 from .play_evaluation import LIVE_ARMS
@@ -34,6 +34,37 @@ def sweep_sensitivity(members):
     return sensitivity
 
 
+def audit_capture_results(path, registered, rows):
+    """Link each summarized session to the registered starts and simulator artifacts."""
+    schedule = path / "schedule.json"
+    evidence = read(schedule)
+    if evidence["schedule"] != registered or len(rows) != len(registered):
+        raise ValueError(f"Evaluation schedule differs from the registered starts at {path}")
+    sessions = []
+    for task, row in zip(registered, rows, strict=True):
+        if any(row[key] != value for key, value in task.items()):
+            raise ValueError(f"Evaluation row differs from the scheduled task {task['name']}")
+        episodes = row["metrics"]["per_episode"]
+        if (len(episodes) != task["episodes"] or
+                any(episode["episode_id"] != task["first"] + offset
+                    or episode["layout_seed"] != task["layout_first"] + offset
+                    or episode["duration_s"] != task["seconds"] or episode["division"] != task["division"]
+                    for offset, episode in enumerate(episodes))):
+            raise ValueError(f"Wrong layout, arena or duration for {task['name']}")
+        folder = path / task["name"]
+        runtime = read(folder / "runtime.json")
+        protocol = folder / "protocol.json"
+        metadata = read(protocol)
+        if (runtime["status"] != "completed" or not runtime["source_sha256"]
+                or metadata["build_sha256"] != evidence["build_sha256"]
+                or metadata["controller_sha256"] != evidence["controller_sha256"]
+                or metadata["onnx_sha256"] != evidence["model_sha256"].get(task.get("policy"))):
+            raise ValueError(f"Unverified simulator artifacts for {task['name']}")
+        sessions.append({"session": task["name"], "episodes_sha256": runtime["source_sha256"],
+                         "protocol_sha256": checksum(protocol)})
+    return {"schedule_sha256": checksum(schedule), "model_sha256": evidence["model_sha256"], "sessions": sessions}
+
+
 def assemble(root, tracker_archive=None):
     stage1 = read(root / "stage1/gate_17a.json")
     transitions = read(root / "packed_round3/manifest.json")
@@ -47,6 +78,15 @@ def assemble(root, tracker_archive=None):
             or live["episodes"] != 2 * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK * len(LIVE_ARMS)
             or live["paired_layout_starts"] != 2 * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK):
         raise ValueError("The registered seeds, ONNX qualification, and live comparison must be complete")
+    capture_evidence = {
+        "fixed_validation": audit_capture_results(root / "fixed_validation", list(fixed_schedule()), fixed["validation"]),
+        "live": audit_capture_results(root / "live", list(live_schedule(fixed["chosen_play"])), live["sessions"]),
+    }
+    for arm, member in sweep["members"].items():
+        digest = member["export"]["model_sha256"]
+        if not member["export"]["parity_pass"] or timing["arms"][arm]["onnx_sha256"] != digest or (
+                capture_evidence["live"]["model_sha256"][arm] != digest):
+            raise ValueError(f"ONNX qualification and live deployment differ for {arm}")
     round_counts = {}
     for number in (1, 2, 3):
         plan = root / f"round{number}/schedule.json"
@@ -119,7 +159,8 @@ def assemble(root, tracker_archive=None):
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
             "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation,
-            "isolated_timing": timing, "live": live, "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
+            "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
+            "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
 
 
 def report(data):

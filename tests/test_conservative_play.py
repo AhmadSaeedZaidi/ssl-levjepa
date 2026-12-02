@@ -13,6 +13,7 @@ from ssl_levjepa.play_evaluation import LIVE_ARMS
 from ssl_levjepa.play_fqe import FittedQ, policy_choices
 from ssl_levjepa.play_learning import conservative_penalty, gated_play
 from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
+from ssl_levjepa.train_play import batch
 
 
 class ConservativePlayTest(unittest.TestCase):
@@ -120,3 +121,16 @@ class ConservativePlayTest(unittest.TestCase):
         self.assertGreater(reference["fqe_initial_value"], .95)
         self.assertLess(reference["fqe_initial_value"], 1.01)
         self.assertEqual(reference["fqe_training_action_counts"], [1] * 6)
+
+    def test_td_bootstrap_and_conservative_loss_respect_executed_holds(self):
+        legal = torch.ones(1, 4, 6, dtype=torch.bool)
+        legal[0, -1, 1:] = False
+        tensors = {"history": torch.zeros(1, 4, 16, 23, 26), "legal": legal,
+                   "valid": torch.ones(1, 4, 23, dtype=torch.bool), "action": torch.tensor([[2, 2, 2]]),
+                   "previous_play": torch.tensor([[0, 2, 2]]), "hold_before": torch.tensor([[0, 2, 1]]),
+                   "returns": torch.zeros(1, 3), "discount": torch.zeros(1, 3), "bootstrap": torch.tensor([[1, 2, 3]])}
+        features = batch(tensors, torch.arange(3), None)
+        expected = torch.tensor([[True] * 6, [False, False, True, False, False, False],
+                                 [False, False, True, False, False, False]])
+        torch.testing.assert_close(features[2], expected)
+        torch.testing.assert_close(features[-1], torch.vstack((expected[1:], legal[0, -1])))

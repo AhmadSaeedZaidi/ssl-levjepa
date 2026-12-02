@@ -93,7 +93,8 @@ def report(data):
                      f"{val['transitions']:,} | {row['failed_attempts']} |")
     lines.extend(["", "Round 1 used uniform exploration. Rounds 2 and 3 used the previous round’s pretrained "
                   "Q scorer with Boltzmann exploration. Each sampled play lasted three or four 500 ms ticks unless "
-                  "referee stoppage cleared the hold. Each split retained whole simulator sessions.", "",
+                  "referee stoppage cleared the hold. During a hold, the fitted Q target and CQL penalty use the "
+                  "one available action. Each split retained whole simulator sessions.", "",
                   f"The final CQL sweep consumed {data['td_training_hours']:.2f} hours of training wall time. "
                   "The FQE model fitted training transitions and scored validation starts to select alpha and margin. "
                   "The selected FQE estimates can be optimistic because the same validation data drove selection. "

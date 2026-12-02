@@ -129,6 +129,16 @@ def batch(rows, index, reflection):
     action = rows["action"][episode, tick]
     history, immediate, bootstrap = h[episode, tick], h[episode, tick + 1], h[episode, last]
     legal, last_legal = l[episode, tick], l[episode, last]
+    if "hold_before" in rows:
+        actions = torch.arange(legal.shape[-1], device=index.device)
+        held = rows["hold_before"][episode, tick] > 0
+        previous = rows["previous_play"][episode, tick]
+        legal = legal & (~held[:, None] | (actions == previous[:, None]))
+        # A terminal has no logged decision. Its mask must stay native-only.
+        last_logged = last.clamp_max(ticks - 1)
+        last_held = (last < ticks) & (rows["hold_before"][episode, last_logged] > 0)
+        last_play = rows["previous_play"][episode, last_logged]
+        last_legal = last_legal & (~last_held[:, None] | (actions == last_play[:, None]))
     if reflection is not None:
         history, future = mirror_batch(history, torch.stack((immediate, bootstrap), 1), reflection)
         immediate, bootstrap = future.unbind(1)
@@ -145,11 +155,12 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
     checkpoint, latest = output / "best.pt", output / "resume.pt"
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     protocol = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size, "alpha_cql": alpha_cql,
-                "manifest_sha256": checksum(data / "manifest.json"), "stage1_sha256": checksum(stage1) if stage1 else None}
+                "manifest_sha256": checksum(data / "manifest.json"), "stage1_sha256": checksum(stage1) if stage1 else None,
+                "device_type": device.type}
     torch.manual_seed(seed)
     torch.set_num_threads(2)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if splits is None:
         splits = load(data, device)
     model = PlayLearner(arm, seed, stage1).to(device)

@@ -67,9 +67,10 @@ def campaign(data, output, stage1, phase, epochs):
     ledger = {}
     for arm, seed in schedule:
         initializer = stage1 / f"seed_{seed}/epoch_{metadata['epochs']:03}.pt" if arm == "pretrained" else None
+        stage_hash = checksum(initializer) if initializer is not None else None
         if initializer is not None:
             saved = torch.load(initializer, weights_only=True, map_location="cpu")
-            if tuple(saved["features"]) != PLAY_FEATURES or checksum(initializer) != metadata["seeds"][str(seed)]["checkpoint_sha256"]:
+            if tuple(saved["features"]) != PLAY_FEATURES or stage_hash != metadata["seeds"][str(seed)]["checkpoint_sha256"]:
                 raise ValueError("The conservative play run needs the verified multi-arena Stage-1 checkpoint")
         name = f"{arm}_{seed}"
         candidates = []
@@ -82,7 +83,8 @@ def campaign(data, output, stage1, phase, epochs):
                        run(data, folder, arm, seed, initializer, epochs=epochs, batch_size=256,
                            alpha_cql=alpha, splits=splits, resume=True))
             if (trained["manifest_sha256"] != checksum(manifest_path) or trained["checkpoint_sha256"] != checksum(checkpoint)
-                    or trained["alpha_cql"] != alpha or trained["epochs"] != epochs or trained["arm"] != arm or trained["seed"] != seed):
+                    or trained["alpha_cql"] != alpha or trained["epochs"] != epochs or trained["arm"] != arm or trained["seed"] != seed
+                    or trained["stage1_sha256"] != stage_hash):
                 raise ValueError("Candidate checkpoint differs from the registered comparison")
             fqe_path = folder / "fqe.json"
             if fqe_path.exists():

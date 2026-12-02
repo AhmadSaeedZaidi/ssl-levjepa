@@ -112,8 +112,11 @@ def assemble(root, tracker_archive=None):
             "validation_episodes": sum(row["episodes"] for row in expanded_manifest["shards"] if row["split"] == "validation"),
         }
     trackers = read(tracker_archive) if tracker_archive else None
+    early_timing_path = root / "early_timing_seed11/probe.json"
+    early_timing = read(early_timing_path) if early_timing_path.exists() else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
+            "early_timing_probe": early_timing,
             "isolated_timing": timing, "live": live, "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
 
 

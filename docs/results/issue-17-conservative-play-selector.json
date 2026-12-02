@@ -14935,6 +14935,288 @@
       }
     }
   },
+  "fixed_decision_pairing": [
+    {
+      "layout_seed": 320000,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.3260669143197933
+    },
+    {
+      "layout_seed": 320001,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.34674142353733717
+    },
+    {
+      "layout_seed": 320002,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.008819527279388888,
+      "max_robot_offset_m": 0.37977115980995024
+    },
+    {
+      "layout_seed": 320003,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.48062517364558344
+    },
+    {
+      "layout_seed": 320004,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.21483453384052395
+    },
+    {
+      "layout_seed": 320005,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.6623443929098132
+    },
+    {
+      "layout_seed": 320006,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 1.0027200541051335
+    },
+    {
+      "layout_seed": 320007,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.2200614332459601
+    },
+    {
+      "layout_seed": 320008,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.42800708525515274
+    },
+    {
+      "layout_seed": 320009,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 1.2125741642521748
+    },
+    {
+      "layout_seed": 320010,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.23795773136333312
+    },
+    {
+      "layout_seed": 320011,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.7142964960245487
+    },
+    {
+      "layout_seed": 320012,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.519641838297514
+    },
+    {
+      "layout_seed": 320013,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.2099024491572965
+    },
+    {
+      "layout_seed": 320014,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.44964030948179395
+    },
+    {
+      "layout_seed": 320015,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.4565045205414362
+    },
+    {
+      "layout_seed": 320016,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.4280689838058734
+    },
+    {
+      "layout_seed": 320017,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.5099312106398312
+    },
+    {
+      "layout_seed": 320018,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 1.1452836731437015
+    },
+    {
+      "layout_seed": 320019,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.3435297227716414
+    },
+    {
+      "layout_seed": 320200,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.724080800371382
+    },
+    {
+      "layout_seed": 320201,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.7479876327960074
+    },
+    {
+      "layout_seed": 320202,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.2979147922127893
+    },
+    {
+      "layout_seed": 320203,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.824144595096206
+    },
+    {
+      "layout_seed": 320204,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.32316076630440227
+    },
+    {
+      "layout_seed": 320205,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.587110032863591
+    },
+    {
+      "layout_seed": 320206,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.8479892410661941
+    },
+    {
+      "layout_seed": 320207,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.7993801845349974
+    },
+    {
+      "layout_seed": 320208,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.19810894777751498
+    },
+    {
+      "layout_seed": 320209,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 1.065957509459453
+    },
+    {
+      "layout_seed": 320210,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.7867196303725407
+    },
+    {
+      "layout_seed": 320211,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.6458310545732433
+    },
+    {
+      "layout_seed": 320212,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 1.3427730282869583
+    },
+    {
+      "layout_seed": 320213,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.4493812598799178
+    },
+    {
+      "layout_seed": 320214,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.44426141470271585
+    },
+    {
+      "layout_seed": 320215,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.005720397711845694,
+      "max_robot_offset_m": 0.9664342026611397
+    },
+    {
+      "layout_seed": 320216,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.3978598383125634
+    },
+    {
+      "layout_seed": 320217,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.5641571761976704
+    },
+    {
+      "layout_seed": 320218,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.6379040556064335
+    },
+    {
+      "layout_seed": 320219,
+      "exact_reset_kinematics": true,
+      "exact_first_history": false,
+      "max_ball_offset_m": 0.0,
+      "max_robot_offset_m": 0.498635973063044
+    }
+  ],
   "td_training_hours": 4.440086757750024,
   "sweep": {
     "phase": "final",

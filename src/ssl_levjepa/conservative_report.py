@@ -1,5 +1,6 @@
 """Assemble issue #17 results after all registered experiments finish."""
 from argparse import ArgumentParser
+from collections import defaultdict
 import json
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import numpy as np
 from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
 from .conservative_sweep import ALPHAS, MARGINS
 from .experiment import checksum, write_json
-from .play_data import running_intervals, source_episodes, switch_counts
+from .play_data import CONSERVATIVE_REWARD_WEIGHTS, running_intervals, source_episodes, switch_counts, transitions
 from .play_evaluation import ARMS, LIVE_ARMS
 from .train_entity import SEEDS
 
@@ -108,6 +109,37 @@ def audit_decision_support(path, manifest):
             split["opponent_goals"] += int(terms[..., opponent_goal].sum())
             split["positive_xg_ticks"] += int(np.count_nonzero(terms[..., shot_xg] > 0))
     return support
+
+
+def audit_fixed_decision_pairing(path, rows):
+    """Check whether reset-matched fixed plays also shared the first causal observation."""
+    layouts = defaultdict(dict)
+    for row in rows:
+        hashes = {episode["episode_id"]: episode["initial_kinematics_sha256"]
+                  for episode in row["metrics"]["per_episode"]}
+        for episode in source_episodes(path / row["name"]):
+            data, _ = transitions(episode, reward_weights=CONSERVATIVE_REWARD_WEIGHTS)
+            history, valid = data["history"][0], data["valid"][0]
+            field = np.asarray(episode["field_size_m"]) / 2
+            layouts[episode["layout_seed"]][row["play"]] = (
+                history[:, valid, :], field, hashes[episode["episode_id"]]
+            )
+    if len(layouts) != 40 or any(set(plays) != set(range(6)) for plays in layouts.values()):
+        raise ValueError("Fixed-play pairing requires six plays for each of the 40 layouts")
+    details = []
+    for seed, plays in sorted(layouts.items()):
+        native, field, digest = plays[0]
+        histories = [history for history, _, _ in plays.values()]
+        offsets = (np.asarray(histories)[:, -1, :, :2].astype(float) - native[-1, :, :2]) * field
+        distances = np.linalg.norm(offsets, axis=-1)
+        details.append({
+            "layout_seed": seed,
+            "exact_reset_kinematics": all(other == digest for _, _, other in plays.values()),
+            "exact_first_history": all(np.array_equal(history, native) for history in histories),
+            "max_ball_offset_m": float(distances[:, 0].max()),
+            "max_robot_offset_m": float(distances[:, 1:].max()),
+        })
+    return details
 
 
 def assemble(root, tracker_archive=None, prior_live=None):
@@ -220,6 +252,7 @@ def assemble(root, tracker_archive=None, prior_live=None):
     timing_ablation = read(timing_ablation_path) if timing_ablation_path.exists() else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": audit_decision_support(root / "packed_round3", transitions),
+            "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
             "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation, "expanded_stage1_td": expanded_td,
             "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
@@ -404,6 +437,18 @@ def report(data):
                   f"that variability under the same layout schedule. The absolute difference between the native "
                   f"replicates was {abs(native - repeat):.3f} shots per segment. The JSON includes arena and seed "
                   "results and per-episode telemetry.", "",
+                  "## Fixed-play counterfactual audit", ""])
+    pairing = data["fixed_decision_pairing"]
+    resets = sum(row["exact_reset_kinematics"] for row in pairing)
+    histories = sum(row["exact_first_history"] for row in pairing)
+    worst_robots = [row["max_robot_offset_m"] for row in pairing]
+    lines.extend([f"All six fixed plays matched at reset on {resets}/{len(pairing)} validation layouts and "
+                  f"had identical first-decision histories on {histories}/{len(pairing)}. "
+                  f"At the final observation before the first decision, the largest robot displacement "
+                  f"from the native rollout had a median of {np.median(worst_robots):.3f} m and a "
+                  f"maximum of {max(worst_robots):.3f} m across layouts. The fixed-play cohort supports "
+                  "a comparison over matched reset layouts. Ranking alternative plays from one decision "
+                  "state requires a replay that also reproduces the predecision state.", "",
                   "## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "

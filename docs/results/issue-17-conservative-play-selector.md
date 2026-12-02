@@ -125,6 +125,10 @@ During the parallel live evaluation, there were 72 fallbacks in 18,653 eligible 
 
 Simulator trajectories can diverge after identical starting kinematics. Native Repeat measures that variability under the same layout schedule. The absolute difference between the native replicates was 0.042 shots per segment. The JSON includes arena and seed results and per-episode telemetry.
 
+## Fixed-play counterfactual audit
+
+All six fixed plays matched at reset on 40/40 validation layouts and had identical first-decision histories on 0/40. At the final observation before the first decision, the largest robot displacement from the native rollout had a median of 0.504 m and a maximum of 1.343 m across layouts. The fixed-play cohort supports a comparison over matched reset layouts. Ranking alternative plays from one decision state requires a replay that also reproduces the predecision state.
+
 ## Reproduction
 
 Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.

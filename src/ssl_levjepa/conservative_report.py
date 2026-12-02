@@ -54,7 +54,15 @@ def assemble(root, tracker_archive=None):
         if {(row["alpha_cql"], row["margin"]) for row in rows} != {(a, m) for a in ALPHAS for m in MARGINS}:
             raise ValueError(f"Missing registered CQL or margin ablations for {key}")
         timings.update({row["candidate"]: row["wall_seconds"] for row in rows})
-    stage1["training"] = {str(s): read(root / f"stage1/seed_{s}/training_result.json") for s in SEEDS}
+    stage1["training"] = {}
+    for seed in SEEDS:
+        folder = root / f"stage1/seed_{seed}"
+        training = read(folder / "training_result.json")
+        protocol = read(folder / "protocol.json")
+        epochs = read(folder / "epochs.json")
+        if len(epochs) != stage1["epochs"] or training["checkpoint_sha256"] != stage1["seeds"][str(seed)]["checkpoint_sha256"]:
+            raise ValueError("Stage-1 training telemetry differs from the gated checkpoint")
+        stage1["training"][str(seed)] = {**training, "protocol": protocol, "epoch_metrics": epochs}
     state_manifest = root / "stage1_data/manifest.json"
     stage1["manifest"] = read(state_manifest)
     sensitivity_path = root / "stage1/checkpoint_sensitivity.json"
@@ -71,6 +79,8 @@ def assemble(root, tracker_archive=None):
 
 def report(data):
     stage1, sweep, timing, live = (data[key] for key in ("stage1", "sweep", "isolated_timing", "live"))
+    protocol = stage1["training"][str(SEEDS[0])]["protocol"]
+    architecture = protocol["architecture"]
     status = lambda value: "passed" if value else "failed"
     lines = ["# Issue #17 Conservative Play Selector", "",
              f"Gate 17A **{status(stage1['pass'])}**. Gate 17B **{status(sweep['pass'])}**. "
@@ -78,7 +88,12 @@ def report(data):
              "## Stage 1", "",
              f"The compact 26-feature encoder trained for {stage1['epochs']} epochs in each of three seeds. "
              f"The state corpus contained {stage1['manifest']['episodes']} simulator episodes and "
-             f"{stage1['manifest']['public_match_episodes']} public match episodes.", ""]
+             f"{stage1['manifest']['public_match_episodes']} public match episodes.", "",
+             f"Training used width {architecture['width']}, {architecture['heads']} heads, "
+             f"feedforward size {architecture['feedforward']}, and preloaded batches of {protocol['batch_size']}. "
+             f"It used cosine decay from learning rate {protocol['learning_rate']}, "
+             f"regularization weight {protocol['objective']['regularization']}, and "
+             f"kinematic auxiliary loss weight {protocol['aux_kinematic_weight']}. The JSON includes the per-epoch curves.", ""]
     if data["public_tracker_audit"]:
         matches = data["public_tracker_audit"]["matches"]
         observed = sum(row["observations"] for row in matches)

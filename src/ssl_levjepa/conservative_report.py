@@ -91,6 +91,25 @@ def audit_prior_switches(path):
     return {"source_results_sha256": checksum(results), "switch_counts_by_arm": counts}
 
 
+def audit_decision_support(path, manifest):
+    """Separate choice opportunities and sparse outcome events from total learner ticks."""
+    fields = ("goal", "opponent_goal", "shot_xg")
+    goal, opponent_goal, shot_xg = (manifest["reward_term_fields"].index(field) for field in fields)
+    support = {}
+    for row in manifest["shards"]:
+        split = support.setdefault(row["round"], {}).setdefault(row["split"], {
+            "choice_ticks": 0, "goals": 0, "opponent_goals": 0, "positive_xg_ticks": 0,
+        })
+        with np.load(path / row["file"], allow_pickle=False) as shard:
+            can_choose = (shard["legal"][:, :-1].sum(axis=-1) > 1) & (shard["hold_before"] == 0)
+            terms = shard["reward_terms"]
+            split["choice_ticks"] += int(np.count_nonzero(can_choose))
+            split["goals"] += int(terms[..., goal].sum())
+            split["opponent_goals"] += int(terms[..., opponent_goal].sum())
+            split["positive_xg_ticks"] += int(np.count_nonzero(terms[..., shot_xg] > 0))
+    return support
+
+
 def assemble(root, tracker_archive=None, prior_live=None):
     stage1 = read(root / "stage1/gate_17a.json")
     transitions = read(root / "packed_round3/manifest.json")
@@ -200,6 +219,7 @@ def assemble(root, tracker_archive=None, prior_live=None):
     timing_ablation_path = root / "early_timing_cached_ort/probe.json"
     timing_ablation = read(timing_ablation_path) if timing_ablation_path.exists() else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
+            "decision_support": audit_decision_support(root / "packed_round3", transitions),
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
             "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation, "expanded_stage1_td": expanded_td,
             "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
@@ -273,10 +293,19 @@ def report(data):
         train, val = row["train"], row["validation"]
         lines.append(f"| {number} | {train['episodes']} | {train['transitions']:,} | {val['episodes']} | "
                      f"{val['transitions']:,} | {train['selector_fallbacks']}/{train['selector_calls']} | {row['failed_attempts']} |")
+    support = data["decision_support"]
+    train_ticks = sum(row["train"]["transitions"] for row in data["sticky_rounds"].values())
+    choices, goals, concessions, xg_ticks = (sum(row["train"][key] for row in support.values())
+                                             for key in ("choice_ticks", "goals", "opponent_goals", "positive_xg_ticks"))
     lines.extend(["", "Round 1 used uniform exploration. Rounds 2 and 3 used the previous round’s pretrained "
                   "Q scorer with Boltzmann exploration. Each sampled play lasted three or four 500 ms ticks unless "
                   "referee stoppage cleared the hold. During a hold, the fitted Q target and CQL penalty use the "
                   "one available action. Each split retained whole simulator sessions.", "",
+                  f"Only {choices:,} of {train_ticks:,} training ticks ({choices / train_ticks:.1%}) had a choice "
+                  "between legal plays with no active hold. The training data recorded "
+                  f"{goals} official goals, {concessions} conceded goals, and {xg_ticks} ticks with positive "
+                  "shot xG in the reward. The total transition count includes forced actions and "
+                  "therefore overstates the number of opportunities to learn a play comparison.", "",
                   f"The final CQL sweep consumed {data['td_training_hours']:.2f} hours of training wall time. "
                   "The FQE model fitted training transitions and scored validation starts to select alpha and margin. "
                   "The selected FQE estimates can be optimistic because the same validation data drove selection. "

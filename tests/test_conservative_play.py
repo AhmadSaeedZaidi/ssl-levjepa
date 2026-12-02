@@ -8,8 +8,9 @@ import torch
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.experiment import write_json
+from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
-from ssl_levjepa.play_evaluation import LIVE_ARMS
+from ssl_levjepa.play_evaluation import LIVE_ARMS, summarize_live
 from ssl_levjepa.play_fqe import FittedQ, policy_choices
 from ssl_levjepa.play_learning import conservative_penalty, gated_play
 from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
@@ -105,6 +106,21 @@ class ConservativePlayTest(unittest.TestCase):
             self.assertEqual(capture.call_count, 2)
             archive = target.parent / "failed_attempts/session/attempt_01/controller.log"
             self.assertEqual(archive.read_text(encoding="utf-8"), "panic")
+
+    def test_paired_live_comparison_retains_native_and_matched_seed_contrasts(self):
+        rows = []
+        for layout, arena in enumerate(("DIV_A", "DIV_B")):
+            for arm in LIVE_ARMS:
+                episode = dict.fromkeys((*EVALUATION_FIELDS, "episode_reward", "eligible_switch_pairs"), 0)
+                episode.update(episode_id=len(rows), layout_seed=layout, initial_kinematics_sha256=str(layout),
+                               plays_on_eligible_ticks=[1, 0, 0, 0, 0, 0],
+                               shots=2 if arm.startswith("pretrained_") else int(arm.startswith("native")))
+                rows.append({"division": arena, "block": 0, "policy": arm, "seconds": 20, "layout_first": layout,
+                             "episodes": 1, "metrics": {"per_episode": [episode]}})
+        result = summarize_live(rows)
+        self.assertEqual(result["paired_exact_initial_kinematics"], 2)
+        self.assertEqual(result["seed_mean_metrics"]["pretrained"]["shots"]["session_ci95"], [1., 1.])
+        self.assertEqual(result["pretrained_minus_matched_control"]["random_encoder"]["shots"]["session_ci95"], [2., 2.])
 
     def test_fqe_respects_existing_holds_and_does_not_bootstrap_terminals(self):
         q = torch.tensor([[0., .2, .5], [0., .25, .5], [0., .2, .5]])

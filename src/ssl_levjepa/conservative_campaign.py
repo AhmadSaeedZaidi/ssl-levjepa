@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .experiment import checksum, write_json
 from .play_campaign import ROSTERS
-from .play_data import source_episodes
+from .play_data import source_episodes, verify_hold
 from .play_rollout import capture_with_retry
 
 
@@ -21,25 +21,6 @@ def schedule_round(round_number):
                        "division": division, "roster": list(roster), "episodes": count, "seconds": 15,
                        "first": base + 200 * roster_index + offset + job * count,
                        "play": -3 if round_number == 1 else 0}
-
-
-def verify_hold(episode, *, uniform):
-    decisions = episode["decisions"]
-    for index, decision in enumerate(decisions):
-        legal, play = decision["legal_alternatives"], decision["play"]
-        before, after = decision["hold_before"], decision["hold_after"]
-        if not legal or decision.get("fallback"):
-            if play != 0 or after:
-                raise ValueError("Referee restriction or fallback retained a non-native hold")
-        elif before:
-            if (play != decision["previous_play"] or after != before - 1 or not index
-                    or before != decisions[index - 1]["hold_after"] or play != decisions[index - 1]["play"]
-                    or decision["propensity"] != 1):
-                raise ValueError("A held action changed on a non-decision boundary")
-        elif after not in (2, 3) or not 0 < decision["propensity"] <= 1:
-            raise ValueError("Sticky exploration requires a new three- or four-tick action and valid propensity")
-        elif uniform and decision["propensity"] != 1 / 6:
-            raise ValueError("Round 1 must sample all six legal plays uniformly")
 
 
 def collect_round(output, classes, java, controller, workers, port, round_number, graph, margin):

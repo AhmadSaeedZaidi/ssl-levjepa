@@ -16,6 +16,25 @@ REWARD_WEIGHTS = {"progression": .4, "lane_gain": .1, "shot_xg": 1., "turnover":
 CONSERVATIVE_REWARD_WEIGHTS = {**REWARD_WEIGHTS, "progression": .15, "goal": 5., "opponent_goal": -5.}
 
 
+def verify_hold(episode, *, uniform):
+    decisions = episode["decisions"]
+    for index, decision in enumerate(decisions):
+        legal, play = decision["legal_alternatives"], decision["play"]
+        before, after = decision["hold_before"], decision["hold_after"]
+        if not legal or decision.get("fallback"):
+            if play != 0 or after:
+                raise ValueError("Referee restriction or fallback retained a non-native hold")
+        elif before:
+            if (play != decision["previous_play"] or after != before - 1 or not index
+                    or before != decisions[index - 1]["hold_after"] or play != decisions[index - 1]["play"]
+                    or decision["propensity"] != 1):
+                raise ValueError("A held action changed on a non-decision boundary")
+        elif after not in (2, 3) or not 0 < decision["propensity"] <= 1:
+            raise ValueError("Sticky exploration requires a new three- or four-tick action and valid propensity")
+        elif uniform and decision["propensity"] != 1 / 6:
+            raise ValueError("Round 1 must sample all six legal plays uniformly")
+
+
 def source_episodes(directory):
     path = directory / "episodes.jsonl"
     runtime = json.loads((directory / "runtime.json").read_text(encoding="utf-8"))

@@ -10,7 +10,7 @@ import numpy as np
 
 from .experiment import checksum, write_json
 from .layout import ROOT
-from .play_data import source_episodes, transitions
+from .play_data import source_episodes, transitions, verify_hold
 from .play_rollout import capture
 
 
@@ -21,10 +21,12 @@ EVALUATION_FIELDS = ("shots", "opponent_shots", "same_possession_xg", "turnovers
                      "open_play_switches", "non_native_switches", "non_native_switch_fraction")
 
 
-def summarize_smoke(sources, *, reward_weights=None):
+def summarize_smoke(sources, *, reward_weights=None, verify_sticky=False):
     runs, strata, timed = [], defaultdict(list), []
     for directory in sources:
         for episode in source_episodes(directory):
+            if verify_sticky:
+                verify_hold(episode, uniform=False)
             data, metrics = transitions(episode, reward_weights=reward_weights)
             division = "DIV_A" if episode["field_size_m"] == [12., 9.] else "DIV_B"
             play = episode["fixed_play"]

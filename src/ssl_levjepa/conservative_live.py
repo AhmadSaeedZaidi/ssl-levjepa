@@ -70,7 +70,7 @@ def qualify(output, sweep, classes, java, controller, port):
                 or protocol["build_sha256"] != checksum(classes.parent / "build.json")
                 or protocol["controller_sha256"] != checksum(controller)):
             raise ValueError("Isolated latency job differs from the selected deployment")
-        stats = summarize_smoke([folder], reward_weights=CONSERVATIVE_REWARD_WEIGHTS)
+        stats = summarize_smoke([folder], reward_weights=CONSERVATIVE_REWARD_WEIGHTS, verify_sticky=True)
         latency = stats["embedded_latency"] or {"eligible_calls": 0, "gate_pass": False}
         result[arm] = {"onnx_sha256": checksum(graph), **latency}
         write_json(output / "partial_results.json", result)

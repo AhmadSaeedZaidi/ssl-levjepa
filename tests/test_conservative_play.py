@@ -5,10 +5,10 @@ from unittest.mock import patch
 
 import torch
 
-from ssl_levjepa.conservative_campaign import schedule_round, verify_hold
+from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.experiment import write_json
-from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas
+from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
 from ssl_levjepa.play_evaluation import LIVE_ARMS
 from ssl_levjepa.play_fqe import FittedQ, policy_choices
 from ssl_levjepa.play_learning import conservative_penalty, gated_play

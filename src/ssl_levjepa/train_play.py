@@ -10,9 +10,9 @@ import torch
 
 from .entity_data import mirror_batch
 from .experiment import checksum, write_json
-from .conservative_campaign import schedule_round, verify_hold
+from .conservative_campaign import schedule_round
 from .play_campaign import ROSTERS, exploration_plan
-from .play_data import CONSERVATIVE_REWARD_WEIGHTS, REWARD_WEIGHTS, source_episodes, transitions
+from .play_data import CONSERVATIVE_REWARD_WEIGHTS, REWARD_WEIGHTS, source_episodes, transitions, verify_hold
 from .play_learning import PlayLearner
 from .train_entity import SEEDS
 

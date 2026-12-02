@@ -79,7 +79,7 @@ def capture_stage(root, tasks, classes, java, controller, workers, port, exports
                 or evidence.get("jvm_active_processor_count") != cpu_threads
                 or evidence.get("advantage_margin", 0.) != margin or evidence.get("hold_ticks", 1) != hold):
             raise ValueError("Simulation used a different policy checkpoint")
-        result = summarize_smoke([destination], reward_weights=reward_weights)
+        result = summarize_smoke([destination], reward_weights=reward_weights, verify_sticky=hold == 4)
         if [row["episode_id"] for row in result["per_episode"]] != list(range(task["first"], task["first"] + task["episodes"])):
             raise ValueError("Evaluation episode schedule differed")
         if "layout_first" in task and [row["layout_seed"] for row in result["per_episode"]] != list(

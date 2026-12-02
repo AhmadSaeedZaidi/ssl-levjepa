@@ -152,13 +152,30 @@ def assemble(root, tracker_archive=None):
             "validation_episodes": sum(row["episodes"] for row in expanded_manifest["shards"] if row["split"] == "validation"),
         }
     trackers = read(tracker_archive) if tracker_archive else None
+    expanded_td_path = root / "fit_expanded/results.json"
+    expanded_td = read(expanded_td_path) if expanded_td_path.exists() else None
+    if expanded_td:
+        if (expanded_td["phase"] != "final" or expanded_td["manifest_sha256"] != sweep["manifest_sha256"]
+                or set(expanded_td["members"]) != learned or expanded_td["fqe"] != sweep["fqe"]):
+            raise ValueError("Expanded Stage-1 TD comparison changed the dataset or evaluation protocol")
+        for arm, member in expanded_td["members"].items():
+            if arm.startswith("pretrained_"):
+                seed = arm.rsplit("_", 1)[1]
+                expected = stage1["expanded_corpus"]["seeds"][seed]["checkpoint_sha256"]
+                rows = member["validation_sweep"]
+                if ({(row["alpha_cql"], row["margin"]) for row in rows} != {(a, m) for a in ALPHAS for m in MARGINS}
+                        or any(row["stage1_sha256"] != expected for row in rows)):
+                    raise ValueError(f"Expanded Stage-1 TD initialization or grid differs for {arm}")
+            elif member != sweep["members"][arm]:
+                raise ValueError(f"Expanded Stage-1 TD comparison changed matched control {arm}")
+        expanded_td["pretrained_grid_sensitivity"] = sweep_sensitivity(expanded_td["members"])
     early_timing_path = root / "early_timing_seed11/probe.json"
     early_timing = read(early_timing_path) if early_timing_path.exists() else None
     timing_ablation_path = root / "early_timing_cached_ort/probe.json"
     timing_ablation = read(timing_ablation_path) if timing_ablation_path.exists() else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
-            "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation,
+            "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation, "expanded_stage1_td": expanded_td,
             "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
             "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
 
@@ -255,6 +272,17 @@ def report(data):
     for seed, controls in sweep["pretrained_grid_sensitivity"].items():
         counts = [f"{row['beating_both_metrics']}/{row['total_settings']}" for row in controls.values()]
         lines.append(f"| {seed} | " + " | ".join(counts) + " |")
+    if data["expanded_stage1_td"]:
+        expanded = data["expanded_stage1_td"]
+        lines.extend(["", f"The expanded Stage-1 checkpoints **{status(expanded['pass'])}** Gate 17B "
+                      "in a separate TD sweep on the same transitions, with the original matched controls.", "",
+                      "| Seed | Original pretrained TD | Expanded pretrained TD | Original pretrained FQE | Expanded pretrained FQE |",
+                      "|---|---|---|---|---|"])
+        for seed in SEEDS:
+            arm = f"pretrained_{seed}"
+            original, followup = (result["members"][arm]["selected"] for result in (sweep, expanded))
+            lines.append(f"| {seed} | {original['best_validation_td']:.5f} | {followup['best_validation_td']:.5f} | "
+                         f"{original['fqe_initial_value']:.5f} | {followup['fqe_initial_value']:.5f} |")
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]

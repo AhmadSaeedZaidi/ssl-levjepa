@@ -1,0 +1,95 @@
+"""Run independent 2 Hz play-selector segments with the pinned Sumatra runtime."""
+from argparse import ArgumentParser
+import json
+import os
+from pathlib import Path
+import subprocess
+from time import monotonic
+
+from .coordination_sim import compile_overlay, replace_one
+from .experiment import checksum, write_json
+from .private_controller import configure, running
+from .simulator import SUMATRA_RUNTIME
+
+
+def build(output, java, lombok):
+    output.mkdir(parents=True, exist_ok=False)
+    return compile_overlay(output, lombok, support=True, strategy=True, java=java, prepare_runtime=False)
+
+
+def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
+            onnx=None, learned=False, cpu_threads=None):
+    output, classes = output.resolve(), classes.resolve()
+    limits = {"DIV_A": 11, "DIV_B": 6}
+    if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
+            or first < 0 or episodes < 1 or not 1 <= seconds <= 20 or not -2 <= play <= 5
+            or (onnx is not None and not onnx.is_file()) or (learned and (onnx is None or play != 0))
+            or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
+        raise ValueError("Invalid play-selector rollout schedule")
+    output.mkdir(parents=True, exist_ok=False)
+    runtime, controller_args = configure(output, SUMATRA_RUNTIME, controller, port)
+    xml = runtime / "config/moduli/ssl_record.xml"
+    text = xml.read_text(encoding="utf-8")
+    if division == "DIV_A":
+        text = replace_one(text, "<geometry>DIV_B</geometry>", "<geometry>DIV_A</geometry>")
+    text = replace_one(text, "<source>CI</source>", f"<source>CI</source>\n            <division>{division}</division>")
+    xml.write_text(text, encoding="utf-8")
+    path = output / "episodes.jsonl"
+    args = [str(java), "-Xmx2g", "-Dautoref.mode=ACTIVE", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+            "-cp", os.pathsep.join((str(classes), str(SUMATRA_RUNTIME / "lib/*"))),
+            "PlaySelectorRollout", str(path), *map(str, (first, episodes, seconds, *roster, play, division))]
+    if cpu_threads is not None:
+        args.insert(2, f"-XX:ActiveProcessorCount={cpu_threads}")
+    if onnx is not None:
+        args.extend((str(onnx.resolve()), "policy" if learned else "shadow"))
+    write_json(output / "protocol.json", {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
+                                         "duration_s": seconds, "play": play, "seed_rule": "episode_id", "command": args,
+                                         "autoref_mode": "ACTIVE",
+                                         "jvm_active_processor_count": cpu_threads,
+                                         "onnx_sha256": checksum(onnx) if onnx is not None else None, "learned": learned,
+                                         "runtime_config_sha256": checksum(xml), "controller_sha256": checksum(controller),
+                                         "build_sha256": checksum(classes.parent / "build.json")})
+    started, status = monotonic(), "failed"
+    try:
+        with (output / "simulator.log").open("xb") as log, running(runtime, controller_args, output / "controller.log"):
+            subprocess.run(args, cwd=runtime, stdout=log, stderr=subprocess.STDOUT, check=True,
+                           timeout=max(180, episodes * (seconds * 12 + 30)))
+        with path.open(encoding="utf-8") as stream:
+            ids = [json.loads(line)["episode_id"] for line in stream]
+        if ids != list(range(first, first + episodes)):
+            raise ValueError("Captured episodes differ from the registered schedule")
+        status = "completed"
+        return path
+    finally:
+        write_json(output / "runtime.json", {"status": status, "wall_seconds": monotonic() - started,
+                                             "source_sha256": checksum(path) if path.exists() else None})
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    compiler = commands.add_parser("build")
+    compiler.add_argument("--lombok", type=Path, required=True)
+    rollout = commands.add_parser("capture")
+    rollout.add_argument("--classes", type=Path, required=True)
+    rollout.add_argument("--controller", type=Path, required=True)
+    rollout.add_argument("--port", type=int, required=True)
+    rollout.add_argument("--division", choices=("DIV_A", "DIV_B"), required=True)
+    rollout.add_argument("--roster", type=int, nargs=2, required=True)
+    rollout.add_argument("--first", type=int, required=True)
+    rollout.add_argument("--episodes", type=int, required=True)
+    rollout.add_argument("--seconds", type=int, default=15)
+    rollout.add_argument("--play", type=int, default=-1, help="-1 epsilon-greedy, -2 fixed by episode ID modulo six")
+    rollout.add_argument("--onnx", type=Path, help="Shadow-score this model during fixed or exploratory play")
+    rollout.add_argument("--learned", action="store_true", help="Execute the deadline-guarded selection from --onnx")
+    rollout.add_argument("--cpu-threads", type=int, help="Cap JVM parallelism without changing ONNX intra-op threads")
+    for command in (compiler, rollout):
+        command.add_argument("--java", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+    args = vars(parser.parse_args())
+    command = args.pop("command")
+    print((build if command == "build" else capture)(**args))
+
+
+if __name__ == "__main__":
+    main()

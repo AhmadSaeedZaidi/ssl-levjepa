@@ -150,11 +150,30 @@ public final class NativeOnnxScorer implements AutoCloseable {
 
     private record Input(String name, MemorySegment data, int type, long[] shape) { }
 
+    /** Read only Q for the embedded deadline path. Both graph outputs remain portable. */
+    public synchronized float[] scorePlays(float[] history, byte[] valid, byte[] legal) {
+        if (history.length != 16 * 23 * 26 || valid.length != 23 || valid[0] != 1 || legal.length != 6 || legal[0] != 1)
+            throw new IllegalArgumentException("Invalid play-selector tensor shape or native legality");
+        for (byte bit : valid) if (bit != 0 && bit != 1) throw new IllegalArgumentException("Invalid entity mask");
+        for (byte bit : legal) if (bit != 0 && bit != 1) throw new IllegalArgumentException("Invalid play mask");
+        requireFinite(history);
+        try (var buffers = Arena.ofConfined()) {
+            return evaluate(buffers, "q_values", new long[]{1, 6},
+                    new Input("history", buffers.allocateArray(ValueLayout.JAVA_FLOAT, history), 1, new long[]{1, 16, 23, 26}),
+                    new Input("valid", buffers.allocateArray(ValueLayout.JAVA_BYTE, valid), 9, new long[]{1, 23}),
+                    new Input("legal_plays", buffers.allocateArray(ValueLayout.JAVA_BYTE, legal), 9, new long[]{1, 6}))[0];
+        }
+    }
+
     private static void requireFinite(float[] values) {
         for (float value : values) if (!Float.isFinite(value)) throw new IllegalArgumentException("Nonfinite ONNX tensor");
     }
 
     private float[][] evaluate(Arena buffers, long[] expectedShape, Input... inputs) {
+        return evaluate(buffers, "outcomes", expectedShape, inputs);
+    }
+
+    private float[][] evaluate(Arena buffers, String outputName, long[] expectedShape, Input... inputs) {
         if (session.address() == 0) throw new IllegalStateException("Closed ONNX session");
         var values = buffers.allocateArray(ValueLayout.ADDRESS, inputs.length);
         var names = buffers.allocateArray(ValueLayout.ADDRESS, inputs.length);
@@ -168,7 +187,7 @@ public final class NativeOnnxScorer implements AutoCloseable {
                 names.setAtIndex(ValueLayout.ADDRESS, i, buffers.allocateUtf8String(input.name()));
             }
             var resultNames = buffers.allocate(ValueLayout.ADDRESS);
-            resultNames.set(ValueLayout.ADDRESS, 0, buffers.allocateUtf8String("outcomes"));
+            resultNames.set(ValueLayout.ADDRESS, 0, buffers.allocateUtf8String(outputName));
             check(call(run, session, MemorySegment.NULL, names, values, (long) inputs.length, resultNames, 1L, output));
             return readOutput(buffers, output.get(ValueLayout.ADDRESS, 0), expectedShape);
         } finally {

@@ -8,6 +8,7 @@ import java.util.Map;
 /** Canonical state-only inference tensors in the same units and slot order as the Python corpus. */
 public final class SupportFeatures {
     public static final int TICKS = 16, FEATURES = 24, ACTIONS = 5, ACTION_FEATURES = 8;
+    public static final int PLAY_ENTITIES = 23, PLAY_FEATURES = 26;
     public static final int TACTICAL_ACTION_FEATURES = 12;
     private static final long SAMPLE_NS = 50_000_000L, GUARD_NS = 10_000_000L;
 
@@ -16,6 +17,7 @@ public final class SupportFeatures {
     public record Frame(long timestamp, double[] ballPosition, double[] ballVelocity, List<Robot> robots) { }
     public record PreparedHistory(List<RobotId> roster, String team, int sign, long trigger, double fieldLength,
                                   double fieldWidth, float[] history, byte[] valid, byte[] opponent) { }
+    public record PlayHistory(float[] history, byte[] valid) { }
     public record Inputs(float[] history, byte[] valid, byte[] opponent, float[] actions, long[] controlled) {
         public float[][] score(NativeOnnxScorer scorer) { return scorer.scoreSupport(history, valid, opponent, actions, controlled); }
     }
@@ -140,6 +142,22 @@ public final class SupportFeatures {
             controlled[index] = runnerSlot;
         }
         return new Inputs(prepared.history(), prepared.valid(), prepared.opponent(), actions, controlled);
+    }
+
+    public static PlayHistory preparePlay(List<Frame> history, long trigger, String team, int sign,
+                                         double fieldLength, double fieldWidth) {
+        var prepared = prepare(history, trigger, team, sign, fieldLength, fieldWidth, PLAY_ENTITIES);
+        var state = new float[TICKS * PLAY_ENTITIES * PLAY_FEATURES];
+        for (int tick = 0; tick < TICKS; tick++) {
+            for (int slot = 0; slot < PLAY_ENTITIES && prepared.valid()[slot] != 0; slot++) {
+                int index = tick * PLAY_ENTITIES + slot;
+                int offset = index * PLAY_FEATURES;
+                System.arraycopy(prepared.history(), index * FEATURES, state, offset, FEATURES);
+                state[offset + FEATURES] = (float) (fieldLength / 12.0);
+                state[offset + FEATURES + 1] = (float) (fieldWidth / 9.0);
+            }
+        }
+        return new PlayHistory(state, prepared.valid());
     }
 
     /** Append team-frame waypoint geometry from the same guarded history used by Python. */

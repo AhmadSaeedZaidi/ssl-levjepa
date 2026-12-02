@@ -114,9 +114,11 @@ def assemble(root, tracker_archive=None):
     trackers = read(tracker_archive) if tracker_archive else None
     early_timing_path = root / "early_timing_seed11/probe.json"
     early_timing = read(early_timing_path) if early_timing_path.exists() else None
+    timing_ablation_path = root / "early_timing_cached_ort/probe.json"
+    timing_ablation = read(timing_ablation_path) if timing_ablation_path.exists() else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
-            "early_timing_probe": early_timing,
+            "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation,
             "isolated_timing": timing, "live": live, "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
 
 
@@ -212,6 +214,13 @@ def report(data):
     for seed, controls in sweep["pretrained_grid_sensitivity"].items():
         counts = [f"{row['beating_both_metrics']}/{row['total_settings']}" for row in controls.values()]
         lines.append(f"| {seed} | " + " | ".join(counts) + " |")
+    if data["ort_input_caching_ablation"]:
+        ablation = data["ort_input_caching_ablation"]
+        original = ablation["original"]["latency_ms_p50_p95_p99"][2]
+        cached = ablation["cached_ort_inputs"]["latency_ms_p50_p95_p99"][2]
+        lines.extend(["", f"In the preliminary 11v11 timing trial, p99 was {original:.2f} ms with the existing "
+                      f"scorer and {cached:.2f} ms with reused ONNX input buffers. The same graph and layout seeds "
+                      "were used in both runs while the GPU sweep continued. The formal trial uses the existing scorer.", ""])
     lines.extend(["", "## Live results", "",
                   f"Each arm ran {live['matched_segments_per_arm']} fresh 20-second segments, half 6v6 and half 11v11. "
                   f"Initial kinematics agreed across all arms on {live['paired_exact_initial_kinematics']}/"

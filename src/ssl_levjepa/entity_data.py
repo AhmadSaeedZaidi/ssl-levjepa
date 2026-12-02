@@ -84,7 +84,11 @@ def canonical_play_history(episode, attack_sign, attacking_team):
     """Extend the archived feature prefix with the live play selector's arena scales."""
     if len(episode["frames"]) != CONTEXT:
         raise ValueError("A play choice needs exactly sixteen 20 Hz observations")
-    base, valid, timestamps = canonical_episode(episode, attack_sign, attacking_team, minimum_frames=CONTEXT)
+    return canonical_play_episode(episode, attack_sign, attacking_team, minimum_frames=CONTEXT)
+
+
+def canonical_play_episode(episode, attack_sign, attacking_team, *, minimum_frames=CONTEXT + max(HORIZON_TICKS)):
+    base, valid, timestamps = canonical_episode(episode, attack_sign, attacking_team, minimum_frames=minimum_frames)
     state = np.zeros((*base.shape[:-1], len(PLAY_FEATURES)), dtype=np.float32)
     state[..., :len(FEATURES)] = base
     state[:, valid, len(FEATURES):] = np.asarray(episode["field_size_m"], dtype=np.float32) / (12., 9.)
@@ -171,7 +175,8 @@ def pack_simulator(source, output, limit_shards=None):
 def verify_packed(root):
     """Verify the tensor files independently of the original conversion process."""
     manifest = json.loads((root / "manifest.json").read_text())
-    if (manifest["schema"] != "entity-state-v1" or tuple(manifest["features"]) != FEATURES
+    schema = {"entity-state-v1": (FEATURES, np.float16), "entity-play-state-v1": (PLAY_FEATURES, np.float32)}.get(manifest["schema"])
+    if (schema is None or tuple(manifest["features"]) != schema[0]
             or manifest["period_ns"] != PERIOD_NS or manifest["context"] != CONTEXT
             or tuple(manifest["horizons_ms"]) != HORIZONS_MS):
         raise ValueError("Packed feature or cadence contract differs from this implementation")
@@ -186,8 +191,8 @@ def verify_packed(root):
         with np.load(path, allow_pickle=False) as shard:
             state, valid, stamp = (shard[key] for key in ("state", "valid", "timestamp_ns"))
             count = entry["episodes"]
-            if (state.ndim != 4 or state.shape[0] != count or state.shape[2:] != (MAX_ENTITIES, len(FEATURES))
-                    or state.shape[1] < CONTEXT + max(HORIZON_TICKS) or state.dtype != np.float16
+            if (state.ndim != 4 or state.shape[0] != count or state.shape[2:] != (MAX_ENTITIES, len(schema[0]))
+                    or state.shape[1] < CONTEXT + max(HORIZON_TICKS) or state.dtype != schema[1]
                     or not np.isfinite(state).all() or valid.dtype != np.bool_
                     or valid.shape != (count, MAX_ENTITIES) or not valid[:, 0].all()
                     or np.any(np.diff(valid.astype(np.int8), axis=1) > 0)
@@ -195,6 +200,13 @@ def verify_packed(root):
                     or stamp.dtype != np.int64 or stamp.shape != state.shape[:2]
                     or not np.all(np.diff(stamp, axis=1) == PERIOD_NS)):
                 raise ValueError(f"Invalid tensor data or cadence in {path}")
+            if schema[0] == PLAY_FEATURES:
+                field = shard["field_size_m"]
+                if (field.shape != (count, 2) or not np.all(((field == [9, 6]).all(1)) | ((field == [12, 9]).all(1)))
+                        or not np.array_equal(state[..., -2:], np.broadcast_to(
+                            valid[:, None, :, None] * (field / np.asarray([12, 9], np.float32))[:, None, None, :],
+                            state[..., -2:].shape))):
+                    raise ValueError(f"Invalid arena scales in {path}")
             for identity, layout, session in zip(shard["episode_id"], shard["layout_id"], shard["session"], strict=True):
                 if (identity in episodes or layouts.setdefault(int(layout), split) != split
                         or sessions.setdefault(int(session), split) != split):

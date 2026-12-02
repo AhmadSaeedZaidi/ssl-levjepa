@@ -1,6 +1,7 @@
 """Run independent 2 Hz play-selector segments with the pinned Sumatra runtime."""
 from argparse import ArgumentParser
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -18,12 +19,15 @@ def build(output, java, lombok):
 
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
-            onnx=None, learned=False, cpu_threads=None):
+            onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0.):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
-            or first < 0 or episodes < 1 or not 1 <= seconds <= 20 or not -2 <= play <= 5
+            or first < 0 or episodes < 1 or not 1 <= seconds <= 20 or not -3 <= play <= 5
             or (onnx is not None and not onnx.is_file()) or (learned and (onnx is None or play != 0))
+            or hold_ticks not in (1, 3, 4) or not math.isfinite(margin) or margin < 0
+            or not math.isfinite(temperature) or temperature < 0
+            or (not learned and (hold_ticks != 1 or margin or temperature))
             or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
         raise ValueError("Invalid play-selector rollout schedule")
     output.mkdir(parents=True, exist_ok=False)
@@ -41,11 +45,12 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
     if cpu_threads is not None:
         args.insert(2, f"-XX:ActiveProcessorCount={cpu_threads}")
     if onnx is not None:
-        args.extend((str(onnx.resolve()), "policy" if learned else "shadow"))
+        args.extend((str(onnx.resolve()), "policy" if learned else "shadow", str(hold_ticks), str(margin), str(temperature)))
     write_json(output / "protocol.json", {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
                                          "duration_s": seconds, "play": play, "seed_rule": "episode_id", "command": args,
                                          "autoref_mode": "ACTIVE",
                                          "jvm_active_processor_count": cpu_threads,
+                                         "hold_ticks": hold_ticks, "advantage_margin": margin, "temperature": temperature,
                                          "onnx_sha256": checksum(onnx) if onnx is not None else None, "learned": learned,
                                          "runtime_config_sha256": checksum(xml), "controller_sha256": checksum(controller),
                                          "build_sha256": checksum(classes.parent / "build.json")})
@@ -79,10 +84,13 @@ def main():
     rollout.add_argument("--first", type=int, required=True)
     rollout.add_argument("--episodes", type=int, required=True)
     rollout.add_argument("--seconds", type=int, default=15)
-    rollout.add_argument("--play", type=int, default=-1, help="-1 epsilon-greedy, -2 fixed by episode ID modulo six")
+    rollout.add_argument("--play", type=int, default=-1, help="-1 epsilon-greedy, -2 fixed by episode ID, -3 sticky uniform")
     rollout.add_argument("--onnx", type=Path, help="Shadow-score this model during fixed or exploratory play")
     rollout.add_argument("--learned", action="store_true", help="Execute the deadline-guarded selection from --onnx")
     rollout.add_argument("--cpu-threads", type=int, help="Cap JVM parallelism without changing ONNX intra-op threads")
+    rollout.add_argument("--hold-ticks", type=int, choices=(1, 3, 4), default=1, help="4 samples either three or four ticks")
+    rollout.add_argument("--margin", type=float, default=0.)
+    rollout.add_argument("--temperature", type=float, default=0.)
     for command in (compiler, rollout):
         command.add_argument("--java", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)

@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 from .ac_ejepa import ARCHITECTURE_PRESETS, ActionFreeJEPA, CONTEXT, ema_momentum, pretraining_loss
-from .entity_data import FEATURES, HORIZON_TICKS, mirror_batch, paired_windows, verify_packed
+from .entity_data import HORIZON_TICKS, mirror_batch, paired_windows, verify_packed
 from .experiment import checksum, snapshot_sources, write_json
 
 SEEDS = (11, 29, 47)
@@ -125,6 +125,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
         windows = 1
     manifest = json.loads((data / "manifest.json").read_text())
     verification = verify_packed(data)
+    features = tuple(manifest["features"])
     train = [shard for shard in manifest["shards"] if shard["split"] == "train"]
     validation = [shard for shard in manifest["shards"] if shard["split"] == "validation"]
     if not train or not validation:
@@ -171,7 +172,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
     torch.manual_seed(seed)
     random = np.random.default_rng(seed)
     model = ActionFreeJEPA(
-        len(FEATURES),
+        len(features),
         width=arch["width"],
         heads=arch["heads"],
         layers=arch["layers"],
@@ -276,7 +277,7 @@ def run(data, output, seed, *, smoke=False, epochs=12, batch_size=32, windows=8,
             raise FileExistsError(checkpoint)
         with partial.open("xb") as file:
             torch.save({"epoch": epoch, "seed": seed, "model": model.state_dict(),
-                        "optimizer": optimizer.state_dict(), "features": FEATURES,
+                        "optimizer": optimizer.state_dict(), "features": features,
                         "architecture": protocol["architecture"],
                         "manifest_sha256": verification["manifest_sha256"],
                         "epoch_history": epochs_logged, "optimizer_steps": step,

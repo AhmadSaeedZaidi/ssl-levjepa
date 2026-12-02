@@ -1,6 +1,7 @@
 """Train matched play selectors on whole-session-disjoint 2 Hz transitions."""
 from argparse import ArgumentParser
 import json
+import math
 from pathlib import Path
 from time import perf_counter
 
@@ -9,8 +10,9 @@ import torch
 
 from .entity_data import mirror_batch
 from .experiment import checksum, write_json
+from .conservative_campaign import schedule_round, verify_hold
 from .play_campaign import ROSTERS, exploration_plan
-from .play_data import REWARD_WEIGHTS, source_episodes, transitions
+from .play_data import CONSERVATIVE_REWARD_WEIGHTS, REWARD_WEIGHTS, source_episodes, transitions
 from .play_learning import PlayLearner
 from .train_entity import SEEDS
 
@@ -21,39 +23,50 @@ N_STEP = 3
 
 
 def pack(captures, output):
-    source = captures / "schedule.json"
-    plan = json.loads(source.read_text(encoding="utf-8"))
-    if plan["schedule"] != list(exploration_plan()):
-        raise ValueError("Training requires the registered session-separated exploration plan")
+    roots = [captures] if isinstance(captures, Path) else captures
+    planned = [(root, json.loads((root / "schedule.json").read_text(encoding="utf-8"))) for root in roots]
+    rounds = [plan.get("round", 0) for _, plan in planned]
+    if rounds not in ([0], [1], [1, 2], [1, 2, 3]):
+        raise ValueError("Aggregate the registered exploration rounds in capture order")
+    for (_, plan), phase in zip(planned, rounds, strict=True):
+        expected = list(schedule_round(phase) if phase else exploration_plan())
+        if plan["schedule"] != expected:
+            raise ValueError("Training requires the registered session-separated exploration plan")
+    weights = CONSERVATIVE_REWARD_WEIGHTS if rounds[0] else REWARD_WEIGHTS
     output.mkdir(parents=True, exist_ok=False)
     entries, seen = [], set()
-    for task in plan["schedule"]:
-        directory = captures / task["name"]
+    for root, plan, task in ((root, plan, job) for root, plan in planned for job in plan["schedule"]):
+        directory = root / task["name"]
         protocol_path = directory / "protocol.json"
         protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
         if (protocol["autoref_mode"] != "ACTIVE" or protocol["division"] != task["division"]
-                or protocol["build_sha256"] != plan["build_sha256"]):
+                or protocol["build_sha256"] != plan["build_sha256"]
+                or protocol["onnx_sha256"] != plan.get("graph_sha256")):
             raise ValueError("Training requires the registered arena and active-referee build")
         records = list(source_episodes(directory))
         identities = [episode["episode_id"] for episode in records]
         if (identities != list(range(task["first"], task["first"] + task["episodes"])) or seen.intersection(identities)
-                or any(episode["roster"] != task["roster"] or episode["fixed_play"] != -1 for episode in records)):
+                or any(episode["roster"] != task["roster"] or episode["fixed_play"] != task["play"] for episode in records)):
             raise ValueError("Missing, duplicate, or mixed-policy exploration episode")
         seen.update(identities)
-        rows = [transitions(record)[0] for record in records]
+        if rounds[0]:
+            for record in records:
+                verify_hold(record, uniform=plan["round"] == 1)
+        rows = [transitions(record, reward_weights=weights)[0] for record in records]
         path = output / f"{task['name']}.npz"
         with path.open("xb") as stream:
             np.savez_compressed(stream, episode_id=np.asarray(identities),
                                 **{key: np.stack([row[key] for row in rows]) for key in rows[0]})
-        entries.append({**task, "file": path.name, "sha256": checksum(path), "episode_ids": identities,
+        entries.append({**task, "round": plan.get("round", 0), "file": path.name, "sha256": checksum(path), "episode_ids": identities,
                         "transitions": sum(len(row["action"]) for row in rows),
                         "action_counts": np.bincount(np.concatenate([row["action"] for row in rows]), minlength=6).tolist(),
                         "moving_initial_histories": sum(bool(np.ptp(row["history"][0, :, :, :2], axis=0).any()) for row in rows),
                         "protocol_sha256": checksum(protocol_path),
                         "source_sha256": checksum(directory / "episodes.jsonl")})
-    write_json(output / "manifest.json", {"schema": "play-transitions-v1", "shards": entries,
-                                          "source_schedule_sha256": checksum(source), "reward_weights": REWARD_WEIGHTS,
-                                          "reward_term_fields": list(REWARD_WEIGHTS)})
+    sources = [checksum(root / "schedule.json") for root, _ in planned]
+    write_json(output / "manifest.json", {"schema": "play-transitions-v2" if rounds[0] else "play-transitions-v1", "shards": entries,
+                                          "source_schedule_sha256": sources if rounds[0] else sources[0], "reward_weights": weights,
+                                          "reward_term_fields": list(weights)})
 
 
 def multistep(reward, done, gamma=GAMMA, steps=N_STEP):
@@ -72,7 +85,8 @@ def multistep(reward, done, gamma=GAMMA, steps=N_STEP):
 
 def load(root, device):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    if manifest["schema"] != "play-transitions-v1" or manifest["reward_weights"] != REWARD_WEIGHTS:
+    weights = {"play-transitions-v1": REWARD_WEIGHTS, "play-transitions-v2": CONSERVATIVE_REWARD_WEIGHTS}.get(manifest["schema"])
+    if weights is None or manifest["reward_weights"] != weights:
         raise ValueError("Unknown play-transition schema or reward")
     partitions = {"train": [], "validation": []}
     sessions, identities = set(), set()
@@ -117,8 +131,8 @@ def batch(rows, index, reflection):
             rows["returns"][episode, tick], rows["discount"][episode, tick], bootstrap, v[episode, last], last_legal)
 
 
-def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64):
-    if seed not in SEEDS or epochs < 1 or batch_size < 2:
+def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0.):
+    if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=False)
     torch.manual_seed(seed)
@@ -148,7 +162,7 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64):
             with torch.set_grad_enabled(training):
                 for selected in indexes.split(batch_size):
                     mirror = torch.rand(len(selected), device=device) < .5 if training else None
-                    loss, terms = model.loss(*batch(rows, selected, mirror))
+                    loss, terms = model.loss(*batch(rows, selected, mirror), alpha_cql=alpha_cql if training else 0.)
                     if not torch.isfinite(loss):
                         raise RuntimeError("Nonfinite play training objective")
                     if training:
@@ -163,13 +177,14 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64):
         if result["validation"]["td"] < best:
             best = result["validation"]["td"]
             temp, checkpoint = output / ".best.pt.partial", output / "best.pt"
-            torch.save({"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch}, temp)
+            torch.save({"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch, "alpha_cql": alpha_cql}, temp)
             temp.replace(checkpoint)
         scheduler.step()
         epochs_log.append({"epoch": epoch, "elapsed_seconds": perf_counter() - started, **result})
         write_json(output / "epochs.json", epochs_log)
         print(epochs_log[-1], flush=True)
     result = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size, "step_discount": GAMMA,
+              "alpha_cql": alpha_cql,
               "n_step": N_STEP, "selection": "minimum validation TD loss", "best_validation_td": best,
               "counts": {name: rows["action"].numel() for name, rows in splits.items()},
               "manifest_sha256": checksum(data / "manifest.json"), "checkpoint_sha256": checksum(checkpoint),
@@ -230,7 +245,7 @@ def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     packing = commands.add_parser("pack")
-    packing.add_argument("--captures", type=Path, required=True)
+    packing.add_argument("--captures", type=Path, nargs="+", required=True)
     training = commands.add_parser("train")
     training.add_argument("--data", type=Path, required=True)
     training.add_argument("--arm", choices=ARMS, required=True)
@@ -238,6 +253,7 @@ def main():
     training.add_argument("--stage1", type=Path)
     training.add_argument("--epochs", type=int, default=20)
     training.add_argument("--batch-size", type=int, default=64)
+    training.add_argument("--alpha-cql", type=float, default=0.)
     main_campaign = commands.add_parser("campaign")
     main_campaign.add_argument("--data", type=Path, required=True)
     main_campaign.add_argument("--stage1", type=Path, required=True)

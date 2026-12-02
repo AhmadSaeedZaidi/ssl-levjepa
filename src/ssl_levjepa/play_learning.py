@@ -19,10 +19,31 @@ def load_stage1(backbone, checkpoint, seed):
         raise ValueError("Play initialization requires the matching compact Stage-1 checkpoint")
     state = {name.removeprefix("encoder."): value for name, value in saved["model"].items() if name.startswith("encoder.")}
     first = state["temporal.first.weight"]
-    if first.shape[1] != len(FEATURES):
-        raise ValueError("Stage 1 must use the registered legacy feature prefix")
-    state["temporal.first.weight"] = F.pad(first, (0, 0, 0, len(PLAY_FEATURES) - len(FEATURES)))
+    features = tuple(saved.get("features", ()))
+    if features == FEATURES and first.shape[1] == len(FEATURES):
+        state["temporal.first.weight"] = F.pad(first, (0, 0, 0, len(PLAY_FEATURES) - len(FEATURES)))
+    elif features != PLAY_FEATURES or first.shape[1] != len(PLAY_FEATURES):
+        raise ValueError("Stage 1 must use the registered legacy or multi-arena feature contract")
     backbone.load_state_dict(state, strict=True)
+
+
+def conservative_penalty(q, legal, logged_action):
+    """CQL over the legal action support with a differentiable logged-action term."""
+    values = q.float().masked_fill(~legal, -torch.inf)
+    logged = values.gather(-1, logged_action.unsqueeze(-1)).squeeze(-1)
+    return (values.logsumexp(-1) - logged).mean()
+
+
+def gated_play(q, legal, current, margin):
+    """Mirror Java's legal argmax and advantage threshold on an active or native reference."""
+    values = q.float().masked_fill(~legal, -torch.inf)
+    best = values.argmax(-1)
+    valid_current = (current >= 0) & (current < values.shape[-1])
+    safe_current = current.clamp(0, values.shape[-1] - 1)
+    valid_current &= legal.gather(-1, safe_current.unsqueeze(-1)).squeeze(-1)
+    reference = torch.where(valid_current, safe_current, 0)
+    advantage = values.gather(-1, best.unsqueeze(-1)) - values.gather(-1, reference.unsqueeze(-1))
+    return torch.where(advantage.squeeze(-1) >= margin, best, reference)
 
 
 class PlayValue(nn.Module):
@@ -74,7 +95,7 @@ class PlayLearner(nn.Module):
             target.lerp_(source, 1 - momentum)
 
     def loss(self, history, valid, legal, action, immediate, immediate_valid, returns, discount, bootstrap,
-             bootstrap_valid, bootstrap_legal):
+             bootstrap_valid, bootstrap_legal, *, alpha_cql=0.):
         entities, scene = self.online.encode(history, valid)
         q, next_latent = self.online.predict(scene, legal)
         batch = torch.arange(action.shape[0], device=action.device)
@@ -83,12 +104,18 @@ class PlayLearner(nn.Module):
             target = self.target(bootstrap, bootstrap_valid, bootstrap_legal)[0][batch, choices]
             td = returns + discount * target
         value_loss = F.smooth_l1_loss(q[batch, action].float(), td.float())
+        terms = {"td": value_loss.detach()}
+        loss = value_loss
+        if alpha_cql:
+            penalty = conservative_penalty(q, legal, action)
+            loss = loss + alpha_cql * penalty
+            terms["cql"] = penalty.detach()
         if entities is None:
-            return value_loss, {"td": value_loss.detach()}
+            return loss, terms
         with torch.no_grad():
             _, future_scene = self.target.encode(immediate, immediate_valid)
         latent_loss = F.smooth_l1_loss(next_latent[batch, action].float(), future_scene.float())
         variance, covariance = masked_variance_covariance(entities, valid)
-        loss = value_loss + .5 * latent_loss + .05 * (variance + .04 * covariance)
-        return loss, {"td": value_loss.detach(), "latent": latent_loss.detach(),
+        loss = loss + .5 * latent_loss + .05 * (variance + .04 * covariance)
+        return loss, {**terms, "latent": latent_loss.detach(),
                       "variance": variance.detach(), "covariance": covariance.detach()}

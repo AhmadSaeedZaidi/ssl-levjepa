@@ -19,6 +19,7 @@ import edu.tigers.autoreferee.module.AutoRefModule;
 import ssl.levjepa.PlaySelector;
 import ssl.levjepa.PlayInference;
 import ssl.levjepa.SupportFeatures;
+import ssl.levjepa.StickyPlay;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,8 +80,11 @@ public final class PlaySelectorRollout {
         int fixed = Integer.parseInt(args[6]);
         boolean divisionA = args[7].equals("DIV_A");
         boolean learned = args.length > 9 && args[9].equals("policy");
+        int holdTicks = args.length > 10 ? Integer.parseInt(args[10]) : 1;
+        double margin = args.length > 11 ? Double.parseDouble(args[11]) : 0;
+        double temperature = args.length > 12 ? Double.parseDouble(args[12]) : 0;
         if (episodes < 1 || seconds < 1 || seconds > 20 || Math.min(blue, yellow) < 2
-                || Math.max(blue, yellow) > (divisionA ? 11 : 6) || fixed < -2 || fixed >= PlaySelector.Play.values().length)
+                || Math.max(blue, yellow) > (divisionA ? 11 : 6) || fixed < -3 || fixed >= PlaySelector.Play.values().length)
             throw new IllegalArgumentException("Invalid play-selector rollout schedule");
         var app = new Sumatra();
         app.setHeadless(true);
@@ -104,7 +108,7 @@ public final class PlaySelectorRollout {
         stateField.setAccessible(true);
         var barrier = new SupportResetProbe.Barrier();
         agent.addObserver(barrier);
-        try (var scorer = args.length > 8 ? new PlayInference(Path.of(args[8]),
+        try (var scorer = args.length > 8 && !args[8].isEmpty() ? new PlayInference(Path.of(args[8]),
                      Path.of("C:/Windows/System32/onnxruntime.dll")) : null;
              var writer = Files.newBufferedWriter(path, StandardOpenOption.CREATE_NEW)) {
             if (scorer != null) scorer.warm();
@@ -127,11 +131,23 @@ public final class PlaySelectorRollout {
                 var choices = new ArrayList<Map<String, Object>>();
                 var prepared = new java.util.concurrent.atomic.AtomicReference<Prepared>();
                 var rng = new SplittableRandom(identity ^ 0x36b1a5c7L);
+                var sticky = new StickyPlay();
                 int fixedEpisode = fixed == -2 ? (int) (identity % PlaySelector.Play.values().length) : fixed;
                 PlaySelector.configure(team, frame -> {
                     boolean running = frame.getGameState().isRunning();
+                    if (!running) sticky.reset();
+                    int previous = sticky.active();
+                    int remaining = sticky.remaining();
                     int choice = 0;
                     double propensity = 1;
+                    if (running && fixedEpisode == -3) {
+                        if (remaining > 0) choice = sticky.takeHeld();
+                        else {
+                            choice = rng.nextInt(PlaySelector.Play.values().length);
+                            propensity = 1.0 / PlaySelector.Play.values().length;
+                            sticky.start(choice, 3 + rng.nextInt(2));
+                        }
+                    }
                     if (running && fixedEpisode >= 0) choice = fixedEpisode;
                     if (running && fixedEpisode == -1) {
                         int size = PlaySelector.Play.values().length;
@@ -141,20 +157,30 @@ public final class PlaySelectorRollout {
                     long now = frame.getWorldFrame().getTimestamp();
                     boolean inverted = frame.getWorldFrame().isInverted();
                     var decision = new java.util.LinkedHashMap<String, Object>();
-                    if (scorer != null && running) {
+                    if (learned && running && remaining > 0) choice = sticky.takeHeld();
+                    if (scorer != null && running && (!learned || remaining == 0)) {
                         long started = System.nanoTime();
                         var packed = prepared.getAndSet(null);
                         boolean current = packed != null && packed.decision() == now && packed.inverted() == inverted;
                         var prediction = current && packed.input() != null
-                                ? scorer.choose(packed.input(), new byte[]{1, 1, 1, 1, 1, 1}, started)
+                                ? scorer.choose(packed.input(), new byte[]{1, 1, 1, 1, 1, 1}, started,
+                                        previous, margin, temperature, rng)
                                 : new PlayInference.Result(0, (System.nanoTime() - started) / 1e6,
                                         current ? "invalid_features" : "stale_features");
                         if (packed != null) decision.put("prepare_ms", packed.prepareMs());
                         decision.put("latency_ms", prediction.latencyMs());
                         decision.put("fallback", prediction.fallback());
                         decision.put("onnx_play", prediction.play());
-                        if (learned) choice = prediction.play();
+                        if (learned) {
+                            choice = prediction.play();
+                            propensity = prediction.propensity();
+                            if (!prediction.fallback().isEmpty()) sticky.reset();
+                            else sticky.start(choice, holdTicks == 4 ? 3 + rng.nextInt(2) : holdTicks);
+                        }
                     }
+                    decision.put("previous_play", previous);
+                    decision.put("hold_before", remaining);
+                    decision.put("hold_after", sticky.remaining());
                     decision.putAll(Map.of("timestamp_ns", now, "legal_alternatives", running,
                             "play", choice, "propensity", propensity, "inverted", inverted));
                     choices.add(decision);
@@ -166,6 +192,7 @@ public final class PlaySelectorRollout {
                     if (state.getSimTime() != reset + tick * TICK_NS || state.getSimulatedBots().size() != blue + yellow
                             || !barrier.await(state.getSimTime())) throw new IllegalStateException("Simulation cadence or roster changed");
                     SupportResetProbe.processSkills(skills, barrier);
+                    if (!barrier.frame(team).getGameState().isRunning()) sticky.reset();
                     if (tick % 5 == 0) frames.add(SupportResetProbe.kinematics(state));
                     if (scorer != null && tick >= LEAD_IN_TICKS && (tick - LEAD_IN_TICKS) % 50 == 0
                             && tick < LEAD_IN_TICKS + seconds * 100) {

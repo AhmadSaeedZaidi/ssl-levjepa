@@ -180,7 +180,7 @@ def compile_overlay(output, lombok=None, *, support=False, java="java", prepare_
         input_files.extend(JAVA_DIR / name for name in ("SupportTrial.java", "SupportPolicy.java", "SupportResetProbe.java",
                                                       "NativeOnnxScorer.java", "SupportFeatures.java", "DeadlineSupportPolicy.java"))
     if strategy:
-        input_files.extend(JAVA_DIR / name for name in ("PlaySelector.java", "PlayInference.java", "PlaySelectorRollout.java"))
+        input_files.extend(JAVA_DIR / name for name in ("PlaySelector.java", "PlayInference.java", "PlaySelectorRollout.java", "StickyPlay.java"))
     preview = ["--enable-preview", "--release", "21"] if support else []
     _run([str(java),"--add-modules","jdk.unsupported","-m","jdk.compiler/com.sun.tools.javac.Main",
           *preview,

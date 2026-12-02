@@ -8,7 +8,8 @@ import numpy as np
 from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
 from .conservative_sweep import ALPHAS, MARGINS
 from .experiment import checksum, write_json
-from .play_evaluation import LIVE_ARMS
+from .play_data import running_intervals, source_episodes, switch_counts
+from .play_evaluation import ARMS, LIVE_ARMS
 from .train_entity import SEEDS
 
 
@@ -65,7 +66,32 @@ def audit_capture_results(path, registered, rows):
     return {"schedule_sha256": checksum(schedule), "model_sha256": evidence["model_sha256"], "sessions": sessions}
 
 
-def assemble(root, tracker_archive=None):
+def audit_prior_switches(path):
+    """Recount switches in the original issue 15 traces using the current metric."""
+    results = path / "results.json"
+    counts = {arm: {"non_native_switches": 0, "eligible_adjacent_pairs": 0, "episodes": 0}
+              for arm in LIVE_ARMS[3:]}
+    for row in read(results)["sessions"]:
+        if row["policy"] not in counts:
+            continue
+        totals = counts[row["policy"]]
+        episodes = list(source_episodes(path / row["name"]))
+        if len(episodes) != row["episodes"]:
+            raise ValueError(f"Prior live episode count differs for {row['name']}")
+        for episode in episodes:
+            ticks = episode["outcome_ticks_100hz"]
+            if not all("running" in tick for tick in ticks):
+                raise ValueError(f"Prior live referee trace is incomplete for {row['name']}")
+            switches = switch_counts(episode["decisions"], running_intervals(ticks))
+            totals["non_native_switches"] += switches["non_native_switches"]
+            totals["eligible_adjacent_pairs"] += switches["eligible_switch_pairs"]
+        totals["episodes"] += len(episodes)
+    if any(row["episodes"] != 30 or not row["eligible_adjacent_pairs"] for row in counts.values()):
+        raise ValueError("Prior switch comparison requires all 30 segments per learned arm")
+    return {"source_results_sha256": checksum(results), "switch_counts_by_arm": counts}
+
+
+def assemble(root, tracker_archive=None, prior_live=None):
     stage1 = read(root / "stage1/gate_17a.json")
     transitions = read(root / "packed_round3/manifest.json")
     sweep = read(root / "fit_round3/results.json")
@@ -177,6 +203,7 @@ def assemble(root, tracker_archive=None):
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
             "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation, "expanded_stage1_td": expanded_td,
             "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
+            "prior_switch_audit": audit_prior_switches(prior_live) if prior_live else None,
             "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
 
 
@@ -305,6 +332,20 @@ def report(data):
             lo, hi = metric["mean_ci95"]
             cells.append(f"{metric['mean']:.3f} [{lo:.3f}, {hi:.3f}]")
         lines.append(f"| {arm} | " + " | ".join(cells) + " |")
+    prior = data.get("prior_switch_audit")
+    if prior:
+        lines.extend(["", "The archived issue #15 traces were recounted using the same switch metric. "
+                      "The earlier figure of 2,058 refers to delivered pretrained non-native selections. "
+                      "The fractions below pool eligible adjacent ticks within each family across seeds. "
+                      "The two campaigns used different starts and training, so this is a descriptive comparison.",
+                      "", "| Learned family | Issue #15 | Issue #17 |", "|---|---:|---:|"])
+        for family in ARMS:
+            cells = []
+            for counts in (prior["switch_counts_by_arm"], live["switch_counts_by_arm"]):
+                switches = sum(counts[f"{family}_{seed}"]["non_native_switches"] for seed in SEEDS)
+                pairs = sum(counts[f"{family}_{seed}"]["eligible_adjacent_pairs"] for seed in SEEDS)
+                cells.append(f"{switches:,}/{pairs:,} ({switches / pairs:.1%})")
+            lines.append(f"| {family} | " + " | ".join(cells) + " |")
     shots = live["seed_mean_metrics"]["pretrained"]["shots"]
     lo, hi = shots["session_ci95"]
     lines.extend(["", f"Pretrained minus the mean of Native and Native Repeat was {shots['delta_vs_native']:+.3f} shots per segment "
@@ -326,8 +367,9 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--tracker-archive", type=Path)
+    parser.add_argument("--prior-live", type=Path, help="Optional issue 15 live directory for switch comparison")
     args = parser.parse_args()
-    evidence = assemble(args.run, args.tracker_archive)
+    evidence = assemble(args.run, args.tracker_archive, args.prior_live)
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / f"{REPORT}.json", evidence)
     (args.output / f"{REPORT}.md").write_text(report(evidence), encoding="utf-8")

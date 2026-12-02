@@ -86,6 +86,18 @@ def running_intervals(ticks):
     return intervals
 
 
+def switch_counts(decisions, intervals):
+    """Count adjacent legal ticks and play changes within uninterrupted open play."""
+    pairs = [(left, right) for left, right in zip(decisions, decisions[1:])
+             if left["legal_alternatives"] and right["legal_alternatives"]
+             and intervals[left["timestamp_ns"]] == intervals[right["timestamp_ns"]]]
+    return {
+        "eligible_switch_pairs": len(pairs),
+        "open_play_switches": sum(left["play"] != right["play"] for left, right in pairs),
+        "non_native_switches": sum(left["play"] != right["play"] and right["play"] != 0 for left, right in pairs),
+    }
+
+
 def scoreboard_deltas(outcome_ticks, our_slot):
     previous = None
     for tick in outcome_ticks:
@@ -164,13 +176,8 @@ def transitions(episode, *, reward_weights=None):
     metrics["team_lateral_centroid_m"] = float(sign * ally_xy[..., 1].mean())
     metrics["eligible_decisions"] = sum(decision["legal_alternatives"] for decision in decisions)
     metrics["scheduled_decisions"] = len(decisions)
-    pairs = [(left, right) for left, right in zip(decisions, decisions[1:])
-             if left["legal_alternatives"] and right["legal_alternatives"]
-             and intervals[left["timestamp_ns"]] == intervals[right["timestamp_ns"]]]
-    metrics["eligible_switch_pairs"] = len(pairs)
-    metrics["open_play_switches"] = sum(left["play"] != right["play"] for left, right in pairs)
-    metrics["non_native_switches"] = sum(left["play"] != right["play"] and right["play"] != 0 for left, right in pairs)
-    metrics["non_native_switch_fraction"] = metrics["non_native_switches"] / max(1, len(pairs))
+    metrics.update(switch_counts(decisions, intervals))
+    metrics["non_native_switch_fraction"] = metrics["non_native_switches"] / max(1, metrics["eligible_switch_pairs"])
 
     rewards, reward_terms = [], []
     for index, (start, end) in enumerate(zip(times, times[1:])):

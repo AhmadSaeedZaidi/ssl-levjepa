@@ -349,16 +349,34 @@ def report(data):
     shots = live["seed_mean_metrics"]["pretrained"]["shots"]
     lo, hi = shots["session_ci95"]
     lines.extend(["", f"Pretrained minus the mean of Native and Native Repeat was {shots['delta_vs_native']:+.3f} shots per segment "
-                  f"(95% paired session interval {lo:+.3f} to {hi:+.3f}). The JSON includes paired contrasts "
-                  "against both learned controls, arena and seed results, and per-episode telemetry.", "",
+                  f"(95% paired session interval {lo:+.3f} to {hi:+.3f}).", "",
+                  "| Matched learned control | Pretrained shot difference | 95% paired session interval |",
+                  "|---|---:|---:|"])
+    for control, metrics in live["pretrained_minus_matched_control"].items():
+        contrast = metrics["shots"]
+        lo, hi = contrast["session_ci95"]
+        lines.append(f"| {control} | {contrast['delta']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
+    native, repeat = (live["policy_metrics"][arm]["shots"]["mean"] for arm in ("native", "native_repeat"))
+    inference = live["inference_by_arm"]
+    calls = sum(row["eligible"] for row in inference.values())
+    fallbacks = sum(row["fallbacks"] for row in inference.values())
+    worst = max(row["ms_p50_p95_p99"][2] for row in inference.values())
+    lines.extend(["",
+                  f"During the parallel live evaluation, there were {fallbacks:,} fallbacks in {calls:,} eligible "
+                  f"calls ({fallbacks / calls:.2%}). The highest per-arm p99 was {worst:.2f} ms. "
+                  "The isolated qualification above used one simulator.", "",
                   "Simulator trajectories can diverge after identical starting kinematics. Native Repeat measures "
-                  "that variability under the same layout schedule.", "",
+                  f"that variability under the same layout schedule. The absolute difference between the native "
+                  f"replicates was {abs(native - repeat):.3f} shots per segment. The JSON includes arena and seed "
+                  "results and per-episode telemetry.", "",
                   "## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
                   "Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, "
                   "run the final sweep, qualify isolated inference, and run the paired live comparison. "
-                  "Fixed-play selection uses a separate validation schedule and can run during Stage 1.", ""])
+                  "Fixed-play selection uses a separate validation schedule and can run during Stage 1. "
+                  "Pass the archived issue #15 live directory to `conservative_report --prior-live` "
+                  "to reproduce the switch comparison.", ""])
     return "\n".join(lines)
 
 

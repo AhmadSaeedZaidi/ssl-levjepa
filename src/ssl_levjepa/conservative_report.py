@@ -55,7 +55,14 @@ def assemble(root, tracker_archive=None):
             raise ValueError(f"Missing registered CQL or margin ablations for {key}")
         timings.update({row["candidate"]: row["wall_seconds"] for row in rows})
     stage1["training"] = {str(s): read(root / f"stage1/seed_{s}/training_result.json") for s in SEEDS}
-    stage1["manifest"] = read(root / "stage1_data/manifest.json")
+    state_manifest = root / "stage1_data/manifest.json"
+    stage1["manifest"] = read(state_manifest)
+    sensitivity_path = root / "stage1/checkpoint_sensitivity.json"
+    if sensitivity_path.exists():
+        sensitivity = read(sensitivity_path)
+        if sensitivity["manifest_sha256"] != checksum(state_manifest):
+            raise ValueError("Stage-1 checkpoint sensitivity refers to a different corpus")
+        stage1["checkpoint_sensitivity"] = sensitivity
     trackers = read(tracker_archive) if tracker_archive else None
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
@@ -86,6 +93,15 @@ def report(data):
             trained, random = row["pretrained"][arena], row["random"][arena]
             lines.append(f"| {seed} | {arena} | {trained['ball_rmse_m']:.4f} / {random['ball_rmse_m']:.4f} | "
                          f"{trained['lane_rmse_m']:.4f} / {random['lane_rmse_m']:.4f} | {trained['min_dim_std']:.4f} |")
+    if "checkpoint_sensitivity" in stage1:
+        lines.extend(["", "The retrospective checkpoint check uses the same validation episodes. "
+                      "The 100-epoch checkpoints remained the TD initializers.", "",
+                      "| Earlier checkpoint | Seeds passing every Stage-1 check | Smallest arena latent std |",
+                      "|---|---|---|"])
+        for epoch, rows in stage1["checkpoint_sensitivity"]["epochs"].items():
+            passed = sum(row["gate_17a"] for row in rows.values())
+            min_std = min(arena["min_dim_std"] for row in rows.values() for arena in row["pretrained"].values())
+            lines.append(f"| {epoch} | {passed}/{len(rows)} | {min_std:.4f} |")
     lines.extend(["", "## Sticky exploration and conservative fitting", "",
                   "| Round | Train episodes | Train transitions | Validation episodes | Validation transitions | Train selector fallbacks | Retried captures |",
                   "|---|---|---|---|---|---|---|"])

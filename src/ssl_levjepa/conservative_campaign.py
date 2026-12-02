@@ -7,7 +7,7 @@ from pathlib import Path
 from .experiment import checksum, write_json
 from .play_campaign import ROSTERS
 from .play_data import source_episodes
-from .play_rollout import capture
+from .play_rollout import capture_with_retry
 
 
 def schedule_round(round_number):
@@ -61,10 +61,9 @@ def collect_round(output, classes, java, controller, workers, port, round_number
     def collect(job):
         index, task = job
         folder = output / task["name"]
-        if not folder.exists():
-            args = {key: value for key, value in task.items() if key not in ("name", "split")}
-            capture(folder, classes, java, controller, port=port + 10 * index, onnx=graph, learned=graph is not None,
-                    cpu_threads=2, hold_ticks=4 if graph else 1, margin=margin, temperature=temperature, **args)
+        args = {key: value for key, value in task.items() if key not in ("name", "split")}
+        capture_with_retry(folder, classes, java, controller, port=port + 10 * index, onnx=graph, learned=graph is not None,
+                           cpu_threads=2, hold_ticks=4 if graph else 1, margin=margin, temperature=temperature, **args)
         protocol = json.loads((folder / "protocol.json").read_text(encoding="utf-8"))
         if protocol["onnx_sha256"] != registered["graph_sha256"] or protocol["build_sha256"] != registered["build_sha256"]:
             raise ValueError("Capture model or compiled overlay differs from the registered round")

@@ -46,6 +46,17 @@ def gated_play(q, legal, current, margin):
     return torch.where(advantage.squeeze(-1) >= margin, best, reference)
 
 
+def pooled_play_state(history, valid):
+    """Common raw representation for the raw control and independent fitted-Q evaluation."""
+    history = history.masked_fill(~valid[:, None, :, None], 0.)
+    features = []
+    for state in (history[:, -1], history.mean(1)):
+        for membership in (18, 19, 20):
+            weights = state[..., membership:membership + 1]
+            features.append((state * weights).sum(1) / weights.sum(1).clamp_min(1.))
+    return torch.cat(features, dim=-1)
+
+
 class PlayValue(nn.Module):
     """One shared state encode, then one Q value and pooled latent per play."""
     def __init__(self, raw=False):
@@ -59,15 +70,9 @@ class PlayValue(nn.Module):
         self.future = nn.Linear(width, width)
 
     def encode(self, history, valid):
-        history = history.masked_fill(~valid[:, None, :, None], 0.)
         if self.backbone is not None:
-            return self.backbone(history, valid)
-        features = []
-        for state in (history[:, -1], history.mean(1)):
-            for membership in (18, 19, 20):
-                weights = state[..., membership:membership + 1]
-                features.append((state * weights).sum(1) / weights.sum(1).clamp_min(1.))
-        return None, self.raw(torch.cat(features, dim=-1))
+            return self.backbone(history.masked_fill(~valid[:, None, :, None], 0.), valid)
+        return None, self.raw(pooled_play_state(history, valid))
 
     def predict(self, scene, legal_plays):
         play = self.play.weight[None].expand(scene.shape[0], -1, -1)

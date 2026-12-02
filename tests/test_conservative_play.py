@@ -1,10 +1,18 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import torch
 
 from ssl_levjepa.conservative_campaign import schedule_round, verify_hold
+from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
+from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas
+from ssl_levjepa.play_evaluation import LIVE_ARMS
+from ssl_levjepa.play_fqe import FittedQ, policy_choices
 from ssl_levjepa.play_learning import conservative_penalty, gated_play
+from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
 
 
 class ConservativePlayTest(unittest.TestCase):
@@ -56,3 +64,59 @@ class ConservativePlayTest(unittest.TestCase):
                 ids = set(range(row["first"], row["first"] + row["episodes"]))
                 self.assertFalse(seen & ids)
                 seen.update(ids)
+
+    def test_live_schedule_pairs_layouts_without_reusing_validation_or_episode_ids(self):
+        tasks = list(live_schedule(3))
+        validation_seeds = {seed for row in fixed_schedule() for seed in
+                            range(row["layout_first"], row["layout_first"] + row["episodes"])}
+        used_ids, layouts_by_arm = set(), {}
+        for arm in LIVE_ARMS:
+            rows = [row for row in tasks if row["policy"] == arm]
+            self.assertEqual({arena: sum(row["episodes"] for row in rows if row["division"] == arena)
+                              for arena in ("DIV_A", "DIV_B")}, {"DIV_A": 120, "DIV_B": 120})
+            layouts_by_arm[arm] = set()
+            for row in rows:
+                self.assertEqual(row["seconds"], 20)
+                ids = set(range(row["first"], row["first"] + row["episodes"]))
+                self.assertFalse(used_ids & ids)
+                used_ids.update(ids)
+                layouts_by_arm[arm].update(range(row["layout_first"], row["layout_first"] + row["episodes"]))
+        for seeds in layouts_by_arm.values():
+            self.assertEqual(len(seeds), 240)
+            self.assertEqual(seeds, layouts_by_arm["native"])
+            self.assertFalse(seeds & validation_seeds)
+
+    def test_capture_retry_preserves_failed_trace_and_reuses_completed_capture(self):
+        def record(output, *, first):
+            output.mkdir()
+            if not (output.parent / "failed_attempts").exists():
+                (output / "controller.log").write_text("panic", encoding="utf-8")
+                write_json(output / "runtime.json", {"status": "failed"})
+                raise CaptureFailed("controller exited")
+            write_json(output / "runtime.json", {"status": "completed"})
+            return output / "episodes.jsonl"
+
+        with TemporaryDirectory() as folder, patch("ssl_levjepa.play_rollout.capture", side_effect=record) as capture:
+            target = Path(folder).resolve() / "session"
+            self.assertEqual(capture_with_retry(target, first=42), target / "episodes.jsonl")
+            self.assertEqual(capture_with_retry(target, first=42), target / "episodes.jsonl")
+            self.assertEqual(capture.call_args_list[0], capture.call_args_list[1])
+            self.assertEqual(capture.call_count, 2)
+            archive = target.parent / "failed_attempts/session/attempt_01/controller.log"
+            self.assertEqual(archive.read_text(encoding="utf-8"), "panic")
+
+    def test_fqe_respects_existing_holds_and_does_not_bootstrap_terminals(self):
+        q = torch.tensor([[0., .2, .5], [0., .25, .5], [0., .2, .5]])
+        legal = torch.tensor([[True, True, True], [True, True, True], [True, False, False]])
+        torch.testing.assert_close(policy_choices(q, legal, torch.tensor([1, 1, 1]),
+                                                  torch.tensor([2, 0, 2]), .1), torch.tensor([1, 2, 0]))
+        history = torch.zeros(6, 2, 16, 23, 26)
+        rows = {"history": history, "valid": torch.ones(6, 2, 23, dtype=torch.bool),
+                "action": torch.arange(6)[:, None], "previous_play": torch.zeros(6, 1, dtype=torch.long),
+                "hold_before": torch.zeros(6, 1, dtype=torch.long), "reward": torch.ones(6, 1),
+                "done": torch.ones(6, 1, dtype=torch.bool)}
+        evaluator = FittedQ(rows, rows)
+        reference = evaluator.estimate(torch.zeros(6, 2, dtype=torch.long), torch.zeros(6, 2, dtype=torch.long))
+        self.assertGreater(reference["fqe_initial_value"], .95)
+        self.assertLess(reference["fqe_initial_value"], 1.01)
+        self.assertEqual(reference["fqe_training_action_counts"], [1] * 6)

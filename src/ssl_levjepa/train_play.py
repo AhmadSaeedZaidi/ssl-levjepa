@@ -43,6 +43,12 @@ def pack(captures, output):
                 or protocol["build_sha256"] != plan["build_sha256"]
                 or protocol["onnx_sha256"] != plan.get("graph_sha256")):
             raise ValueError("Training requires the registered arena and active-referee build")
+        if rounds[0] and (protocol["controller_sha256"] != plan["controller_sha256"]
+                          or protocol["duration_s"] != task["seconds"] or protocol["roster"] != task["roster"]
+                          or protocol["hold_ticks"] != (1 if plan["round"] == 1 else 4)
+                          or protocol["temperature"] != plan["temperature"]
+                          or protocol["advantage_margin"] != plan["advantage_margin"]):
+            raise ValueError("Exploration capture differs from the registered behavior policy")
         records = list(source_episodes(directory))
         identities = [episode["episode_id"] for episode in records]
         if (identities != list(range(task["first"], task["first"] + task["episodes"])) or seen.intersection(identities)
@@ -99,7 +105,10 @@ def load(root, device):
         with np.load(file, allow_pickle=False) as source:
             if source["episode_id"].tolist() != row["episode_ids"]:
                 raise ValueError("Dataset manifest episode IDs disagree with the shard")
-            arrays = {key: source[key] for key in ("history", "valid", "legal", "action", "reward", "done")}
+            keys = ("history", "valid", "legal", "action", "reward", "done")
+            if manifest["schema"] == "play-transitions-v2":
+                keys += ("previous_play", "hold_before", "propensity")
+            arrays = {key: source[key] for key in keys}
         for index in range(len(row["episode_ids"])):
             episode = {key: value[index] for key, value in arrays.items()}
             totals, discount, bootstrap = multistep(episode["reward"], episode["done"])
@@ -131,14 +140,18 @@ def batch(rows, index, reflection):
             rows["returns"][episode, tick], rows["discount"][episode, tick], bootstrap, v[episode, last], last_legal)
 
 
-def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0.):
+def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(parents=True, exist_ok=resume)
+    checkpoint, latest = output / "best.pt", output / "resume.pt"
+    protocol = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size, "alpha_cql": alpha_cql,
+                "manifest_sha256": checksum(data / "manifest.json"), "stage1_sha256": checksum(stage1) if stage1 else None}
     torch.manual_seed(seed)
     torch.set_num_threads(2)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    splits = load(data, device)
+    if splits is None:
+        splits = load(data, device)
     model = PlayLearner(arm, seed, stage1).to(device)
     encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
     ids = {id(parameter) for parameter in encoder}
@@ -147,11 +160,24 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         groups.append({"params": encoder, "lr": .0003 * .05})
     optimizer = torch.optim.AdamW(groups, lr=.0003, weight_decay=.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
-    started, best = perf_counter(), float("inf")
+    started, best, previous_seconds, first_epoch = perf_counter(), float("inf"), 0., 1
     epochs_log = []
+    if resume and latest.exists():
+        saved = torch.load(latest, weights_only=True, map_location="cpu")
+        if saved["protocol"] != protocol:
+            raise ValueError("Saved play selector training uses a different protocol")
+        model.load_state_dict(saved["learner"])
+        optimizer.load_state_dict(saved["optimizer"])
+        scheduler.load_state_dict(saved["scheduler"])
+        torch.set_rng_state(saved["torch_rng"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(saved["cuda_rng"])
+        epochs_log, best = saved["epochs_log"], saved["best"]
+        previous_seconds = epochs_log[-1]["elapsed_seconds"]
+        first_epoch = epochs_log[-1]["epoch"] + 1
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    for epoch in range(1, epochs + 1):
+    for epoch in range(first_epoch, epochs + 1):
         result = {}
         for split, rows in splits.items():
             training = split == "train"
@@ -163,8 +189,6 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
                 for selected in indexes.split(batch_size):
                     mirror = torch.rand(len(selected), device=device) < .5 if training else None
                     loss, terms = model.loss(*batch(rows, selected, mirror), alpha_cql=alpha_cql if training else 0.)
-                    if not torch.isfinite(loss):
-                        raise RuntimeError("Nonfinite play training objective")
                     if training:
                         optimizer.zero_grad(set_to_none=True)
                         loss.backward()
@@ -172,23 +196,30 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
                         optimizer.step()
                         model.update_target()
                     for name, value in {**terms, "objective": loss.detach()}.items():
-                        sums[name] = sums.get(name, 0.) + float(value) * len(selected)
-            result[split] = {key: value / total for key, value in sums.items()}
+                        sums[name] = sums.get(name, 0.) + value * len(selected)
+            result[split] = dict(zip(sums, (torch.stack(tuple(sums.values())) / total).tolist(), strict=True))
+            if not all(math.isfinite(value) for value in result[split].values()):
+                raise RuntimeError("Nonfinite play training objective")
         if result["validation"]["td"] < best:
             best = result["validation"]["td"]
-            temp, checkpoint = output / ".best.pt.partial", output / "best.pt"
+            temp = output / ".best.pt.partial"
             torch.save({"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch, "alpha_cql": alpha_cql}, temp)
             temp.replace(checkpoint)
         scheduler.step()
-        epochs_log.append({"epoch": epoch, "elapsed_seconds": perf_counter() - started, **result})
+        epochs_log.append({"epoch": epoch, "elapsed_seconds": previous_seconds + perf_counter() - started, **result})
+        if resume:
+            temporary = output / ".resume.pt.partial"
+            torch.save({"protocol": protocol, "learner": model.state_dict(), "optimizer": optimizer.state_dict(),
+                        "scheduler": scheduler.state_dict(), "torch_rng": torch.get_rng_state(),
+                        "cuda_rng": torch.cuda.get_rng_state() if device.type == "cuda" else None,
+                        "epochs_log": epochs_log, "best": best}, temporary)
+            temporary.replace(latest)
         write_json(output / "epochs.json", epochs_log)
         print(epochs_log[-1], flush=True)
-    result = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size, "step_discount": GAMMA,
-              "alpha_cql": alpha_cql,
+    result = {**protocol, "step_discount": GAMMA,
               "n_step": N_STEP, "selection": "minimum validation TD loss", "best_validation_td": best,
               "counts": {name: rows["action"].numel() for name, rows in splits.items()},
-              "manifest_sha256": checksum(data / "manifest.json"), "checkpoint_sha256": checksum(checkpoint),
-              "stage1_sha256": checksum(stage1) if stage1 else None, "wall_seconds": perf_counter() - started,
+              "checkpoint_sha256": checksum(checkpoint), "wall_seconds": previous_seconds + perf_counter() - started,
               "device": torch.cuda.get_device_name() if device.type == "cuda" else "CPU",
               "peak_reserved_bytes": torch.cuda.max_memory_reserved() if device.type == "cuda" else None}
     write_json(output / "training.json", result)

@@ -1,0 +1,110 @@
+"""Held-out fitted Q evaluation for a policy that tracks its active play and remaining hold."""
+from pathlib import Path
+
+import torch
+from torch.nn import functional as F
+
+from .play_learning import PLAYS, PlayValue, gated_play, pooled_play_state
+
+
+FQE_GAMMA = .97
+FQE_RIDGE = .02
+FQE_ITERATIONS = 40
+MARGINS = (0., .025, .075, .15, .30)
+
+
+def policy_choices(q, legal, current, held, margin):
+    proposed = gated_play(q, legal, current, margin)
+    keep = legal.gather(-1, current.unsqueeze(-1)).squeeze(-1) & (held > 0)
+    return torch.where(keep, current, proposed)
+
+
+def context(rows):
+    previous = F.pad(rows["previous_play"], (0, 1))
+    held = F.pad(rows["hold_before"], (0, 1))
+    return previous, held
+
+
+@torch.inference_mode()
+def shared_features(rows):
+    history, valid = rows["history"], rows["valid"]
+    n, ticks = history.shape[:2]
+    pooled = torch.cat([pooled_play_state(h, mask) for h, mask in zip(
+        history.flatten(0, 1).split(512), valid.flatten(0, 1).split(512), strict=True)]).reshape(n, ticks, -1)
+    previous, held = context(rows)
+    time = torch.linspace(1., 0., ticks, device=history.device).expand(n, -1)
+    return torch.cat((pooled, F.one_hot(previous, len(PLAYS)).float(), held[..., None].float() / 3., time[..., None]), dim=-1)
+
+
+@torch.inference_mode()
+def model_values(rows, model):
+    keys = ("history", "valid", "legal")
+    size = rows["legal"].shape[:2]
+    inputs = (rows[key].flatten(0, 1).split(512) for key in keys)
+    return torch.cat([model(*batch)[0] for batch in zip(*inputs, strict=True)]).reshape(*size, len(PLAYS))
+
+
+class FittedQ:
+    """A shared regularized linear evaluator with fixed Fourier features and per-play heads."""
+    @torch.inference_mode()
+    def __init__(self, train, validation):
+        train_x, validation_x = (shared_features(rows) for rows in (train, validation))
+        flatten = train_x[:, :-1].flatten(0, 1)
+        scale = flatten.std(0, unbiased=False).clamp_min(.001)
+        mean = flatten.mean(0)
+        random = torch.Generator(device=train_x.device).manual_seed(1717)
+        dim = train_x.shape[-1]
+        weight = torch.randn((dim, 64), generator=random, device=train_x.device) / dim ** .5
+        phase = 2 * torch.pi * torch.rand(64, generator=random, device=train_x.device)
+
+        def transform(values):
+            z = ((values - mean) / scale).clamp(-8., 8.)
+            return torch.cat((torch.ones_like(z[..., :1]), z, (z @ weight + phase).cos()), dim=-1)
+
+        train_x = transform(train_x)
+        self.validation_x = transform(validation_x)
+        self.reward = train["reward"]
+        self.discount = FQE_GAMMA * (~train["done"]).float()
+        self.next_x = train_x[:, 1:]
+        design = train_x[:, :-1]
+        self.groups = []
+        self.action_counts = []
+        for action in range(len(PLAYS)):
+            selected = train["action"] == action
+            features = design[selected]
+            count = len(features)
+            if not count:
+                raise ValueError(f"FQE has no logged support for play {action}")
+            gram = features.T @ features + count * FQE_RIDGE * torch.eye(features.shape[-1], device=features.device)
+            self.groups.append((selected, features.T.contiguous(), torch.linalg.cholesky(gram)))
+            self.action_counts.append(count)
+
+    @torch.inference_mode()
+    def estimate(self, choices_train, choices_validation):
+        choice = choices_train[:, 1:, None]
+        target = self.reward
+        for _ in range(FQE_ITERATIONS):
+            weights = torch.cat([torch.cholesky_solve((features @ target[selected])[:, None], gram)
+                                 for selected, features, gram in self.groups], dim=-1)
+            next_values = (self.next_x @ weights).gather(-1, choice).squeeze(-1)
+            target = self.reward + self.discount * next_values
+        start = (self.validation_x[:, 0] @ weights).gather(-1, choices_validation[:, :1]).squeeze(-1)
+        if not torch.isfinite(start).all():
+            raise RuntimeError("Fitted Q produced nonfinite held-out values")
+        return {"fqe_initial_value": start.mean().item(), "validation_episodes": len(start),
+                "fqe_initial_std": start.std(unbiased=False).item(), "fqe_training_action_counts": self.action_counts,
+                "heldout_chosen_play_counts": torch.bincount(choices_validation.flatten(), minlength=len(PLAYS)).tolist()}
+
+
+def evaluate(checkpoint: Path, train, validation, nuisance):
+    saved = torch.load(checkpoint, weights_only=True, map_location="cpu")
+    model = PlayValue(raw=saved["arm"] == "raw_state")
+    model.load_state_dict(saved["online"], strict=True)
+    model.eval().to(train["history"].device)
+    values = [model_values(rows, model) for rows in (train, validation)]
+    contexts = [(rows["legal"], *context(rows)) for rows in (train, validation)]
+    result = []
+    for margin in MARGINS:
+        train_choices, validation_choices = [policy_choices(q, *settings, margin) for q, settings in zip(values, contexts, strict=True)]
+        result.append({"margin": margin, **nuisance.estimate(train_choices, validation_choices)})
+    return result

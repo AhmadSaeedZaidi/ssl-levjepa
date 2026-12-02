@@ -13,13 +13,39 @@ from .private_controller import configure, running
 from .simulator import SUMATRA_RUNTIME
 
 
+class CaptureFailed(RuntimeError):
+    """A simulator or controller process failed to record the scheduled capture."""
+
+
+def capture_with_retry(output, *args, **kwargs):
+    """Resume completed captures and preserve failed attempts before replaying the same starts."""
+    output = output.resolve()
+    for attempt in range(4):
+        if output.exists():
+            runtime = output / "runtime.json"
+            if runtime.is_file() and json.loads(runtime.read_text(encoding="utf-8"))["status"] == "completed":
+                return output / "episodes.jsonl"
+            archive = output.parent / "failed_attempts" / output.name
+            archive.mkdir(parents=True, exist_ok=True)
+            archived = sorted(archive.iterdir())
+            if len(archived) >= 4:
+                raise CaptureFailed(f"Retry limit reached for {output.name}; see {archive}")
+            output.rename(archive / f"attempt_{len(archived) + 1:02}")
+        try:
+            return capture(output, *args, **kwargs)
+        except (CaptureFailed, subprocess.SubprocessError) as error:
+            if attempt == 3:
+                raise
+            print(f"Retrying {output.name} with the same registered starts: {error}", flush=True)
+
+
 def build(output, java, lombok):
     output.mkdir(parents=True, exist_ok=False)
     return compile_overlay(output, lombok, support=True, strategy=True, java=java, prepare_runtime=False)
 
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
-            onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0.):
+            onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0., layout_first=None):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
@@ -27,6 +53,7 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             or (onnx is not None and not onnx.is_file()) or (learned and (onnx is None or play != 0))
             or hold_ticks not in (1, 3, 4) or not math.isfinite(margin) or margin < 0
             or not math.isfinite(temperature) or temperature < 0
+            or (layout_first is not None and (type(layout_first) is not int or layout_first < 0))
             or (not learned and (hold_ticks != 1 or margin or temperature))
             or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
         raise ValueError("Invalid play-selector rollout schedule")
@@ -44,10 +71,14 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             "PlaySelectorRollout", str(path), *map(str, (first, episodes, seconds, *roster, play, division))]
     if cpu_threads is not None:
         args.insert(2, f"-XX:ActiveProcessorCount={cpu_threads}")
-    if onnx is not None:
-        args.extend((str(onnx.resolve()), "policy" if learned else "shadow", str(hold_ticks), str(margin), str(temperature)))
+    if onnx is not None or layout_first is not None:
+        args.extend((str(onnx.resolve()) if onnx is not None else "", "policy" if learned else "shadow",
+                     str(hold_ticks), str(margin), str(temperature)))
+    if layout_first is not None:
+        args.append(str(layout_first))
     write_json(output / "protocol.json", {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
-                                         "duration_s": seconds, "play": play, "seed_rule": "episode_id", "command": args,
+                                         "duration_s": seconds, "play": play, "seed_rule": "episode_id" if layout_first is None else "paired_layout_seed",
+                                         "first_layout_seed": layout_first if layout_first is not None else first, "command": args,
                                          "autoref_mode": "ACTIVE",
                                          "jvm_active_processor_count": cpu_threads,
                                          "hold_ticks": hold_ticks, "advantage_margin": margin, "temperature": temperature,
@@ -56,9 +87,26 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
                                          "build_sha256": checksum(classes.parent / "build.json")})
     started, status = monotonic(), "failed"
     try:
-        with (output / "simulator.log").open("xb") as log, running(runtime, controller_args, output / "controller.log"):
-            subprocess.run(args, cwd=runtime, stdout=log, stderr=subprocess.STDOUT, check=True,
-                           timeout=max(180, episodes * (seconds * 12 + 30)))
+        with (output / "simulator.log").open("xb") as log, running(runtime, controller_args, output / "controller.log") as referee:
+            deadline = monotonic() + max(180, episodes * (seconds * 12 + 30))
+            with subprocess.Popen(args, cwd=runtime, stdout=log, stderr=subprocess.STDOUT) as simulator:
+                try:
+                    while simulator.poll() is None:
+                        if referee.poll() is not None:
+                            raise CaptureFailed(f"Private SSL Game Controller exited with status {referee.returncode}")
+                        if monotonic() >= deadline:
+                            raise CaptureFailed("Sumatra exceeded the capture time budget")
+                        try:
+                            simulator.wait(timeout=1)
+                        except subprocess.TimeoutExpired:
+                            pass
+                    if simulator.returncode:
+                        raise CaptureFailed(f"Sumatra exited with status {simulator.returncode}")
+                    if referee.poll() is not None:
+                        raise CaptureFailed(f"Private SSL Game Controller exited with status {referee.returncode}")
+                finally:
+                    if simulator.poll() is None:
+                        simulator.kill()
         with path.open(encoding="utf-8") as stream:
             ids = [json.loads(line)["episode_id"] for line in stream]
         if ids != list(range(first, first + episodes)):
@@ -91,6 +139,7 @@ def main():
     rollout.add_argument("--hold-ticks", type=int, choices=(1, 3, 4), default=1, help="4 samples either three or four ticks")
     rollout.add_argument("--margin", type=float, default=0.)
     rollout.add_argument("--temperature", type=float, default=0.)
+    rollout.add_argument("--layout-first", type=int, help="Independent layout seed range shared across comparison arms")
     for command in (compiler, rollout):
         command.add_argument("--java", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)

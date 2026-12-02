@@ -1,0 +1,157 @@
+"""Assemble issue #17 results after all registered experiments finish."""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK
+from .conservative_sweep import ALPHAS, MARGINS
+from .experiment import checksum, write_json
+from .play_evaluation import LIVE_ARMS
+from .train_entity import SEEDS
+
+
+REPORT = "issue-17-conservative-play-selector"
+LIVE_FIELDS = ("shots", "same_possession_xg", "turnovers", "possession_share", "goals", "non_native_switch_fraction")
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def assemble(root, tracker_archive=None):
+    stage1 = read(root / "stage1/gate_17a.json")
+    transitions = read(root / "packed_round3/manifest.json")
+    sweep = read(root / "fit_round3/results.json")
+    fixed = read(root / "fixed_validation/results.json")
+    timing = read(root / "qualification/results.json")
+    live = read(root / "live/results.json")
+    learned = set(LIVE_ARMS[3:])
+    if (set(stage1["seeds"]) != set(map(str, SEEDS)) or set(sweep["members"]) != learned
+            or set(timing["arms"]) != learned or set(live["policy_metrics"]) != set(LIVE_ARMS)
+            or live["episodes"] != 2 * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK * len(LIVE_ARMS)
+            or live["paired_layout_starts"] != 2 * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK):
+        raise ValueError("The registered seeds, ONNX qualification, and live comparison must be complete")
+    round_counts = {}
+    for number in (1, 2, 3):
+        plan = root / f"round{number}/schedule.json"
+        sessions = [row for row in transitions["shards"] if row["round"] == number]
+        round_counts[number] = {split: {
+            "episodes": sum(row["episodes"] for row in sessions if row["split"] == split),
+            "transitions": sum(row["transitions"] for row in sessions if row["split"] == split),
+            "action_counts": np.asarray([row["action_counts"] for row in sessions if row["split"] == split]).sum(0).tolist(),
+        } for split in ("train", "validation")}
+        if round_counts[number]["train"]["transitions"] != 21_000 or round_counts[number]["validation"]["transitions"] != 2520:
+            raise ValueError("Sticky training and validation collection is incomplete")
+        round_counts[number]["schedule_sha256"] = checksum(plan)
+        round_counts[number]["failed_attempts"] = len(list((plan.parent / "failed_attempts").glob("*/attempt_*")))
+    timings = {}
+    for key, member in sweep["members"].items():
+        rows = member["validation_sweep"]
+        if {(row["alpha_cql"], row["margin"]) for row in rows} != {(a, m) for a in ALPHAS for m in MARGINS}:
+            raise ValueError(f"Missing registered CQL or margin ablations for {key}")
+        timings.update({row["candidate"]: row["wall_seconds"] for row in rows})
+    stage1["training"] = {str(s): read(root / f"stage1/seed_{s}/training_result.json") for s in SEEDS}
+    stage1["manifest"] = read(root / "stage1_data/manifest.json")
+    trackers = read(tracker_archive) if tracker_archive else None
+    return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
+            "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
+            "isolated_timing": timing, "live": live, "transition_manifest_sha256": checksum(root / "packed_round3/manifest.json")}
+
+
+def report(data):
+    stage1, sweep, timing, live = (data[key] for key in ("stage1", "sweep", "isolated_timing", "live"))
+    status = lambda value: "passed" if value else "failed"
+    lines = ["# Issue #17 Conservative Play Selector", "",
+             f"Gate 17A **{status(stage1['pass'])}**. Gate 17B **{status(sweep['pass'])}**. "
+             f"Isolated 11v11 timing and fallback qualification **{status(timing['pass'])}**.", "",
+             "## Stage 1", "",
+             f"The compact 26-feature encoder trained for {stage1['epochs']} epochs in each of three seeds. "
+             f"The state corpus contained {stage1['manifest']['episodes']} simulator episodes and "
+             f"{stage1['manifest']['public_match_episodes']} public match episodes.", ""]
+    if data["public_tracker_audit"]:
+        matches = data["public_tracker_audit"]["matches"]
+        observed = sum(row["observations"] for row in matches)
+        usable = sum(row["strict_windows"] for row in matches)
+        lines.extend([f"The public archive contained {observed:,} filtered observations from {len(matches)} matches "
+                      f"and {usable} windows at the required exact 20 Hz cadence.", ""])
+    lines.extend(["Forecast errors are in meters. Each cell pairs the pretrained and matched random encoder.", "",
+                  "| Seed | Arena | Ball RMSE (trained / random) | Lane RMSE (trained / random) | Trained min latent std |",
+                  "|---|---|---|---|---|"])
+    for seed, row in stage1["seeds"].items():
+        for arena in ("DIV_B", "DIV_A"):
+            trained, random = row["pretrained"][arena], row["random"][arena]
+            lines.append(f"| {seed} | {arena} | {trained['ball_rmse_m']:.4f} / {random['ball_rmse_m']:.4f} | "
+                         f"{trained['lane_rmse_m']:.4f} / {random['lane_rmse_m']:.4f} | {trained['min_dim_std']:.4f} |")
+    lines.extend(["", "## Sticky exploration and conservative fitting", "",
+                  "| Round | Train episodes | Train transitions | Validation episodes | Validation transitions | Retried captures |",
+                  "|---|---|---|---|---|---|"])
+    for number, row in data["sticky_rounds"].items():
+        train, val = row["train"], row["validation"]
+        lines.append(f"| {number} | {train['episodes']} | {train['transitions']:,} | {val['episodes']} | "
+                     f"{val['transitions']:,} | {row['failed_attempts']} |")
+    lines.extend(["", "Round 1 used uniform exploration. Rounds 2 and 3 used the previous round’s pretrained "
+                  "Q scorer with Boltzmann exploration. Each sampled play lasted three or four 500 ms ticks unless "
+                  "referee stoppage cleared the hold. Each split retained whole simulator sessions.", "",
+                  f"The final CQL sweep consumed {data['td_training_hours']:.2f} hours of training wall time. "
+                  "The FQE model fitted training transitions and scored validation starts to select alpha and margin. "
+                  "The selected FQE estimates can be optimistic because the same validation data drove selection. "
+                  "Coverage of states reached by a different policy is limited, so the independently scheduled live "
+                  "comparison is the test of tactical performance.", "",
+                  "| Arm | CQL alpha | Margin | Validation TD | Validation FQE | ONNX max abs error | 11v11 p99 (ms) | Isolated fallbacks |",
+                  "|---|---|---|---|---|---|---|---|"])
+    for key, member in sweep["members"].items():
+        selected, isolated = member["selected"], timing["arms"][key]
+        parity = max(member["export"]["max_abs_pytorch_ort_error"].values())
+        p99 = isolated.get("latency_ms_p50_p95_p99", [None] * 3)[2]
+        attempts = isolated["eligible_calls"]
+        fallbacks = sum(isolated.get("fallbacks", {}).values())
+        latency = "unavailable" if p99 is None else f"{p99:.3f}"
+        lines.append(f"| {key} | {selected['alpha_cql']} | {selected['margin']} | {selected['best_validation_td']:.5f} | "
+                     f"{selected['fqe_initial_value']:.5f} | {parity:.3g} | {latency} | {fallbacks}/{attempts} |")
+    lines.extend(["", "## Live results", "",
+                  f"Each arm ran {live['matched_segments_per_arm']} fresh 20-second segments, half 6v6 and half 11v11. "
+                  f"Initial kinematics agreed across all arms on {live['paired_exact_initial_kinematics']}/"
+                  f"{live['paired_layout_starts']} layout seeds. The fixed-play control was {data['fixed_validation']['chosen_name']}.", "",
+                  "Cells show the per-segment mean followed by the 95% session-bootstrap interval. "
+                  "The switch fraction uses adjacent open-play ticks and counts changes into a non-native play.", "",
+                  "| Arm | Shots | Same-possession xG | Turnovers | Possession share | Official goals | Non-native switch fraction |",
+                  "|---|---|---|---|---|---|---|"])
+    for arm, metrics in live["policy_metrics"].items():
+        cells = []
+        for field in LIVE_FIELDS:
+            metric = metrics[field]
+            lo, hi = metric["mean_ci95"]
+            cells.append(f"{metric['mean']:.3f} [{lo:.3f}, {hi:.3f}]")
+        lines.append(f"| {arm} | " + " | ".join(cells) + " |")
+    shots = live["seed_mean_metrics"]["pretrained"]["shots"]
+    lo, hi = shots["session_ci95"]
+    lines.extend(["", f"Pretrained minus the mean of Native and Native Repeat was {shots['delta_vs_native']:+.3f} shots per segment "
+                  f"(95% paired session interval {lo:+.3f} to {hi:+.3f}). The JSON includes paired contrasts "
+                  "against both learned controls, arena and seed results, and per-episode telemetry.", "",
+                  "Simulator trajectories can diverge after identical starting kinematics. Native Repeat measures "
+                  "that variability under the same layout schedule.", "",
+                  "## Reproduction", "",
+                  "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
+                  "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
+                  "Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, "
+                  "run the final sweep, qualify isolated inference, and run the paired live comparison. "
+                  "Fixed-play selection uses a separate validation schedule and can run during Stage 1.", ""])
+    return "\n".join(lines)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tracker-archive", type=Path)
+    args = parser.parse_args()
+    evidence = assemble(args.run, args.tracker_archive)
+    args.output.mkdir(parents=True, exist_ok=True)
+    write_json(args.output / f"{REPORT}.json", evidence)
+    (args.output / f"{REPORT}.md").write_text(report(evidence), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

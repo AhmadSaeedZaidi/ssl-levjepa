@@ -83,6 +83,7 @@ public final class PlaySelectorRollout {
         int holdTicks = args.length > 10 ? Integer.parseInt(args[10]) : 1;
         double margin = args.length > 11 ? Double.parseDouble(args[11]) : 0;
         double temperature = args.length > 12 ? Double.parseDouble(args[12]) : 0;
+        long layoutFirst = args.length > 13 ? Long.parseLong(args[13]) : first;
         if (episodes < 1 || seconds < 1 || seconds > 20 || Math.min(blue, yellow) < 2
                 || Math.max(blue, yellow) > (divisionA ? 11 : 6) || fixed < -3 || fixed >= PlaySelector.Play.values().length)
             throw new IllegalArgumentException("Invalid play-selector rollout schedule");
@@ -114,15 +115,17 @@ public final class PlaySelectorRollout {
             if (scorer != null) scorer.warm();
             for (int episode = 0; episode < episodes; episode++) {
                 long identity = first + episode;
-                var team = (identity / 6 + identity % 2) % 2 == 0 ? ETeamColor.BLUE : ETeamColor.YELLOW;
+                long layoutSeed = layoutFirst + episode;
+                var team = (layoutSeed / 6 + layoutSeed % 2) % 2 == 0 ? ETeamColor.BLUE : ETeamColor.YELLOW;
                 PlaySelector.configure(ETeamColor.BLUE, null, 0);
                 PlaySelector.configure(ETeamColor.YELLOW, null, 0);
                 barrier.clear();
-                SimulationHelper.loadSimulation(start(identity, blue, yellow));
+                SimulationHelper.loadSimulation(start(layoutSeed, blue, yellow));
                 agent.reset();
                 barrier.clear();
                 simulator.publishFilteredVisionFrame();
                 long reset = ((SimState) stateField.get(simulator)).getSimTime();
+                var initialState = SupportResetProbe.kinematics((SimState) stateField.get(simulator));
                 SupportResetProbe.awaitAiBootstrap(agent, reset);
                 long firstDecision = reset + (LEAD_IN_TICKS + 1L) * TICK_NS;
                 var frames = new ArrayList<Map<String, Object>>();
@@ -220,10 +223,12 @@ public final class PlaySelectorRollout {
                 }
                 if (choices.size() != seconds * 2) throw new IllegalStateException("Missed an exact 2 Hz decision");
                 writer.write(SumatraRecorder.JSON.writeValueAsString(Map.ofEntries(
-                        Map.entry("episode_id", identity), Map.entry("team", team.name()), Map.entry("duration_s", seconds),
+                        Map.entry("episode_id", identity), Map.entry("layout_seed", layoutSeed),
+                        Map.entry("team", team.name()), Map.entry("duration_s", seconds),
                         Map.entry("field_size_m", List.of(Geometry.getFieldLength() / 1000, Geometry.getFieldWidth() / 1000)),
                         Map.entry("goal_width_m", Geometry.getGoalTheir().getWidth() / 1000),
                         Map.entry("roster", List.of(blue, yellow)), Map.entry("fixed_play", fixedEpisode),
+                        Map.entry("initial_state", initialState),
                         Map.entry("frames", frames), Map.entry("decisions", choices),
                         Map.entry("outcome_ticks_100hz", ticks), Map.entry("offense_observations", offense))));
                 writer.newLine();

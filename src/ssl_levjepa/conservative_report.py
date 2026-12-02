@@ -309,8 +309,9 @@ def report(data):
                   f"The final CQL sweep consumed {data['td_training_hours']:.2f} hours of training wall time. "
                   "The FQE model fitted training transitions and scored validation starts to select alpha and margin. "
                   "The selected FQE estimates can be optimistic because the same validation data drove selection. "
-                  "Coverage of states reached by a different policy is limited, so the independently scheduled live "
-                  "comparison is the test of tactical performance.", "",
+                  "FQE uses the logged previous play and remaining hold at each observed state. It does not simulate "
+                  "the states or hold histories that an alternative action would create. The independently scheduled "
+                  "live comparison measures executed tactical performance.", "",
                   "| Arm | CQL alpha | Margin | Validation TD | Validation FQE | ONNX max abs error | 11v11 p99 (ms) | Isolated fallbacks |",
                   "|---|---|---|---|---|---|---|---|"])
     for key, member in sweep["members"].items():

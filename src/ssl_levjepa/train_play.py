@@ -63,12 +63,17 @@ def pack(captures, output):
         with path.open("xb") as stream:
             np.savez_compressed(stream, episode_id=np.asarray(identities),
                                 **{key: np.stack([row[key] for row in rows]) for key in rows[0]})
-        entries.append({**task, "round": plan.get("round", 0), "file": path.name, "sha256": checksum(path), "episode_ids": identities,
-                        "transitions": sum(len(row["action"]) for row in rows),
-                        "action_counts": np.bincount(np.concatenate([row["action"] for row in rows]), minlength=6).tolist(),
-                        "moving_initial_histories": sum(bool(np.ptp(row["history"][0, :, :, :2], axis=0).any()) for row in rows),
-                        "protocol_sha256": checksum(protocol_path),
-                        "source_sha256": checksum(directory / "episodes.jsonl")})
+        entry = {**task, "round": plan.get("round", 0), "file": path.name, "sha256": checksum(path), "episode_ids": identities,
+                 "transitions": sum(len(row["action"]) for row in rows),
+                 "action_counts": np.bincount(np.concatenate([row["action"] for row in rows]), minlength=6).tolist(),
+                 "moving_initial_histories": sum(bool(np.ptp(row["history"][0, :, :, :2], axis=0).any()) for row in rows),
+                 "protocol_sha256": checksum(protocol_path), "source_sha256": checksum(directory / "episodes.jsonl")}
+        if rounds[0]:
+            decisions = [decision for record in records for decision in record["decisions"]]
+            entry["sticky_starts"] = sum(not decision["hold_before"] and bool(decision["hold_after"]) for decision in decisions)
+            entry["selector_calls"] = sum("latency_ms" in decision for decision in decisions)
+            entry["selector_fallbacks"] = sum(bool(decision.get("fallback")) for decision in decisions)
+        entries.append(entry)
     sources = [checksum(root / "schedule.json") for root, _ in planned]
     write_json(output / "manifest.json", {"schema": "play-transitions-v2" if rounds[0] else "play-transitions-v1", "shards": entries,
                                           "source_schedule_sha256": sources if rounds[0] else sources[0], "reward_weights": weights,

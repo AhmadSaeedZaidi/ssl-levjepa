@@ -40,6 +40,8 @@ def assemble(root, tracker_archive=None):
         round_counts[number] = {split: {
             "episodes": sum(row["episodes"] for row in sessions if row["split"] == split),
             "transitions": sum(row["transitions"] for row in sessions if row["split"] == split),
+            **{field: sum(row[field] for row in sessions if row["split"] == split)
+               for field in ("sticky_starts", "selector_calls", "selector_fallbacks")},
             "action_counts": np.asarray([row["action_counts"] for row in sessions if row["split"] == split]).sum(0).tolist(),
         } for split in ("train", "validation")}
         if round_counts[number]["train"]["transitions"] != 21_000 or round_counts[number]["validation"]["transitions"] != 2520:
@@ -85,12 +87,12 @@ def report(data):
             lines.append(f"| {seed} | {arena} | {trained['ball_rmse_m']:.4f} / {random['ball_rmse_m']:.4f} | "
                          f"{trained['lane_rmse_m']:.4f} / {random['lane_rmse_m']:.4f} | {trained['min_dim_std']:.4f} |")
     lines.extend(["", "## Sticky exploration and conservative fitting", "",
-                  "| Round | Train episodes | Train transitions | Validation episodes | Validation transitions | Retried captures |",
-                  "|---|---|---|---|---|---|"])
+                  "| Round | Train episodes | Train transitions | Validation episodes | Validation transitions | Train selector fallbacks | Retried captures |",
+                  "|---|---|---|---|---|---|---|"])
     for number, row in data["sticky_rounds"].items():
         train, val = row["train"], row["validation"]
         lines.append(f"| {number} | {train['episodes']} | {train['transitions']:,} | {val['episodes']} | "
-                     f"{val['transitions']:,} | {row['failed_attempts']} |")
+                     f"{val['transitions']:,} | {train['selector_fallbacks']}/{train['selector_calls']} | {row['failed_attempts']} |")
     lines.extend(["", "Round 1 used uniform exploration. Rounds 2 and 3 used the previous round’s pretrained "
                   "Q scorer with Boltzmann exploration. Each sampled play lasted three or four 500 ms ticks unless "
                   "referee stoppage cleared the hold. During a hold, the fitted Q target and CQL penalty use the "

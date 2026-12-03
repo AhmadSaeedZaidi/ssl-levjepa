@@ -27,11 +27,14 @@ def load_stage1(backbone, checkpoint, seed):
     backbone.load_state_dict(state, strict=True)
 
 
-def conservative_penalty(q, legal, logged_action):
+def conservative_penalty(q, legal, logged_action, decision_mask=None):
     """CQL over the legal action support with a differentiable logged-action term."""
     values = q.float().masked_fill(~legal, -torch.inf)
     logged = values.gather(-1, logged_action.unsqueeze(-1)).squeeze(-1)
-    return (values.logsumexp(-1) - logged).mean()
+    losses = values.logsumexp(-1) - logged
+    if decision_mask is None:
+        return losses.mean()
+    return (losses * decision_mask).sum() / decision_mask.sum().clamp_min(1)
 
 
 def gated_play(q, legal, current, margin):
@@ -100,7 +103,7 @@ class PlayLearner(nn.Module):
             target.lerp_(source, 1 - momentum)
 
     def loss(self, history, valid, legal, action, immediate, immediate_valid, returns, discount, bootstrap,
-             bootstrap_valid, bootstrap_legal, *, alpha_cql=0.):
+             bootstrap_valid, bootstrap_legal, *, alpha_cql=0., decision_mask=None):
         entities, scene = self.online.encode(history, valid)
         q, next_latent = self.online.predict(scene, legal)
         batch = torch.arange(action.shape[0], device=action.device)
@@ -108,11 +111,15 @@ class PlayLearner(nn.Module):
             choices = self.online(bootstrap, bootstrap_valid, bootstrap_legal)[0].argmax(dim=-1)
             target = self.target(bootstrap, bootstrap_valid, bootstrap_legal)[0][batch, choices]
             td = returns + discount * target
-        value_loss = F.smooth_l1_loss(q[batch, action].float(), td.float())
+        if decision_mask is None:
+            value_loss = F.smooth_l1_loss(q[batch, action].float(), td.float())
+        else:
+            per_tick = F.smooth_l1_loss(q[batch, action].float(), td.float(), reduction="none")
+            value_loss = (per_tick * decision_mask).sum() / decision_mask.sum().clamp_min(1)
         terms = {"td": value_loss.detach()}
         loss = value_loss
         if alpha_cql:
-            penalty = conservative_penalty(q, legal, action)
+            penalty = conservative_penalty(q, legal, action, decision_mask)
             loss = loss + alpha_cql * penalty
             terms["cql"] = penalty.detach()
         if entities is None:

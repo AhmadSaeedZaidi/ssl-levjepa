@@ -94,6 +94,23 @@ def multistep(reward, done, gamma=GAMMA, steps=N_STEP):
     return totals, discount, end
 
 
+def decision_boundary_rows(rows, gamma=GAMMA):
+    """Accumulate each free choice's rewards until the next free choice or segment end."""
+    reward, done = rows["reward"], rows["done"]
+    if "hold_before" not in rows or done[:, :-1].any() or not done[:, -1].all():
+        raise ValueError("Decision-boundary targets require complete sticky episodes")
+    ticks = reward.shape[-1]
+    clock = torch.arange(ticks, device=reward.device)
+    choices = (rows["hold_before"] == 0) & (rows["legal"][:, :-1].sum(dim=-1) > 1)
+    next_choice = torch.where(choices, clock, ticks).flip(-1).cummin(-1).values.flip(-1)
+    next_choice = torch.cat((next_choice[:, 1:], torch.full_like(next_choice[:, :1], ticks)), dim=-1)
+    returns = reward.clone()
+    for tick in range(ticks - 2, -1, -1):
+        returns[:, tick] += gamma * (~choices[:, tick + 1]) * returns[:, tick + 1]
+    discount = (gamma ** (next_choice - clock).float()) * (next_choice < ticks)
+    return {**rows, "returns": returns, "discount": discount, "bootstrap": next_choice, "decision_mask": choices}
+
+
 def load(root, device):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     weights = {"play-transitions-v1": REWARD_WEIGHTS, "play-transitions-v2": CONSERVATIVE_REWARD_WEIGHTS}.get(manifest["schema"])
@@ -155,7 +172,8 @@ def batch(rows, index, reflection):
             rows["returns"][episode, tick], rows["discount"][episode, tick], bootstrap, v[episode, last], last_legal)
 
 
-def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False):
+def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False,
+        decision_boundary=False):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
@@ -168,6 +186,9 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
     torch.set_num_threads(2)
     if splits is None:
         splits = load(data, device)
+    if decision_boundary:
+        splits = {**splits, "train": decision_boundary_rows(splits["train"])}
+        protocol["training_target"] = "next_free_choice"
     model = PlayLearner(arm, seed, stage1).to(device)
     encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
     ids = {id(parameter) for parameter in encoder}
@@ -201,19 +222,28 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
             total = rows["action"].numel()
             indexes = torch.randperm(total, device=device) if training else torch.arange(total, device=device)
             sums = {}
+            decision_mask = rows.get("decision_mask")
+            if decision_mask is not None:
+                decision_mask = decision_mask.flatten()
             with torch.set_grad_enabled(training):
                 for selected in indexes.split(batch_size):
                     mirror = torch.rand(len(selected), device=device) < .5 if training else None
-                    loss, terms = model.loss(*batch(rows, selected, mirror), alpha_cql=alpha_cql if training else 0.)
+                    mask = decision_mask[selected] if decision_mask is not None else None
+                    loss, terms = model.loss(*batch(rows, selected, mirror), alpha_cql=alpha_cql if training else 0.,
+                                             decision_mask=mask)
                     if training:
                         optimizer.zero_grad(set_to_none=True)
                         loss.backward()
                         torch.nn.utils.clip_grad_norm_(model.online.parameters(), 1.)
                         optimizer.step()
                         model.update_target()
+                    choice_count = mask.sum() if mask is not None else len(selected)
                     for name, value in {**terms, "objective": loss.detach()}.items():
-                        sums[name] = sums.get(name, 0.) + value * len(selected)
-            result[split] = dict(zip(sums, (torch.stack(tuple(sums.values())) / total).tolist(), strict=True))
+                        observations = choice_count if name in {"td", "cql"} else len(selected)
+                        sums[name] = sums.get(name, 0.) + value * observations
+            valid_total = decision_mask.sum() if decision_mask is not None else total
+            means = [value / (valid_total if name in {"td", "cql"} else total) for name, value in sums.items()]
+            result[split] = dict(zip(sums, torch.stack(means).tolist(), strict=True))
             if not all(math.isfinite(value) for value in result[split].values()):
                 raise RuntimeError("Nonfinite play training objective")
         if result["validation"]["td"] < best:
@@ -238,6 +268,8 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
               "checkpoint_sha256": checksum(checkpoint), "wall_seconds": previous_seconds + perf_counter() - started,
               "device": torch.cuda.get_device_name() if device.type == "cuda" else "CPU",
               "peak_reserved_bytes": torch.cuda.max_memory_reserved() if device.type == "cuda" else None}
+    if decision_boundary:
+        result["choice_ticks"] = int(splits["train"]["decision_mask"].sum())
     write_json(output / "training.json", result)
     return result
 

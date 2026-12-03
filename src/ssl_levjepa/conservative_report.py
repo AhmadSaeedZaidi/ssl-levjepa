@@ -9,7 +9,7 @@ import numpy as np
 from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
 from .conservative_replay import (CHECKS as REPLAY_CHECKS, FOLLOWUP_SECONDS, PAIRS_PER_SESSION,
                                   schedule as replay_schedule, summarize_follow_up)
-from .conservative_sweep import ALPHAS, MARGINS
+from .conservative_sweep import ALPHAS, MARGINS, selection
 from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, running_intervals, source_episodes, switch_counts, transitions
 from .play_evaluation import ARMS, LIVE_ARMS
@@ -101,7 +101,7 @@ def audit_decision_support(path, manifest):
     support = {}
     for row in manifest["shards"]:
         split = support.setdefault(row["round"], {}).setdefault(row["split"], {
-            "choice_ticks": 0, "goals": 0, "opponent_goals": 0, "positive_xg_ticks": 0,
+            "choice_ticks": 0, "goals": 0, "opponent_goals": 0, "positive_xg_ticks": 0, "choice_spans": {},
         })
         with np.load(path / row["file"], allow_pickle=False) as shard:
             can_choose = (shard["legal"][:, :-1].sum(axis=-1) > 1) & (shard["hold_before"] == 0)
@@ -110,6 +110,12 @@ def audit_decision_support(path, manifest):
             split["goals"] += int(terms[..., goal].sum())
             split["opponent_goals"] += int(terms[..., opponent_goal].sum())
             split["positive_xg_ticks"] += int(np.count_nonzero(terms[..., shot_xg] > 0))
+            ticks = can_choose.shape[1]
+            for choices in can_choose:
+                indexes = np.flatnonzero(choices)
+                for span in np.diff(indexes, append=ticks):
+                    span = int(span)
+                    split["choice_spans"][span] = split["choice_spans"].get(span, 0) + 1
     return support
 
 
@@ -157,6 +163,28 @@ def audit_warmup_replay(path, follow_up=False):
                        for index, row in enumerate(rows))):
             raise ValueError("Warm-up replay evidence differs from the registered qualification")
     return ledger
+
+
+def audit_decision_boundary(path, reference, support):
+    result = read(path)
+    if (not reference or result.get("comparison") != "decision_boundary_fixed_alpha"
+            or result["manifest_sha256"] != reference["manifest_sha256"]
+            or result["fqe"] != reference["fqe"]
+            or set(result["members"]) != set(reference["members"])):
+        raise ValueError("Decision-boundary runs must use the existing corpus, FQE and matched arms")
+    choices = sum(row["train"]["choice_ticks"] for row in support.values())
+    baseline = {}
+    for arm, member in result["members"].items():
+        rows = member["validation_sweep"]
+        same_alpha = [row for row in reference["members"][arm]["validation_sweep"] if row["alpha_cql"] == .1]
+        if ({row["margin"] for row in rows} != set(MARGINS)
+                or any(row["training_target"] != "next_free_choice" or row["alpha_cql"] != .1
+                       or row["choice_ticks"] != choices or row["stage1_sha256"] != same_alpha[0]["stage1_sha256"]
+                       or row["epochs"] != same_alpha[0]["epochs"] or row["counts"] != same_alpha[0]["counts"] for row in rows)):
+            raise ValueError(f"Unmatched decision-boundary ablation for {arm}")
+        baseline[arm] = selection(same_alpha)
+    result["all_tick_fixed_alpha_controls"] = baseline
+    return result
 
 
 def assemble(root, tracker_archive=None, prior_live=None):
@@ -280,8 +308,12 @@ def assemble(root, tracker_archive=None, prior_live=None):
                            for arm, model in audit["models"].items())):
                 raise ValueError("Q ordering audit differs from the follow-up traces or original live models")
             follow_up["q_order_audit"] = audit
+    decision_support = audit_decision_support(root / "packed_round3", transitions)
+    decision_boundary_path = root / "fit_decision_boundary/results.json"
+    boundary = (audit_decision_boundary(decision_boundary_path, expanded_td, decision_support)
+                if decision_boundary_path.exists() else None)
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
-            "decision_support": audit_decision_support(root / "packed_round3", transitions),
+            "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
             "warmup_replay_follow_up": follow_up,
@@ -405,6 +437,26 @@ def report(data):
             original, followup = (result["members"][arm]["selected"] for result in (sweep, expanded))
             lines.append(f"| {seed} | {original['best_validation_td']:.5f} | {followup['best_validation_td']:.5f} | "
                          f"{original['fqe_initial_value']:.5f} | {followup['fqe_initial_value']:.5f} |")
+    boundary = data.get("decision_boundary_ablation")
+    if boundary:
+        spans = [int(ticks) for row in support.values() for ticks, count in row["train"]["choice_spans"].items()
+                 for _ in range(count)]
+        median, p95 = np.quantile(spans, [.5, .95]) * .5
+        lines.extend(["", "## Decision-boundary TD ablation", "",
+                      "All nine arms used a fixed CQL weight of 0.1 for 80 epochs. The pretrained arms used the "
+                      "expanded encoder checkpoints. Training accrued rewards until the next tick with a free "
+                      "choice or the end of the segment and applied TD and CQL only at free choices. "
+                      f"The reward spans had a median of {median:.1f} seconds and a p95 of {p95:.1f} seconds. "
+                      "The latent objective still used the full trajectories. Checkpoint selection and FQE used "
+                      "the original validation targets and held-out sessions.", "",
+                      f"The matched decision-boundary comparison **{status(boundary['pass'])}** the Gate 17B "
+                      "inequalities. The live evaluation uses the original sweep.", "",
+                      "| Arm | All-tick TD | Decision-boundary TD | All-tick FQE | Decision-boundary FQE |",
+                      "|---|---:|---:|---:|---:|"])
+        for arm, member in boundary["members"].items():
+            original, new = boundary["all_tick_fixed_alpha_controls"][arm], member["selected"]
+            lines.append(f"| {arm} | {original['best_validation_td']:.5f} | {new['best_validation_td']:.5f} | "
+                         f"{original['fqe_initial_value']:.5f} | {new['fqe_initial_value']:.5f} |")
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]

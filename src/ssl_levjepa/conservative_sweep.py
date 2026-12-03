@@ -41,9 +41,11 @@ def publication(checkpoint, examples, folder):
     return report
 
 
-def campaign(data, output, stage1, phase, epochs):
+def campaign(data, output, stage1, phase, epochs, decision_boundary=False):
     if not 60 <= epochs <= 100:
         raise ValueError("The full Conservative TD-JEPA schedule is 60–100 epochs")
+    if decision_boundary and phase != "final":
+        raise ValueError("The decision-boundary ablation uses only the final fixed training corpus")
     metadata = json.loads((stage1 / "gate_17a.json").read_text(encoding="utf-8"))
     manifest_path = data / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -63,7 +65,7 @@ def campaign(data, output, stage1, phase, epochs):
                     examples.append(tuple(torch.from_numpy(source[key][0, tick:tick + 1])
                                           for key in ("history", "valid", "legal")))
     schedule = [(arm, seed) for seed in SEEDS for arm in ARMS] if phase == "final" else [("pretrained", SEEDS[0])]
-    alphas = ALPHAS if phase == "final" else (.3,)
+    alphas = (.1,) if decision_boundary else (ALPHAS if phase == "final" else (.3,))
     ledger = {}
     for arm, seed in schedule:
         initializer = stage1 / f"seed_{seed}/epoch_{metadata['epochs']:03}.pt" if arm == "pretrained" else None
@@ -81,10 +83,11 @@ def campaign(data, output, stage1, phase, epochs):
             summary = folder / "training.json"
             trained = (json.loads(summary.read_text(encoding="utf-8")) if summary.exists() else
                        run(data, folder, arm, seed, initializer, epochs=epochs, batch_size=256,
-                           alpha_cql=alpha, splits=splits, resume=True))
+                           alpha_cql=alpha, splits=splits, resume=True, decision_boundary=decision_boundary))
             if (trained["manifest_sha256"] != checksum(manifest_path) or trained["checkpoint_sha256"] != checksum(checkpoint)
                     or trained["alpha_cql"] != alpha or trained["epochs"] != epochs or trained["arm"] != arm or trained["seed"] != seed
-                    or trained["stage1_sha256"] != stage_hash):
+                    or trained["stage1_sha256"] != stage_hash
+                    or trained.get("training_target") != ("next_free_choice" if decision_boundary else None)):
                 raise ValueError("Candidate checkpoint differs from the registered comparison")
             fqe_path = folder / "fqe.json"
             if fqe_path.exists():
@@ -112,6 +115,8 @@ def campaign(data, output, stage1, phase, epochs):
               "pass": all(value for comparisons in gates.values() for pair in comparisons.values() for value in pair.values()) if gates else None,
               "fqe": {"ridge": FQE_RIDGE, "step_discount": FQE_GAMMA, "iterations": FQE_ITERATIONS, "margins": MARGINS,
                       "selection": "Highest held-out FQE among nonzero CQL candidates; then lowest validation TD loss"}}
+    if decision_boundary:
+        result["comparison"] = "decision_boundary_fixed_alpha"
     write_json(output / "results.json", result)
 
 
@@ -121,6 +126,8 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--phase", choices=("1", "2", "final"), required=True)
     parser.add_argument("--epochs", type=int, required=True)
+    parser.add_argument("--decision-boundary", action="store_true",
+                        help="Use the next free choice for training with fixed CQL alpha 0.1 and original validation")
     campaign(**vars(parser.parse_args()))
 
 

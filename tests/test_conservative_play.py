@@ -15,10 +15,31 @@ from ssl_levjepa.play_evaluation import LIVE_ARMS, summarize_live
 from ssl_levjepa.play_fqe import FittedQ, policy_choices
 from ssl_levjepa.play_learning import conservative_penalty, gated_play
 from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
-from ssl_levjepa.train_play import batch
+from ssl_levjepa.train_play import batch, decision_boundary_rows
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_decision_targets_skip_held_and_native_only_ticks(self):
+        rows = {
+            "reward": torch.tensor([[1., 2., 3., 4., 5.]]),
+            "done": torch.tensor([[False, False, False, False, True]]),
+            "hold_before": torch.tensor([[0, 1, 0, 0, 1]]),
+            "legal": torch.tensor([[[True, True], [True, True], [True, False],
+                                    [True, True], [True, True], [True, False]]]),
+        }
+        targets = decision_boundary_rows(rows, gamma=.5)
+        mask = targets["decision_mask"]
+        self.assertEqual(mask.tolist(), [[True, False, False, True, False]])
+        self.assertEqual(targets["bootstrap"][mask].tolist(), [3, 5])
+        torch.testing.assert_close(targets["discount"][mask], torch.tensor([.125, 0.]))
+        torch.testing.assert_close(targets["returns"][mask], torch.tensor([2.75, 6.5]))
+        choices = torch.tensor([True, False])
+        q = torch.tensor([[4., 0.], [12., 0.]])
+        legal = torch.ones_like(q, dtype=torch.bool)
+        logged = torch.tensor([0, 1])
+        torch.testing.assert_close(conservative_penalty(q, legal, logged, choices),
+                                   conservative_penalty(q[:1], legal[:1], logged[:1]))
+
     def test_replay_counts_physics_and_native_decision_parity_separately(self):
         frame = {"ball": {"position_m": [0, 0, 0]}, "robots": []}
         decision_state = {key: [] for key in CHECKS}

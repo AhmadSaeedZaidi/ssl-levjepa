@@ -1,6 +1,7 @@
 """Compare fixed fitted-Q predictions with realized returns on the registered live starts."""
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
+from itertools import combinations
 import json
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK
 from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, source_episodes, transitions
 from .play_evaluation import DIVISIONS, LIVE_ARMS
-from .play_fqe import FQE_GAMMA, FittedQ, context, model_values, policy_choices, shared_features
+from .play_fqe import FQE_GAMMA, FittedQ, context, model_values, policy_choices, prefix_support, shared_features
 from .play_learning import PlayValue
 from .train_play import load
 
@@ -63,7 +64,24 @@ def summarize(sessions):
         lo, hi = np.quantile(draws[:, index], [.025, .975], axis=0)
         report[arm] = {field: {"mean": float(point[index, k]), "ci95": [float(lo[k]), float(hi[k])]}
                        for k, field in enumerate(fields)}
-    return report
+    learned = [i for i, arm in enumerate(LIVE_ARMS) if arm not in ("native", "native_repeat", "fixed")]
+    difference = draws[:, learned, 1].mean(axis=1) - draws[:, learned, 0].mean(axis=1)
+    gap = float(point[learned, 1].mean() - point[learned, 0].mean())
+    return report, {"fqe_minus_return": gap, "ci95": np.quantile(difference, [.025, .975]).tolist()}
+
+
+def diagnostics(sessions, metrics, validation_estimates, gap):
+    arms = sorted(validation_estimates)
+    realized = {arm: metrics[arm]["return"]["mean"] for arm in arms}
+    estimates = {"validation": validation_estimates,
+                 "live_start": {arm: metrics[arm]["fqe_at_live_start"]["mean"] for arm in arms}}
+    comparisons = list(combinations(arms, 2))
+    matches = {name: sum(int(np.sign(scores[a] - scores[b]) == np.sign(realized[a] - realized[b]))
+                         for a, b in comparisons) for name, scores in estimates.items()}
+    starts = [item for session in sessions for item in session["results"]]
+    return {"learned_mean_gap": gap, "policy_pair_count": len(comparisons), "policy_order_matches": matches,
+            "first_plays_compared": len(starts),
+            "first_play_mismatches": sum(item["expected_first_play"] != item["delivered_play"] for item in starts)}
 
 
 @torch.inference_mode()
@@ -89,6 +107,7 @@ def audit(run, output, workers):
     train_policy_inputs = (training["legal"], *context(training))
     validation_policy_inputs = (validation["legal"], *context(validation))
     validation_estimates = {}
+    overlap = {}
     for arm in LIVE_ARMS:
         records = [(row, inputs) for row, inputs in observations if row["policy"] == arm]
         samples = [state for _, inputs in records for state in inputs]
@@ -111,6 +130,7 @@ def audit(run, output, workers):
             val_choices = choose(validation, validation_policy_inputs)
             live_actions = choose(live_rows, (live_rows["legal"], *context(live_rows))).squeeze(1)
             validation_estimates[arm] = selected["fqe_initial_value"]
+            overlap[arm] = prefix_support(validation["action"], val_choices[:, :-1], validation["propensity"])
         else:
             train_choices = torch.zeros_like(training["legal"][..., 0], dtype=torch.long)
             val_choices = None
@@ -126,10 +146,13 @@ def audit(run, output, workers):
             item.update(expected_first_play=action, fqe_at_live_start=initial)
         print(f"Verified {arm} on {len(samples)} original live starts", flush=True)
     sessions = [row for row, _ in observations]
+    metrics, gap = summarize(sessions)
     write_json(output, {"live_results_sha256": checksum(live_path), "sweep_sha256": checksum(sweep_path),
                         "duration_s": SECONDS, "discount": FQE_GAMMA,
                         "original_validation_estimates": validation_estimates,
-                        "sessions": sessions, "metrics": summarize(sessions)})
+                        "logged_validation_prefix_support": overlap,
+                        "sessions": sessions, "metrics": metrics,
+                        "diagnostics": diagnostics(sessions, metrics, validation_estimates, gap)})
 
 
 def main():

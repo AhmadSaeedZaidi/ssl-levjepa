@@ -202,6 +202,31 @@ Simulator trajectories can diverge after identical starting kinematics. Native R
 
 All six fixed plays matched at reset on 40/40 validation layouts and had identical first-decision histories on 0/40. At the final observation before the first decision, the largest robot displacement from the native rollout had a median of 0.504 m and a maximum of 1.343 m across layouts. The fixed-play cohort supports a comparison over matched reset layouts. Ranking alternative plays from one decision state requires a replay that also reproduces the predecision state.
 
+## Fitted Q estimates and live returns
+
+The value audit used the first 15 seconds of each original live segment and discount 0.97. The fitted evaluator used only the original training data. For each learned model, the audit reproduced the original validation estimate before evaluating the actual live starting observation. The fitted evaluator still uses logged hold histories in its training transitions.
+
+| Arm | FQE at live start | Realized live return | 95% interval on realized return |
+|---|---:|---:|---:|
+| native | -0.140 | -0.157 | [-0.289, -0.028] |
+| native_repeat | -0.139 | -0.246 | [-0.390, -0.102] |
+| fixed | -0.139 | -0.163 | [-0.248, -0.077] |
+| pretrained_11 | -0.100 | -0.241 | [-0.371, -0.111] |
+| pretrained_29 | -0.131 | -0.202 | [-0.318, -0.080] |
+| pretrained_47 | -0.028 | -0.201 | [-0.297, -0.107] |
+| random_encoder_11 | -0.079 | -0.318 | [-0.442, -0.197] |
+| random_encoder_29 | -0.061 | -0.157 | [-0.255, -0.054] |
+| random_encoder_47 | -0.049 | -0.233 | [-0.330, -0.148] |
+| raw_state_11 | -0.114 | -0.229 | [-0.399, -0.083] |
+| raw_state_29 | -0.123 | -0.274 | [-0.384, -0.154] |
+| raw_state_47 | -0.042 | -0.296 | [-0.396, -0.204] |
+
+Across the nine learned policies, FQE was higher than realized return by +0.158 on average (95% paired session interval +0.099 to +0.218). The relative ordering agreed for 18/36 policy pairs when evaluated at live starts and for 18/36 on the original validation estimates. The first play matched the delivered play on 2,880/2,880 starts. The ordering compares point estimates.
+
+On the original validation logs, 47–52 episodes matched a learned policy's first decision. At five seconds, the logged action propensities gave effective sample sizes from 0.00 to 2.24. At 15 seconds, no policy matched a full logged action prefix. A sequential importance-weighted correction would have very little logged support after the first few decisions.
+
+The uncertainty intervals resample paired live sessions. They describe rollout variation. The Gate 17B comparison still uses the registered held-out validation estimates.
+
 ## Recorded warm-up qualification
 
 An opt-in overlay recorded and replayed native actuator commands through the 80-tick warm-up. The probe used stable bot ID hashes, a seeded pathfinder and ordered pass sampling. The first segment used native decisions and the replay used one scheduled fixed play for two seconds. Both arenas had the same number of pairs for each fixed play.
@@ -295,5 +320,7 @@ Run `conservative_slate supplement-probe` with the same data and checkpoints to 
 Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 checkpoints and packed Round-3 corpus under `fit_raw_skip`.
 
 Pack the matched training targets with `conservative_slate pack-advantages`. Then repeat the raw-state sweep with `--paired-supervision` pointing to that data. Save the result under `fit_paired_replay`.
+
+Run `conservative_value_audit --run … --output …` against the original artifacts to produce `fqe_live_audit.json` in the run directory.
 
 Use `conservative_slate collect --repeat-training` to capture the same training layouts in a new directory. Run `conservative_slate measure-repeatability` with both datasets.

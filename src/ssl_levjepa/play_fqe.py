@@ -140,3 +140,19 @@ def audit_selected_choices(sweep, members, validation):
                        "free_choices": int(free.sum()), "overrides": int((free & (moves != reference)).sum()),
                        "choice_sha256": sha256(moves.cpu().numpy().tobytes()).hexdigest()}
     return audit
+
+
+def prefix_support(actions, choices, propensities, horizons=(1, 4, 10, 20, 30)):
+    """Estimate the logged support of deterministic policy choices along full prefixes."""
+    if (actions.shape != choices.shape or actions.shape != propensities.shape
+            or not torch.isfinite(propensities).all() or (propensities <= 0).any() or (propensities > 1).any()):
+        raise ValueError("Observed action propensities must be finite logged probabilities")
+    matched = (actions == choices).cumprod(dim=1).bool()
+    odds = -propensities.double().log().cumsum(dim=1)
+    summary = {}
+    for ticks in horizons:
+        weights = odds[matched[:, ticks - 1], ticks - 1]
+        scaled = (weights - weights.max()).exp() if len(weights) else weights
+        ess = (scaled.sum().square() / scaled.square().sum()).item() if len(weights) else 0.
+        summary[ticks] = {"matching_prefixes": len(weights), "effective_sample_size": ess}
+    return summary

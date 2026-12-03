@@ -750,8 +750,33 @@ def report(data):
             fitted, realized = values["fqe_at_live_start"], values["return"]
             lo, hi = realized["ci95"]
             lines.append(f"| {arm} | {fitted['mean']:+.3f} | {realized['mean']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
-        lines.extend(["", "The uncertainty intervals resample paired live sessions. They describe rollout "
-                      "variation. The Gate 17B comparison still uses the registered held-out validation estimates.", ""])
+        diagnostics = value_audit.get("diagnostics")
+        if diagnostics:
+            gap = diagnostics["learned_mean_gap"]
+            lo, hi = gap["ci95"]
+            ordering = diagnostics["policy_order_matches"]
+            matches = diagnostics["first_plays_compared"] - diagnostics["first_play_mismatches"]
+            lines.extend(["", f"Across the nine learned policies, FQE was higher than realized return by "
+                          f"{gap['fqe_minus_return']:+.3f} on average (95% paired session interval {lo:+.3f} to {hi:+.3f}). "
+                          f"The relative ordering agreed for {ordering['live_start']}/{diagnostics['policy_pair_count']} "
+                          f"policy pairs when evaluated at live starts and for {ordering['validation']}/"
+                          f"{diagnostics['policy_pair_count']} on the original validation estimates. "
+                          f"The first play matched the delivered play on {matches:,}/"
+                          f"{diagnostics['first_plays_compared']:,} starts. The ordering compares point estimates.", ""])
+        overlap = value_audit.get("logged_validation_prefix_support")
+        if overlap:
+            first = [row["1"]["matching_prefixes"] for row in overlap.values()]
+            middle = [row["10"]["effective_sample_size"] for row in overlap.values()]
+            full = [row["30"]["matching_prefixes"] for row in overlap.values()]
+            tail = (f"At 15 seconds, {min(full)}–{max(full)} full prefixes matched per policy."
+                    if any(full) else "At 15 seconds, no policy matched a full logged action prefix.")
+            lines.extend([f"On the original validation logs, {min(first)}–{max(first)} episodes matched a learned "
+                          "policy's first decision. At five seconds, the logged action propensities gave effective "
+                          f"sample sizes from {min(middle):.2f} to {max(middle):.2f}. {tail} "
+                          "A sequential importance-weighted correction would have very little logged support "
+                          "after the first few decisions.", ""])
+        lines.extend(["The uncertainty intervals resample paired live sessions. They describe rollout variation. "
+                      "The Gate 17B comparison still uses the registered held-out validation estimates.", ""])
     replay = data.get("warmup_replay_qualification")
     if replay:
         pairs = [row for session in replay["sessions"] for row in session["comparisons"]]

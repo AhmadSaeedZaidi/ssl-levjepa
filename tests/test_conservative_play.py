@@ -16,13 +16,22 @@ from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
 from ssl_levjepa.play_evaluation import LIVE_ARMS, summarize_live
-from ssl_levjepa.play_fqe import FittedQ, policy_choices
+from ssl_levjepa.play_fqe import FittedQ, policy_choices, prefix_support
 from ssl_levjepa.play_learning import PlayLearner, PlayValue, conservative_penalty, gated_play
 from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
 from ssl_levjepa.train_play import batch, decision_boundary_rows, paired_advantage_loss
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_prefix_support_removes_later_observations_after_a_policy_mismatch(self):
+        actions = torch.tensor([[0, 1, 0], [1, 0, 0], [0, 1, 0]])
+        choices = torch.tensor([[0, 0, 0], [1, 0, 0], [0, 1, 0]])
+        propensity = torch.tensor([[.5, 1., 1.], [.5, 1., 1.], [.5, .5, .5]])
+        support = prefix_support(actions, choices, propensity, horizons=(1, 3))
+        self.assertEqual(support[1]["matching_prefixes"], 3)
+        self.assertEqual(support[3]["matching_prefixes"], 2)
+        self.assertAlmostEqual(support[3]["effective_sample_size"], 25 / 17)
+
     def test_live_fqe_audit_uses_only_events_before_the_horizon(self):
         events = [{"timestamp_ns": time} for time in (29, 30, 31)]
         episode = {"duration_s": 20, "decisions": [{"timestamp_ns": i} for i in range(40)],

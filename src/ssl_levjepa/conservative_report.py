@@ -484,6 +484,22 @@ def assemble(root, tracker_archive=None, prior_live=None):
         for name, ledger in terminal["sweeps"].items():
             if ledger["results_sha256"] != checksum(root / name / "results.json") or set(ledger["scores"]) != learned:
                 raise ValueError(f"Terminal audit refers to different selected checkpoints in {name}")
+    coverage_path = root / "coverage_probe.json"
+    coverage = read(coverage_path) if coverage_path.exists() else None
+    if coverage:
+        if coverage["manifest_sha256"] != checksum(root / "coverage_slates/manifest.json"):
+            raise ValueError("Coverage results refer to a different simulator cohort")
+        qualified = coverage["layouts"]
+        distinct = {row["layout_seed"] for row in qualified}
+        if len(distinct) != len(qualified) or set(coverage["runs"]) != {str(seed) for seed in SEEDS}:
+            raise ValueError("Coverage reporting requires distinct layouts and every registered seed")
+        training_count = sum(row["split"] == "train" for row in qualified)
+        for seed, run in coverage["runs"].items():
+            sparse, broad = (run["coverage"][name]["observed_layouts_by_play"]
+                             for name in ("single_uniform", "full_slate"))
+            if (sum(sparse) != training_count or broad != [training_count] * len(coverage["plays"])
+                    or run["stage1_sha256"] != stage1["expanded_corpus"]["seeds"][seed]["checkpoint_sha256"]):
+                raise ValueError("Coverage comparison changed the training budget or frozen initializer")
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "raw_skip_ablation": raw_skip,
@@ -493,6 +509,7 @@ def assemble(root, tracker_archive=None, prior_live=None):
             "fqe_decision_audit": decision_audit,
             "common_terminal_audit": terminal,
             "full_slate_pilot": full_slates,
+            "candidate_coverage_probe": coverage,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
             "warmup_replay_follow_up": follow_up,
@@ -902,6 +919,42 @@ def report(data):
             losses = sum(row["ci95"][0] > 0 for row in pairs)
             lines.append(f"| {labels[name]} | {wins}/{len(pairs)} | {clear}/{len(pairs)} | {losses}/{len(pairs)} |")
         lines.extend(["", "The intervals resample validation sessions. The comparisons are exploratory.", ""])
+    coverage = data.get("candidate_coverage_probe")
+    if coverage:
+        lines.extend(["## Candidate coverage on fresh simulator starts", "",
+                      "The registered cohort scheduled 240 layouts across 60 simulator sessions. "
+                      "The sparse fit sees one balanced random alternative per training state. The full fit sees "
+                      "all five alternatives. Both fits use the same training states, frozen features, ridge penalty, "
+                      "and two native returns per layout as the reference. The full fit uses five times as many "
+                      "alternative outcomes, so this comparison measures the effect of collecting those extra outcomes.", "",
+                      "| Qualified split and arena | Layouts | Sessions |",
+                      "|---|---:|---:|"])
+        for name, row in coverage["input_audit"]["strata"].items():
+            lines.append(f"| {name} | {row['layouts']} | {row['sessions']} |")
+        lines.extend(["", "| Seed | Frozen input | Sparse test pair agreement | Full test pair agreement | "
+                      "Full minus sparse selected return (95% CI) |",
+                      "|---|---|---:|---:|---:|"])
+        def contrast(row):
+            lo, hi = row["session_bootstrap_95"]
+            return f"{row['mean']:+.3f} [{lo:+.3f}, {hi:+.3f}]"
+        for seed, run in coverage["runs"].items():
+            for model in ("raw_state", "random_encoder", "pretrained"):
+                ranks = [run["coverage"][name]["models"][model]["metrics"]["test"]["direction_agreement"]
+                         for name in ("single_uniform", "full_slate")]
+                scores = [f"{value:.1%}" if value is not None else "n/a" for value in ranks]
+                delta = run["paired_selected_return"][f"full_minus_single_{model}"]["test"]
+                lines.append(f"| {seed} | {model} | {scores[0]} | {scores[1]} | {contrast(delta)} |")
+        lines.extend(["", "| Seed | Full pretrained minus native | Full pretrained minus play mean | "
+                      "Full pretrained minus raw state | Full pretrained minus random encoder |",
+                      "|---|---:|---:|---:|---:|"])
+        for seed, run in coverage["runs"].items():
+            scores = [contrast(run["paired_selected_return"][f"full_pretrained_minus_{model}"]["test"])
+                      for model in ("native", "play_mean", "raw_state", "random_encoder")]
+            lines.append(f"| {seed} | " + " | ".join(scores) + " |")
+        lines.extend(["", "Intervals resample whole held-out sessions within each arena. Selected return uses "
+                      "the observed 12-second branch for the probe's top action, with the assigned alternative "
+                      "released after two seconds. This is a replay ranking experiment. Gate 17B uses multi-step TD "
+                      "and off-policy FQE from the registered validation protocol.", ""])
     replay = data.get("warmup_replay_qualification")
     if replay:
         pairs = [row for session in replay["sessions"] for row in session["comparisons"]]
@@ -1070,6 +1123,9 @@ def report(data):
     if slate and slate.get("repeatability"):
         lines.extend(["Use `conservative_slate collect --repeat-training` to capture the same training layouts "
                       "in a new directory. Run `conservative_slate measure-repeatability` with both datasets.", ""])
+    if coverage:
+        lines.extend(["Run `conservative_slate collect --cohort coverage` under `coverage_slates`. Use "
+                      "`conservative_slate coverage-probe` with the expanded encoder to write `coverage_probe.json`.", ""])
     return "\n".join(lines)
 
 

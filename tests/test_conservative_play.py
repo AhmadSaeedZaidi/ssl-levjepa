@@ -7,6 +7,7 @@ import torch
 
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
+from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
 from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
@@ -18,6 +19,29 @@ from ssl_levjepa.train_play import batch
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_replay_counts_physics_and_native_decision_parity_separately(self):
+        frame = {"ball": {"position_m": [0, 0, 0]}, "robots": []}
+        decision_state = {key: [] for key in CHECKS}
+        episodes = []
+        for layout in range(5):
+            for replayed in (False, True):
+                state = {**decision_state, "roles": ["attacker"] if replayed else ["defender"]}
+                episodes.append({
+                    "initial_state": frame, "frames": [frame] * 16, "layout_seed": layout,
+                    "warmup_replayed": replayed, "fixed_play": 3 if replayed else 0,
+                    "decisions": [{"legal_alternatives": True, "play": 3 if replayed else 0}],
+                    "pre_decision": {"blue": state, "yellow": decision_state},
+                })
+        with patch("ssl_levjepa.conservative_replay.source_episodes", return_value=episodes):
+            results = compare_pairs(Path("unused"), division="DIV_B", layout=0, branch_play=3)
+            self.assertTrue(all(row["exact_history"] and not row["same_roles"] for row in results))
+            self.assertEqual(results[0]["first_plays"], [0, 3])
+            episodes[1]["layout_seed"] = 42
+            with self.assertRaisesRegex(ValueError, "registered layout"):
+                compare_pairs(Path("unused"), division="DIV_B", layout=0, branch_play=3)
+        layouts = {start + i for _, _, start, _ in schedule() for i in range(5)}
+        self.assertEqual(len(layouts), 120)
+
     def test_cql_penalty_uses_only_legal_actions_and_rewards_the_logged_action(self):
         q = torch.tensor([[2., 3., 100.], [-1., 40., 20.]], requires_grad=True)
         legal = torch.tensor([[True, True, False], [True, False, False]])

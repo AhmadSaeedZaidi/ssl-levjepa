@@ -15217,6 +15217,2676 @@
       "max_robot_offset_m": 0.498635973063044
     }
   ],
+  "warmup_replay_qualification": {
+    "build_sha256": "ee7aa2395dd34e714741d54e1cd846587758c65b7e70aacf34dcad97039c0f98",
+    "controller_sha256": "f233091bebc3322b31c63cd1b5c0cf79c67a2e513eb2678b9c4918f605906f77",
+    "sessions": [
+      {
+        "capture": "DIV_B_694000_native_auto",
+        "protocol_sha256": "dfee1bf82a10a52fbd0163bae08d1de3893794a29bacdc774592d1ee7849f533",
+        "trace_sha256": "062cf0fa8fe9891ee51e6b2b2dc2bd6a779506cf34ccc01e866b911c69e64ee0",
+        "comparisons": [
+          {
+            "layout_seed": 694000,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694001,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694002,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694003,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694004,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694005_native_auto",
+        "protocol_sha256": "16b71e95f280a6c3380c51551219968f403140b162309b08808ea7630eb47209",
+        "trace_sha256": "d3d1ed7f2f52a13f4a9a318f9b6d04f5999c5f5230fdee28e48a8c0c43574a54",
+        "comparisons": [
+          {
+            "layout_seed": 694005,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694006,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694007,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694008,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694009,
+            "division": "DIV_B",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694010_central_attack",
+        "protocol_sha256": "74357448c52b66ff103f01d350901c93d38e859517bf7b1552a0cd23e4736025",
+        "trace_sha256": "edc6570fac1f130ab450c0c28cb6de778a5ef039f23e08ccf33e18ce6ee697bb",
+        "comparisons": [
+          {
+            "layout_seed": 694010,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694011,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694012,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694013,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694014,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694015_central_attack",
+        "protocol_sha256": "c5aaddb36cbb4855fd632152719b1a0f0dd53c395649b9806ec54f992037a1d5",
+        "trace_sha256": "e023cb086da42bcfaf61c6f4b6ac49cf6bfe42b8843a8afa4c156b41719242e7",
+        "comparisons": [
+          {
+            "layout_seed": 694015,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694016,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694017,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694018,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694019,
+            "division": "DIV_B",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694020_left_overload",
+        "protocol_sha256": "13c9d5e2e52043b8b0e20ca6ac5689dca462694b99e9f0f03d07de68faba0585",
+        "trace_sha256": "cc7b856d4628882a2a9befbb2b0ac4588b3687466902441d305937431c939b58",
+        "comparisons": [
+          {
+            "layout_seed": 694020,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694021,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694022,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694023,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694024,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694025_left_overload",
+        "protocol_sha256": "d1bc017163cc52ff6ef956af5733e9ef3e4ecc84ed2d654bb58e754a28314160",
+        "trace_sha256": "38a9f618e08952e17f6dbb3e249e281a469ef1bbb70ecbd04e4fd6948f241f3d",
+        "comparisons": [
+          {
+            "layout_seed": 694025,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694026,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694027,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694028,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694029,
+            "division": "DIV_B",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 2,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 2,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694030_right_overload",
+        "protocol_sha256": "a92638e730de418d0fd8091069742e41e0abaad6d1abd7130658e5fba99799e4",
+        "trace_sha256": "2eb0e04fece519e693e6c15b1abc9db87bc44444ea2d81f5d0f47944a96f322c",
+        "comparisons": [
+          {
+            "layout_seed": 694030,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694031,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694032,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694033,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694034,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694035_right_overload",
+        "protocol_sha256": "7ab45d3f36de642ef751591da8cd28dabb2516397017c69c0c7a584ce9c6a57e",
+        "trace_sha256": "0cbb344cc165a0a1ec5f585a6c88e341d99bd1daf104f5d7b9dbf8fa8588d220",
+        "comparisons": [
+          {
+            "layout_seed": 694035,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694036,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694037,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694038,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694039,
+            "division": "DIV_B",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 1,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694040_press_shoot",
+        "protocol_sha256": "07cdfcaeea2d28221560b537603e12fbef46433f0e2b9c4498bd4f623245076b",
+        "trace_sha256": "d8fcd8a4c027387ba349532f9dc0101d34003252ab613a1d4843662f65c242ce",
+        "comparisons": [
+          {
+            "layout_seed": 694040,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694041,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694042,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694043,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694044,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694045_press_shoot",
+        "protocol_sha256": "a5ede14d8316635a049bff1caf612caacc293e81683a7ec3ef6bd5928f5c3622",
+        "trace_sha256": "8191ebc0544d9d3bf44e672b71a4c0d18706d53fc14ed81c85ddf0d6090bb311",
+        "comparisons": [
+          {
+            "layout_seed": 694045,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694046,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694047,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694048,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694049,
+            "division": "DIV_B",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694050_possession_recycle",
+        "protocol_sha256": "73fa02b793a4b8baa8d8d9efbfc1e1db1c58c33e11ce9625551b0a12e22863a4",
+        "trace_sha256": "c35777d50a6eb809dfdaef651dd1b48aa8d7dc60a50fd539ce3a6f8a15570bbd",
+        "comparisons": [
+          {
+            "layout_seed": 694050,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694051,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694052,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694053,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694054,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_B_694055_possession_recycle",
+        "protocol_sha256": "f68dccfafb44ffc7aceb9a6a4ca38c4c75e6b6cbfbff3b5f1218f8ed0eae6894",
+        "trace_sha256": "9d2b7ce37e1c5086fe3048c2497530b23bd24c7bd2f0b8d88ec957260d8ddd48",
+        "comparisons": [
+          {
+            "layout_seed": 694055,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694056,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694057,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694058,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 694059,
+            "division": "DIV_B",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695000_native_auto",
+        "protocol_sha256": "87203a6f11a96bcf563e1b36ca5e556d9812f335bf4d22c1b8bcc6fd08634a1e",
+        "trace_sha256": "22d09b74067c332db7075e82b6dff93aa0d78560d0ced0e70918053755892d68",
+        "comparisons": [
+          {
+            "layout_seed": 695000,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695001,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695002,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695003,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695004,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695005_native_auto",
+        "protocol_sha256": "559922f9f6f31ba99e141b2413c92b58a03adf2949d0e61ea0f573d2ec74339c",
+        "trace_sha256": "53406a7b7a61d4d8fa10256626330e0d3d911a32ad66a5ec49047e6aeb729d48",
+        "comparisons": [
+          {
+            "layout_seed": 695005,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695006,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695007,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695008,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695009,
+            "division": "DIV_A",
+            "branch_play": "native_auto",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              0
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695010_central_attack",
+        "protocol_sha256": "3e2b43c465935ed40228acf93584908786bd265c3e0682b557dbf7a0a2f71ab3",
+        "trace_sha256": "71dc439b76571f05805ffbe02505810aaeacfc014054da6d278f1715b674c7af",
+        "comparisons": [
+          {
+            "layout_seed": 695010,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695011,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695012,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695013,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695014,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695015_central_attack",
+        "protocol_sha256": "2f0e49c1aed7dd8f34ad658699cd524831a51a9f0693c089727fdfeee48faa28",
+        "trace_sha256": "dc10af2a78deffc67c7f748b5e96702f9b671bbe6ed1fafc68cd23b6b373a987",
+        "comparisons": [
+          {
+            "layout_seed": 695015,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695016,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695017,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695018,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695019,
+            "division": "DIV_A",
+            "branch_play": "central_attack",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              1
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695020_left_overload",
+        "protocol_sha256": "55815fab52a7321dde6442b68ce6dd9e3124ad579f4dfe5ef5335c9a22edfab6",
+        "trace_sha256": "3b803b139c232c9c11d3bed458a823f82e089bc52d246380b2e7c6496ba1f339",
+        "comparisons": [
+          {
+            "layout_seed": 695020,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695021,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695022,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695023,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695024,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695025_left_overload",
+        "protocol_sha256": "42fc31a9761d3c00e8abf693f788ab346fe0b2797e0482ef8ee95b0ecf6f868f",
+        "trace_sha256": "7da4bb4d5aa195f62b2a785df1a0a8a3333e00416d1c7288851a6e8895fe6406",
+        "comparisons": [
+          {
+            "layout_seed": 695025,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695026,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695027,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695028,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695029,
+            "division": "DIV_A",
+            "branch_play": "left_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              2
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695030_right_overload",
+        "protocol_sha256": "7181671130a70dd7d4cb606e2c6995f9baf2743e5d43089dc4c85bdec8a2198e",
+        "trace_sha256": "55a15b91718b0d06f15d54b6d72b8efc692c0f0b92e71a7fff70fadb32476b12",
+        "comparisons": [
+          {
+            "layout_seed": 695030,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695031,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695032,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695033,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695034,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695035_right_overload",
+        "protocol_sha256": "eda50a9cc16f3a7fec4e777343f24d82a1e4c00b84c6b73f27e8c4ac15906009",
+        "trace_sha256": "6893f1f8a4125239c95a2f7c880a680d38f551b6a800aa8fcbcaecf7ff6dafb4",
+        "comparisons": [
+          {
+            "layout_seed": 695035,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695036,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695037,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695038,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695039,
+            "division": "DIV_A",
+            "branch_play": "right_overload",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              3
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695040_press_shoot",
+        "protocol_sha256": "0a5a1a27de151b9b74dec20397e9f292ca48591455bb16b4fae0f46ee1184424",
+        "trace_sha256": "dddfc92ff8a4d92518721737b0699650cf0782308c52f06d5d3315ceba93651a",
+        "comparisons": [
+          {
+            "layout_seed": 695040,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695041,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695042,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695043,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695044,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695045_press_shoot",
+        "protocol_sha256": "b1d21f2a2dc013bda8c6278c0c1134b561e96d42211c4aafc7fab7a203a57481",
+        "trace_sha256": "1eb14b35ceb250995049c968aaba31a644ad206158fd564dbab83f8760eb6e3f",
+        "comparisons": [
+          {
+            "layout_seed": 695045,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695046,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695047,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695048,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695049,
+            "division": "DIV_A",
+            "branch_play": "press_shoot",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              4
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 0,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695050_possession_recycle",
+        "protocol_sha256": "0f846ceb453d39788de0be2a814eb649524b5ad98ad998582cd512965dc90a6f",
+        "trace_sha256": "84c1115af1c43db5035867593f7d45517d258d5084e553500353583b38154123",
+        "comparisons": [
+          {
+            "layout_seed": 695050,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695051,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695052,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695053,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695054,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      },
+      {
+        "capture": "DIV_A_695055_possession_recycle",
+        "protocol_sha256": "fa8325b986e7165c929d1e656f5080f555b9033fe4a66aa2dc2eb2b318f73395",
+        "trace_sha256": "5d581107cb166fb594fc25bcc3ca42e6fa0ecfb92409e58dff0576e157da4a45",
+        "comparisons": [
+          {
+            "layout_seed": 695055,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695056,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695057,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695058,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          },
+          {
+            "layout_seed": 695059,
+            "division": "DIV_A",
+            "branch_play": "possession_recycle",
+            "exact_reset": true,
+            "exact_history": true,
+            "same_first_play_legality": true,
+            "first_play_legal_in_both": true,
+            "first_plays": [
+              0,
+              5
+            ],
+            "same_roles": true,
+            "same_tracked_bots": true,
+            "same_tracked_ball": true,
+            "same_game_state": true,
+            "same_native_actions": true
+          }
+        ],
+        "outcomes": {
+          "native": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          },
+          "branch": {
+            "shots": 0,
+            "goals": 0,
+            "turnovers": 1,
+            "same_possession_xg": 0.0
+          }
+        }
+      }
+    ]
+  },
   "td_training_hours": 4.440086757750024,
   "sweep": {
     "phase": "final",

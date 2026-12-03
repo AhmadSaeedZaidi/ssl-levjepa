@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
+from .conservative_replay import CHECKS as REPLAY_CHECKS, PAIRS_PER_SESSION, schedule as replay_schedule
 from .conservative_sweep import ALPHAS, MARGINS
 from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, running_intervals, source_episodes, switch_counts, transitions
@@ -142,6 +143,19 @@ def audit_fixed_decision_pairing(path, rows):
     return details
 
 
+def audit_warmup_replay(path):
+    ledger = read(path)
+    sessions = ledger["sessions"]
+    for (division, _, layout, play), session in zip(replay_schedule(), sessions, strict=True):
+        rows = session["comparisons"]
+        if (len(rows) != PAIRS_PER_SESSION or not session["protocol_sha256"] or not session["trace_sha256"]
+                or any(row["division"] != division or row["layout_seed"] != layout + index
+                       or (row["first_play_legal_in_both"] and row["first_plays"] != [0, play])
+                       for index, row in enumerate(rows))):
+            raise ValueError("Warm-up replay evidence differs from the registered qualification")
+    return ledger
+
+
 def assemble(root, tracker_archive=None, prior_live=None):
     stage1 = read(root / "stage1/gate_17a.json")
     transitions = read(root / "packed_round3/manifest.json")
@@ -250,9 +264,11 @@ def assemble(root, tracker_archive=None, prior_live=None):
     early_timing = read(early_timing_path) if early_timing_path.exists() else None
     timing_ablation_path = root / "early_timing_cached_ort/probe.json"
     timing_ablation = read(timing_ablation_path) if timing_ablation_path.exists() else None
+    replay_path = root / "warmup_replay/qualification_cli/results.json"
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": audit_decision_support(root / "packed_round3", transitions),
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
+            "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
             "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation, "expanded_stage1_td": expanded_td,
             "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
@@ -448,8 +464,30 @@ def report(data):
                   f"from the native rollout had a median of {np.median(worst_robots):.3f} m and a "
                   f"maximum of {max(worst_robots):.3f} m across layouts. The fixed-play cohort supports "
                   "a comparison over matched reset layouts. Ranking alternative plays from one decision "
-                  "state requires a replay that also reproduces the predecision state.", "",
-                  "## Reproduction", "",
+                  "state requires a replay that also reproduces the predecision state.", ""])
+    replay = data.get("warmup_replay_qualification")
+    if replay:
+        pairs = [row for session in replay["sessions"] for row in session["comparisons"]]
+        same_history = sum(row["exact_history"] for row in pairs)
+        same_context = sum(all(row[f"same_{key}"] for key in REPLAY_CHECKS) for row in pairs)
+        legal = sum(row["first_play_legal_in_both"] for row in pairs)
+        lines.extend(["## Recorded warm-up qualification", "",
+                      "An opt-in overlay recorded and replayed native actuator commands through the "
+                      "80-tick warm-up. The probe used stable bot ID hashes, a seeded pathfinder and ordered pass "
+                      "sampling. The first segment used native decisions and the replay used one scheduled fixed "
+                      "play for two seconds. Both arenas had the same number of pairs for each fixed play.", "",
+                      f"Physics histories matched on {same_history}/{len(pairs)} pairs. The tracked observations, "
+                      f"roles, native action records and game state jointly matched on {same_context}/{len(pairs)}. "
+                      f"The first action was eligible in both segments on {legal}/{len(pairs)} pairs. "
+                      "Each pair represents one native and one fixed-play execution. Parity is measured on the "
+                      "logged decision state.", ""])
+        if all("outcomes" in session for session in replay["sessions"]):
+            shots, goals = (sum(counts[field] for session in replay["sessions"]
+                                for counts in session["outcomes"].values()) for field in ("shots", "goals"))
+            lines.extend([f"Across {len(pairs) * 2} two-second segments, the shot count was {shots} and the "
+                          f"official goal count was {goals}. That horizon qualified replay parity. It provided "
+                          "too few scoring events to use as a tactical-value target.", ""])
+    lines.extend(["## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
                   "Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, "
@@ -457,6 +495,10 @@ def report(data):
                   "Fixed-play selection uses a separate validation schedule and can run during Stage 1. "
                   "Pass the archived issue #15 live directory to `conservative_report --prior-live` "
                   "to reproduce the switch comparison.", ""])
+    if replay:
+        lines.extend(["For the recorded warm-up qualification, build with `play_rollout build --reproducible-warmup` "
+                      "and run `conservative_replay` against that build. Put its output in "
+                      "`warmup_replay/qualification_cli` under the run directory.", ""])
     return "\n".join(lines)
 
 

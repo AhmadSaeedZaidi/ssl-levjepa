@@ -129,6 +129,16 @@ Simulator trajectories can diverge after identical starting kinematics. Native R
 
 All six fixed plays matched at reset on 40/40 validation layouts and had identical first-decision histories on 0/40. At the final observation before the first decision, the largest robot displacement from the native rollout had a median of 0.504 m and a maximum of 1.343 m across layouts. The fixed-play cohort supports a comparison over matched reset layouts. Ranking alternative plays from one decision state requires a replay that also reproduces the predecision state.
 
+## Recorded warm-up qualification
+
+An opt-in overlay recorded and replayed native actuator commands through the 80-tick warm-up. The probe used stable bot ID hashes, a seeded pathfinder and ordered pass sampling. The first segment used native decisions and the replay used one scheduled fixed play for two seconds. Both arenas had the same number of pairs for each fixed play.
+
+Physics histories matched on 120/120 pairs. The tracked observations, roles, native action records and game state jointly matched on 120/120. The first action was eligible in both segments on 120/120 pairs. Each pair represents one native and one fixed-play execution. Parity is measured on the logged decision state.
+
+Across 240 two-second segments, the shot count was 1 and the official goal count was 0. That horizon qualified replay parity. It provided too few scoring events to use as a tactical-value target.
+
 ## Reproduction
 
 Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.
+
+For the recorded warm-up qualification, build with `play_rollout build --reproducible-warmup` and run `conservative_replay` against that build. Put its output in `warmup_replay/qualification_cli` under the run directory.

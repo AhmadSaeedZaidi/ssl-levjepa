@@ -39,13 +39,16 @@ def capture_with_retry(output, *args, **kwargs):
             print(f"Retrying {output.name} with the same registered starts: {error}", flush=True)
 
 
-def build(output, java, lombok):
+def build(output, java, lombok, reproducible_warmup=False):
     output.mkdir(parents=True, exist_ok=False)
-    return compile_overlay(output, lombok, support=True, strategy=True, java=java, prepare_runtime=False)
+    return compile_overlay(output, lombok, support=True, strategy=True, java=java, prepare_runtime=False,
+                           stable_bot_id_hash=reproducible_warmup, seeded_pathfinder=reproducible_warmup,
+                           ordered_pass_sampling=reproducible_warmup)
 
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
-            onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0., layout_first=None):
+            onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0., layout_first=None,
+            replay_warmup=False):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
@@ -54,6 +57,7 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             or hold_ticks not in (1, 3, 4) or not math.isfinite(margin) or margin < 0
             or not math.isfinite(temperature) or temperature < 0
             or (layout_first is not None and (type(layout_first) is not int or layout_first < 0))
+            or (replay_warmup and (layout_first is None or episodes % 2 or play < 0 or onnx is not None))
             or (not learned and (hold_ticks != 1 or margin or temperature))
             or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
         raise ValueError("Invalid play-selector rollout schedule")
@@ -76,7 +80,9 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
                      str(hold_ticks), str(margin), str(temperature)))
     if layout_first is not None:
         args.append(str(layout_first))
-    write_json(output / "protocol.json", {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
+    if replay_warmup:
+        args.append("replay_warmup")
+    protocol = {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
                                          "duration_s": seconds, "play": play, "seed_rule": "episode_id" if layout_first is None else "paired_layout_seed",
                                          "first_layout_seed": layout_first if layout_first is not None else first, "command": args,
                                          "autoref_mode": "ACTIVE",
@@ -84,7 +90,10 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
                                          "hold_ticks": hold_ticks, "advantage_margin": margin, "temperature": temperature,
                                          "onnx_sha256": checksum(onnx) if onnx is not None else None, "learned": learned,
                                          "runtime_config_sha256": checksum(xml), "controller_sha256": checksum(controller),
-                                         "build_sha256": checksum(classes.parent / "build.json")})
+                                         "build_sha256": checksum(classes.parent / "build.json")}
+    if replay_warmup:
+        protocol.update(seed_rule="actuator_replay_layout_pairs", replay_warmup=True)
+    write_json(output / "protocol.json", protocol)
     started, status = monotonic(), "failed"
     try:
         with (output / "simulator.log").open("xb") as log, running(runtime, controller_args, output / "controller.log") as referee:
@@ -121,6 +130,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     compiler = commands.add_parser("build")
     compiler.add_argument("--lombok", type=Path, required=True)
+    compiler.add_argument("--reproducible-warmup", action="store_true",
+                          help="Use stable bot IDs, seeded pathfinding and ordered pass sampling in the probe build")
     rollout = commands.add_parser("capture")
     rollout.add_argument("--classes", type=Path, required=True)
     rollout.add_argument("--controller", type=Path, required=True)
@@ -138,6 +149,8 @@ def main():
     rollout.add_argument("--margin", type=float, default=0.)
     rollout.add_argument("--temperature", type=float, default=0.)
     rollout.add_argument("--layout-first", type=int, help="Independent layout seed range shared across comparison arms")
+    rollout.add_argument("--replay-warmup", action="store_true",
+                         help="Pair native and fixed-play segments using native actuator commands for the first 800 ms")
     for command in (compiler, rollout):
         command.add_argument("--java", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)

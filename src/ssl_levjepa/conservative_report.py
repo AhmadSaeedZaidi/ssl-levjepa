@@ -565,11 +565,14 @@ def report(data):
     raw_skip = data.get("raw_skip_ablation")
     if raw_skip:
         choices = raw_skip.get("choice_audit", {})
-        ordering = raw_skip.get("q_order_audit", {}).get("models", {})
+        ordering_audit = raw_skip.get("q_order_audit", {})
+        ordering = ordering_audit.get("models", {})
+        hours = sum(member["selected"]["wall_seconds"] for member in raw_skip["members"].values()) / 3600
         lines.extend(["", "## Raw-state path with frozen encoder features", "",
                       "The pretrained and random arms both kept a trainable raw-state path and added the same "
                       "scaled frozen-encoder input to the value head. Both used the original TD horizon, reward, "
-                      "training corpus and validation sessions. All arms ran 80 epochs at CQL alpha 0.1.", "",
+                      "training corpus and validation sessions. All arms ran 80 epochs at CQL alpha 0.1. "
+                      f"Training took {hours:.2f} hours on the RTX 3060.", "",
                       f"The matched fixed-alpha comparison **{status(raw_skip['pass'])}** the Gate 17B inequalities. "
                       "These checkpoints have a separate validation ledger. The original live table below uses "
                       "the registered checkpoints from the full sweep.", "",
@@ -582,6 +585,13 @@ def report(data):
             value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
             lines.append(f"| {arm} | {chosen['best_validation_td']:.5f} | "
                          f"{chosen['fqe_initial_value']:.5f} | {chosen['margin']:.3f} | {overrides} | {value} |")
+        if ordering:
+            threshold = ordering_audit["minimum_absolute_return_delta"]
+            outcomes = ordering_audit["outcomes"]
+            better = sum(row["return_delta"] > threshold for row in outcomes)
+            count = ordering_audit["informative_pairs"]
+            lines.extend(["", f"An always-native ordering would agree on {count - better}/{count} informative "
+                          "replay pairs. Each pair still compares one realized rollout per action.", ""])
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]

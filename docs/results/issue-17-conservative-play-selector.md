@@ -114,6 +114,27 @@ On the same 89 informative pairs from the eight-second outcome pilot, the fracti
 | random_encoder | 47.2% | 50.6% | 46.1% |
 | raw_state | 47.2% | 51.7% | 48.3% |
 
+## Raw-state path with frozen encoder features
+
+The pretrained and random arms both kept a trainable raw-state path and added the same scaled frozen-encoder input to the value head. Both used the original TD horizon, reward, training corpus and validation sessions. All arms ran 80 epochs at CQL alpha 0.1. Training took 0.90 hours on the RTX 3060.
+
+The matched fixed-alpha comparison **failed** the Gate 17B inequalities. These checkpoints have a separate validation ledger. The original live table below uses the registered checkpoints from the full sweep.
+
+| Arm | Validation TD | Validation FQE | Margin | Validation overrides | Replay-order agreement |
+|---|---:|---:|---:|---:|---:|
+| pretrained_11 | 0.04196 | -0.12174 | 0.075 | 17 | 46.1% |
+| random_encoder_11 | 0.04050 | -0.06734 | 0.025 | 640 | 50.6% |
+| raw_state_11 | 0.04285 | -0.10226 | 0.150 | 10 | 52.8% |
+| pretrained_29 | 0.04235 | -0.04550 | 0.025 | 730 | 56.2% |
+| random_encoder_29 | 0.04217 | -0.04692 | 0.025 | 863 | 51.7% |
+| raw_state_29 | 0.04199 | -0.11265 | 0.075 | 80 | 49.4% |
+| pretrained_47 | 0.04244 | -0.11583 | 0.025 | 920 | 57.3% |
+| random_encoder_47 | 0.04243 | -0.08057 | 0.025 | 672 | 43.8% |
+| raw_state_47 | 0.04231 | -0.03050 | 0.025 | 809 | 48.3% |
+
+An always-native ordering would agree on 43/89 informative replay pairs. Each pair still compares one realized rollout per action.
+
+
 In the preliminary 11v11 timing trial, p99 was 3.23 ms with the existing scorer and 3.68 ms with reused ONNX input buffers. The same graph and layout seeds were used in both runs while the GPU sweep continued. The formal trial uses the existing scorer.
 
 
@@ -215,6 +236,18 @@ The 336 segments produced 89 shots and 7 official goals. The absolute difference
 | random_encoder_47 | 1.476 | 54.8% |
 | pretrained_47 | 1.378 | 49.6% |
 
+A separate comparison left each of the 8 training sessions out in turn and kept the original validation and test layouts out of the analysis. It fixed the encoder kernel weight at 0.25.
+
+| Input | Out-of-fold RMSE | Play-order agreement |
+|---|---:|---:|
+| raw_state | 1.698 | 46.8% |
+| raw_plus_random_11 | 1.603 | 47.7% |
+| raw_plus_pretrained_11 | 1.467 | 47.5% |
+| raw_plus_random_29 | 1.704 | 45.9% |
+| raw_plus_pretrained_29 | 1.520 | 44.4% |
+| raw_plus_random_47 | 1.677 | 44.6% |
+| raw_plus_pretrained_47 | 1.517 | 47.5% |
+
 ## Reproduction
 
 Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.
@@ -226,3 +259,7 @@ Use `conservative_replay --follow-up` for the longer observation schedule and sa
 Use `conservative_sweep --phase final --epochs 80 --decision-boundary` with the expanded Stage-1 checkpoints and packed Round-3 corpus. Save the run under `fit_decision_boundary`.
 
 Run `conservative_slate collect` on the repeatable warm-up build into `complete_slates`. Use `conservative_slate probe` with the expanded Stage-1 checkpoints and write `complete_slates/frozen_probe.json`.
+
+Run `conservative_slate supplement-probe` with the same data and checkpoints to write `complete_slates/supplement_probe.json`.
+
+Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 checkpoints and packed Round-3 corpus under `fit_raw_skip`.

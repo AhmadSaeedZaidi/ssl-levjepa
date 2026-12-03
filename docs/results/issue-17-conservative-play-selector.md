@@ -248,6 +248,18 @@ A separate comparison left each of the 8 training sessions out in turn and kept 
 | raw_plus_random_47 | 1.677 | 44.6% |
 | raw_plus_pretrained_47 | 1.517 | 47.5% |
 
+## Repeatability of play outcomes
+
+Each full training slate ran again in a fresh simulator session. 28/32 layouts matched on the recorded decision state and action delivery within and across sessions. The table uses those matched layouts. Play pairs tied in both runs were excluded, and an asymmetric tie contributed half credit. The intervals resample sessions within arena.
+
+| Outcome | Informative play pairs | Direction agreement | 95% interval |
+|---|---:|---:|---:|
+| discounted_return | 415 | 68.7% | [62.9%, 75.4%] |
+| same_possession_xg | 181 | 62.7% | [51.5%, 75.4%] |
+| shots | 169 | 61.2% | [51.4%, 73.8%] |
+| goals | 20 | 62.5% | [50.0%, 75.0%] |
+| turnovers | 300 | 66.0% | [60.2%, 71.8%] |
+
 ## Reproduction
 
 Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.
@@ -263,3 +275,5 @@ Run `conservative_slate collect` on the repeatable warm-up build into `complete_
 Run `conservative_slate supplement-probe` with the same data and checkpoints to write `complete_slates/supplement_probe.json`.
 
 Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 checkpoints and packed Round-3 corpus under `fit_raw_skip`.
+
+Use `conservative_slate collect --repeat-training` to capture the same training layouts in a new directory. Run `conservative_slate measure-repeatability` with both datasets.

@@ -100,8 +100,7 @@ class FittedQ:
 
 def evaluate(checkpoint: Path, train, validation, nuisance):
     saved = torch.load(checkpoint, weights_only=True, map_location="cpu")
-    model = PlayValue(raw=saved["arm"] == "raw_state")
-    model.load_state_dict(saved["online"], strict=True)
+    model = PlayValue.from_checkpoint(saved)
     model.eval().to(train["history"].device)
     values = [model_values(rows, model) for rows in (train, validation)]
     contexts = [(rows["legal"], *context(rows)) for rows in (train, validation)]
@@ -127,8 +126,7 @@ def audit_selected_choices(sweep, members, validation):
         if digest != selected["checkpoint_sha256"]:
             raise ValueError(f"Selected checkpoint changed for {name}")
         saved = torch.load(path, weights_only=True, map_location="cpu")
-        model = PlayValue(raw=saved["arm"] == "raw_state").to(legal.device)
-        model.load_state_dict(saved["online"], strict=True)
+        model = PlayValue.from_checkpoint(saved).to(legal.device)
         model.eval()
         values = model_values(validation, model)
         moves = policy_choices(values, legal, previous, held, selected["margin"])

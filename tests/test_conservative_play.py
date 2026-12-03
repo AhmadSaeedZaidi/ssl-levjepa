@@ -15,12 +15,27 @@ from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
 from ssl_levjepa.play_evaluation import LIVE_ARMS, summarize_live
 from ssl_levjepa.play_fqe import FittedQ, policy_choices
-from ssl_levjepa.play_learning import conservative_penalty, gated_play
+from ssl_levjepa.play_learning import PlayLearner, PlayValue, conservative_penalty, gated_play
 from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
 from ssl_levjepa.train_play import batch, decision_boundary_rows
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_raw_skip_keeps_the_encoder_frozen_and_round_trips_its_value_path(self):
+        model = PlayLearner("random_encoder", 11, raw_skip=True)
+        self.assertTrue(all(not parameter.requires_grad for parameter in model.online.backbone.parameters()))
+        self.assertTrue(all(parameter.requires_grad for parameter in model.online.raw.parameters()))
+        features = torch.zeros(1, 16, 3, 26)
+        features[0, :, 0, 18] = 1
+        features[0, :, 1, 19] = 1
+        features[0, :, 2, 20] = 1
+        valid = torch.ones(1, 3, dtype=torch.bool)
+        legal = torch.ones(1, 6, dtype=torch.bool)
+        saved = {"arm": "random_encoder", "raw_skip": True, "online": model.online.state_dict()}
+        reloaded = PlayValue.from_checkpoint(saved)
+        for out, restored in zip(model.online(features, valid, legal), reloaded(features, valid, legal), strict=True):
+            torch.testing.assert_close(out, restored)
+
     def test_full_slate_uses_disjoint_sessions_and_requires_the_complete_action_set(self):
         jobs = list(slate_schedule())
         layouts = {split: {base + offset for _, _, base, label in jobs if label == split

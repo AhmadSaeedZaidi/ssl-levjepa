@@ -166,25 +166,36 @@ def audit_warmup_replay(path, follow_up=False):
     return ledger
 
 
-def audit_decision_boundary(path, reference, support):
+def audit_fixed_alpha(path, reference, comparison):
     result = read(path)
-    if (not reference or result.get("comparison") != "decision_boundary_fixed_alpha"
+    if (not reference or result.get("comparison") != comparison
             or result["manifest_sha256"] != reference["manifest_sha256"]
             or result["fqe"] != reference["fqe"]
             or set(result["members"]) != set(reference["members"])):
-        raise ValueError("Decision-boundary runs must use the existing corpus, FQE and matched arms")
-    choices = sum(row["train"]["choice_ticks"] for row in support.values())
+        raise ValueError("Fixed-alpha runs must use the existing corpus, FQE and matched arms")
     baseline = {}
     for arm, member in result["members"].items():
         rows = member["validation_sweep"]
         same_alpha = [row for row in reference["members"][arm]["validation_sweep"] if row["alpha_cql"] == .1]
         if (not same_alpha or {row["margin"] for row in rows} != set(MARGINS)
-                or any(row["training_target"] != "next_free_choice" or row["alpha_cql"] != .1
-                       or row["choice_ticks"] != choices or row["stage1_sha256"] != same_alpha[0]["stage1_sha256"]
+                or any(row["alpha_cql"] != .1 or row["stage1_sha256"] != same_alpha[0]["stage1_sha256"]
                        or row["epochs"] != same_alpha[0]["epochs"] or row["counts"] != same_alpha[0]["counts"] for row in rows)):
-            raise ValueError(f"Unmatched decision-boundary ablation for {arm}")
+            raise ValueError(f"Unmatched fixed-alpha ablation for {arm}")
         baseline[arm] = selection(same_alpha)
     result["all_tick_fixed_alpha_controls"] = baseline
+    return result
+
+
+def audit_decision_boundary(path, reference, support):
+    result = audit_fixed_alpha(path, reference, "decision_boundary_fixed_alpha")
+    choices = sum(row["train"]["choice_ticks"] for row in support.values())
+    if any(row["training_target"] != "next_free_choice" or row["choice_ticks"] != choices
+           for member in result["members"].values() for row in member["validation_sweep"]):
+        raise ValueError("Decision-boundary targets differ from the registered choices")
+    return result
+
+
+def attach_choice_audit(result, path, support):
     audit_path = path.with_name("choice_audit.json")
     if audit_path.exists():
         audit = read(audit_path)
@@ -195,7 +206,6 @@ def audit_decision_boundary(path, reference, support):
                        or row["free_choices"] != validation_choices for arm, row in audit.items())):
             raise ValueError("Choice audit refers to different checkpoints or validation contexts")
         result["choice_audit"] = audit
-    return result
 
 
 def audit_ordering_models(audit, result_path, sweep):
@@ -221,6 +231,19 @@ def audit_full_slates(root, expanded):
                     != expanded["seeds"][str(seed)]["checkpoint_sha256"]):
                 raise ValueError("Frozen probe uses a different expanded encoder checkpoint")
         record["probe"] = scores
+    supplement_path = root / "supplement_probe.json"
+    if supplement_path.exists():
+        supplement = read(supplement_path)
+        train = read_qualified_slates(root, splits={"train"})
+        if (supplement["manifest_sha256"] != record["manifest_sha256"]
+                or supplement["layouts"] != [row["layout_seed"] for row in train]
+                or supplement["training_sessions"] != sorted({row["session"] for row in train})):
+            raise ValueError("Feature supplement audit must use training sessions only")
+        for seed in SEEDS:
+            if (supplement["models"][f"raw_plus_pretrained_{seed}"]["stage1_sha256"]
+                    != expanded["seeds"][str(seed)]["checkpoint_sha256"]):
+                raise ValueError("Feature supplement audit uses a different expanded encoder checkpoint")
+        record["supplement_probe"] = supplement
     return record
 
 
@@ -346,21 +369,34 @@ def assemble(root, tracker_archive=None, prior_live=None):
     decision_boundary_path = root / "fit_decision_boundary/results.json"
     boundary = (audit_decision_boundary(decision_boundary_path, expanded_td, decision_support)
                 if decision_boundary_path.exists() else None)
-    if boundary and follow_up:
-        audit_path = decision_boundary_path.with_name("q_order_audit.json")
-        if audit_path.exists():
+    raw_skip_path = root / "fit_raw_skip/results.json"
+    raw_skip = (audit_fixed_alpha(raw_skip_path, expanded_td, "raw_plus_frozen_entity_fixed_alpha")
+                if raw_skip_path.exists() else None)
+    if raw_skip:
+        for arm, member in raw_skip["members"].items():
+            expected = None if arm.startswith("raw_state_") else "raw_plus_frozen_entity"
+            if any(row.get("representation") != expected or row.get("training_target") is not None
+                   for row in member["validation_sweep"]):
+                raise ValueError(f"Hybrid Q representation or TD target changed for {arm}")
+    for result, path in ((boundary, decision_boundary_path), (raw_skip, raw_skip_path)):
+        if result is None:
+            continue
+        attach_choice_audit(result, path, decision_support)
+        audit_path = path.with_name("q_order_audit.json")
+        if follow_up and audit_path.exists():
             audit = read(audit_path)
-            audit_ordering_models(audit, follow_up_path, boundary)
+            audit_ordering_models(audit, follow_up_path, result)
             original = follow_up["q_order_audit"]
             if (audit["outcomes"] != original["outcomes"] or audit["informative_pairs"] != original["informative_pairs"]
                     or audit["minimum_absolute_return_delta"] != original["minimum_absolute_return_delta"]):
-                raise ValueError("The decision-boundary ordering audit must use the same held-out pairs")
-            boundary["q_order_audit"] = audit
+                raise ValueError("The ablation ordering audit must use the same held-out pairs")
+            result["q_order_audit"] = audit
     slates = root / "complete_slates"
     full_slates = (audit_full_slates(slates, stage1["expanded_corpus"])
                    if (slates / "manifest.json").exists() else None)
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
+            "raw_skip_ablation": raw_skip,
             "full_slate_pilot": full_slates,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
@@ -526,6 +562,26 @@ def report(data):
                 scores = [ordering["models"][f"{family}_{seed}"]["direction_agreement"] for seed in SEEDS]
                 values = [f"{value:.1%}" if value is not None else "Unavailable" for value in scores]
                 lines.append(f"| {family} | " + " | ".join(values) + " |")
+    raw_skip = data.get("raw_skip_ablation")
+    if raw_skip:
+        choices = raw_skip.get("choice_audit", {})
+        ordering = raw_skip.get("q_order_audit", {}).get("models", {})
+        lines.extend(["", "## Raw-state path with frozen encoder features", "",
+                      "The pretrained and random arms both kept a trainable raw-state path and added the same "
+                      "scaled frozen-encoder input to the value head. Both used the original TD horizon, reward, "
+                      "training corpus and validation sessions. All arms ran 80 epochs at CQL alpha 0.1.", "",
+                      f"The matched fixed-alpha comparison **{status(raw_skip['pass'])}** the Gate 17B inequalities. "
+                      "These checkpoints have a separate validation ledger. The original live table below uses "
+                      "the registered checkpoints from the full sweep.", "",
+                      "| Arm | Validation TD | Validation FQE | Margin | Validation overrides | Replay-order agreement |",
+                      "|---|---:|---:|---:|---:|---:|"])
+        for arm, member in raw_skip["members"].items():
+            chosen = member["selected"]
+            overrides = choices.get(arm, {}).get("overrides", "Unavailable")
+            agreement = ordering.get(arm, {}).get("direction_agreement")
+            value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
+            lines.append(f"| {arm} | {chosen['best_validation_td']:.5f} | "
+                         f"{chosen['fqe_initial_value']:.5f} | {chosen['margin']:.3f} | {overrides} | {value} |")
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]
@@ -691,6 +747,18 @@ def report(data):
             value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
             lines.append(f"| {name} | {metric['rmse']:.3f} | {value} |")
         lines.append("")
+    if slate and slate.get("supplement_probe"):
+        supplement = slate["supplement_probe"]
+        lines.extend([f"A separate comparison left each of the {len(supplement['training_sessions'])} training "
+                      "sessions out in turn and kept the original validation and test layouts out of the analysis. "
+                      f"It fixed the encoder kernel weight at {supplement['supplement_weight']:.2f}.", "",
+                      "| Input | Out-of-fold RMSE | Play-order agreement |", "|---|---:|---:|"])
+        for name, model in supplement["models"].items():
+            metric = model["metrics"]
+            agreement = metric["direction_agreement"]
+            value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
+            lines.append(f"| {name} | {metric['rmse']:.3f} | {value} |")
+        lines.append("")
     lines.extend(["## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
@@ -714,6 +782,12 @@ def report(data):
         lines.extend(["Run `conservative_slate collect` on the repeatable warm-up build into `complete_slates`. "
                       "Use `conservative_slate probe` with the expanded Stage-1 checkpoints and write "
                       "`complete_slates/frozen_probe.json`.", ""])
+    if slate and slate.get("supplement_probe"):
+        lines.extend(["Run `conservative_slate supplement-probe` with the same data and checkpoints to write "
+                      "`complete_slates/supplement_probe.json`.", ""])
+    if raw_skip:
+        lines.extend(["Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 "
+                      "checkpoints and packed Round-3 corpus under `fit_raw_skip`.", ""])
     return "\n".join(lines)
 
 

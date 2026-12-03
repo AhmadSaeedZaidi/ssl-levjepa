@@ -21,6 +21,7 @@ SECONDS = 12
 SPLITS = ("train", "train", "train", "train", "validation", "test")
 RIDGE = .1
 RETURN_TIE = .01
+SUPPLEMENT_WEIGHT = .25
 
 
 def schedule():
@@ -114,7 +115,7 @@ def collect(output, classes, java, controller, port, workers):
     })
 
 
-def read_qualified_slates(root):
+def read_qualified_slates(root, *, splits=None):
     manifest_path = root / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if (manifest["schema"] != "play-replay-slates-v1" or manifest["duration_s"] != SECONDS
@@ -122,9 +123,13 @@ def read_qualified_slates(root):
         raise ValueError("Unknown full-slate dataset schema")
     qualified, seen = [], set()
     for (division, _, base, split), entry in zip(schedule(), manifest["sessions"], strict=True):
+        if entry["split"] != split or entry["division"] != division:
+            raise ValueError("Full-slate dataset split changed")
+        if splits is not None and split not in splits:
+            continue
         source = root / entry["capture"] / "selector_inputs.npz"
-        if entry["split"] != split or entry["division"] != division or checksum(source) != entry["selector_inputs_sha256"]:
-            raise ValueError("Full-slate dataset split or feature shard changed")
+        if checksum(source) != entry["selector_inputs_sha256"]:
+            raise ValueError("Full-slate feature shard changed")
         with np.load(source, allow_pickle=False) as shard:
             layouts = list(range(base, base + LAYOUTS_PER_SESSION))
             if ([row["layout_seed"] for row in entry["layouts"]] != layouts
@@ -142,15 +147,21 @@ def read_qualified_slates(root):
                 anchor = outcomes["native_anchor"]["discounted_return"]
                 target = [outcomes[play]["discounted_return"] - (native + anchor) / 2 for play in PLAYS[1:]]
                 qualified.append({"layout_seed": layouts[index], "division": division, "split": split,
+                                  "session": entry["capture"],
                                   "native_repeat_delta": native - anchor, "target": target,
                                   "history": shard["history"][index], "valid": shard["valid"][index]})
     return qualified
 
 
-def ridge_predictions(features, target, train):
-    center = features[train].mean(axis=0)
-    scale = features[train].std(axis=0).clip(min=1e-3)
-    features = ((features - center) / scale).clip(-6, 6) / np.sqrt(features.shape[1])
+def ridge_predictions(features, target, train, supplement=None):
+    def standardize(values):
+        center = values[train].mean(axis=0)
+        scale = values[train].std(axis=0).clip(min=1e-3)
+        return ((values - center) / scale).clip(-6, 6) / np.sqrt(values.shape[1])
+
+    features = standardize(features)
+    if supplement is not None:
+        features = np.concatenate((features, np.sqrt(SUPPLEMENT_WEIGHT) * standardize(supplement)), axis=1)
     labels = target[train]
     mean = labels.mean(axis=0)
     basis = features[train]
@@ -218,6 +229,49 @@ def probe(data, stage1, output):
                             for row in rows], "models": models})
 
 
+@torch.inference_mode()
+def supplement_probe(data, stage1, output):
+    """Leave whole training sessions out when testing an additive frozen feature kernel."""
+    torch.set_num_threads(2)
+    rows = read_qualified_slates(data, splits={"train"})
+    history = torch.from_numpy(np.stack([row["history"] for row in rows])).float()
+    valid = torch.from_numpy(np.stack([row["valid"] for row in rows]))
+    labels = np.asarray([row["target"] for row in rows], dtype=float)
+    sessions = np.asarray([row["session"] for row in rows])
+    groups = sorted(set(sessions))
+    raw = pooled_play_state(history, valid).numpy().astype(float)
+    results = {}
+
+    def evaluate(name, supplement=None, digest=None):
+        oof = np.empty_like(labels)
+        for session in groups:
+            held = sessions == session
+            oof[held] = ridge_predictions(raw, labels, ~held, supplement)[held]
+        results[name] = {"metrics": probe_metrics(oof, labels),
+                         "by_session": {session: probe_metrics(oof[sessions == session], labels[sessions == session])
+                                        for session in groups},
+                         "predictions": oof.tolist(), "stage1_sha256": digest}
+
+    evaluate("raw_state")
+    gate = json.loads((stage1 / "gate_17a.json").read_text(encoding="utf-8"))
+    if not gate["pass"]:
+        raise ValueError("The frozen feature supplement needs qualified expanded Stage-1 checkpoints")
+    for seed in SEEDS:
+        checkpoint = stage1 / f"seed_{seed}" / f"epoch_{gate['epochs']:03}.pt"
+        digest = checksum(checkpoint)
+        if digest != gate["seeds"][str(seed)]["checkpoint_sha256"]:
+            raise ValueError("Stage-1 initializer changed after qualification")
+        torch.manual_seed(seed)
+        encoder = PlayValue().backbone.eval()
+        evaluate(f"raw_plus_random_{seed}", encoder(history, valid)[1].numpy().astype(float))
+        load_stage1(encoder, checkpoint, seed)
+        evaluate(f"raw_plus_pretrained_{seed}", encoder(history, valid)[1].numpy().astype(float), digest)
+    write_json(output, {"manifest_sha256": checksum(data / "manifest.json"), "ridge": RIDGE,
+                        "supplement_weight": SUPPLEMENT_WEIGHT, "return_tie": RETURN_TIE,
+                        "layouts": [row["layout_seed"] for row in rows], "training_sessions": groups,
+                        "models": results})
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -226,12 +280,13 @@ def main():
         collector.add_argument(f"--{name}", type=Path, required=True)
     collector.add_argument("--port", type=int, default=25_500)
     collector.add_argument("--workers", type=int, default=3)
-    probes = commands.add_parser("probe")
-    for name in ("data", "stage1", "output"):
-        probes.add_argument(f"--{name}", type=Path, required=True)
+    for name in ("probe", "supplement-probe"):
+        probes = commands.add_parser(name)
+        for arg in ("data", "stage1", "output"):
+            probes.add_argument(f"--{arg}", type=Path, required=True)
     args = vars(parser.parse_args())
     command = args.pop("command")
-    (collect if command == "collect" else probe)(**args)
+    {"collect": collect, "probe": probe, "supplement-probe": supplement_probe}[command](**args)
 
 
 if __name__ == "__main__":

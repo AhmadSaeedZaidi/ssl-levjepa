@@ -62,39 +62,56 @@ def pooled_play_state(history, valid):
 
 class PlayValue(nn.Module):
     """One shared state encode, then one Q value and pooled latent per play."""
-    def __init__(self, raw=False):
+    def __init__(self, raw=False, raw_skip=False):
         super().__init__()
+        if raw and raw_skip:
+            raise ValueError("The raw-state bypass requires an entity encoder")
         width = ARCHITECTURE_PRESETS["compact"]["width"]
+        self.raw_skip = raw_skip
         self.backbone = None if raw else EntityEncoder(len(PLAY_FEATURES), **ARCHITECTURE_PRESETS["compact"])
-        self.raw = nn.Sequential(nn.Linear(6 * len(PLAY_FEATURES), width), nn.GELU(), nn.LayerNorm(width)) if raw else None
+        self.raw = (nn.Sequential(nn.Linear(6 * len(PLAY_FEATURES), width), nn.GELU(), nn.LayerNorm(width))
+                    if raw or raw_skip else None)
         self.play = nn.Embedding(len(PLAYS), 16)
         self.fuse = nn.Sequential(nn.Linear(width + 16, width), nn.GELU())
         self.q = nn.Linear(width, 1)
         self.future = nn.Linear(width, width)
+
+    @classmethod
+    def from_checkpoint(cls, saved):
+        model = cls(raw=saved["arm"] == "raw_state", raw_skip=saved.get("raw_skip", False))
+        model.load_state_dict(saved["online"], strict=True)
+        return model
 
     def encode(self, history, valid):
         if self.backbone is not None:
             return self.backbone(history.masked_fill(~valid[:, None, :, None], 0.), valid)
         return None, self.raw(pooled_play_state(history, valid))
 
-    def predict(self, scene, legal_plays):
+    def predict(self, scene, legal_plays, history=None, valid=None):
         play = self.play.weight[None].expand(scene.shape[0], -1, -1)
         hidden = self.fuse(torch.cat((scene[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
-        return self.q(hidden).squeeze(-1).masked_fill(~legal_plays, INVALID_Q), self.future(hidden)
+        value = hidden
+        if self.raw_skip:
+            raw_scene = self.raw(pooled_play_state(history, valid))
+            joint = raw_scene + .5 * scene
+            value = self.fuse(torch.cat((joint[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
+        return self.q(value).squeeze(-1).masked_fill(~legal_plays, INVALID_Q), self.future(hidden)
 
     def forward(self, history, valid, legal_plays):
         _, scene = self.encode(history, valid)
-        return self.predict(scene, legal_plays)
+        return self.predict(scene, legal_plays, history, valid)
 
 
 class PlayLearner(nn.Module):
-    def __init__(self, arm, seed, checkpoint=None):
+    def __init__(self, arm, seed, checkpoint=None, *, raw_skip=False):
         super().__init__()
         if arm not in ("pretrained", "random_encoder", "raw_state") or (arm == "pretrained") != (checkpoint is not None):
             raise ValueError("Invalid play learning arm or checkpoint")
-        self.online = PlayValue(raw=arm == "raw_state")
+        self.online = PlayValue(raw=arm == "raw_state", raw_skip=raw_skip)
         if checkpoint is not None:
             load_stage1(self.online.backbone, checkpoint, seed)
+        if raw_skip:
+            self.online.backbone.requires_grad_(False)
         self.target = deepcopy(self.online).requires_grad_(False)
 
     @torch.no_grad()
@@ -105,7 +122,7 @@ class PlayLearner(nn.Module):
     def loss(self, history, valid, legal, action, immediate, immediate_valid, returns, discount, bootstrap,
              bootstrap_valid, bootstrap_legal, *, alpha_cql=0., decision_mask=None):
         entities, scene = self.online.encode(history, valid)
-        q, next_latent = self.online.predict(scene, legal)
+        q, next_latent = self.online.predict(scene, legal, history, valid)
         batch = torch.arange(action.shape[0], device=action.device)
         with torch.no_grad():
             choices = self.online(bootstrap, bootstrap_valid, bootstrap_legal)[0].argmax(dim=-1)

@@ -173,7 +173,7 @@ def batch(rows, index, reflection):
 
 
 def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False,
-        decision_boundary=False):
+        decision_boundary=False, raw_skip=False):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
@@ -189,11 +189,13 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
     if decision_boundary:
         splits = {**splits, "train": decision_boundary_rows(splits["train"])}
         protocol["training_target"] = "next_free_choice"
-    model = PlayLearner(arm, seed, stage1).to(device)
+    if raw_skip:
+        protocol["representation"] = "raw_plus_frozen_entity"
+    model = PlayLearner(arm, seed, stage1, raw_skip=raw_skip).to(device)
     encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
     ids = {id(parameter) for parameter in encoder}
     groups = [{"params": [parameter for parameter in model.online.parameters() if id(parameter) not in ids]}]
-    if encoder:
+    if encoder and not raw_skip:
         groups.append({"params": encoder, "lr": .0003 * .05})
     optimizer = torch.optim.AdamW(groups, lr=.0003, weight_decay=.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -249,7 +251,10 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         if result["validation"]["td"] < best:
             best = result["validation"]["td"]
             temp = output / ".best.pt.partial"
-            torch.save({"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch, "alpha_cql": alpha_cql}, temp)
+            saved = {"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch, "alpha_cql": alpha_cql}
+            if raw_skip:
+                saved["raw_skip"] = True
+            torch.save(saved, temp)
             temp.replace(checkpoint)
         scheduler.step()
         epochs_log.append({"epoch": epoch, "elapsed_seconds": previous_seconds + perf_counter() - started, **result})
@@ -306,8 +311,7 @@ def campaign(data, output, stage1, *, epochs=20, batch_size=64):
             else:
                 saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
                 from .play_learning import PlayValue
-                model = PlayValue(raw=arm == "raw_state")
-                model.load_state_dict(saved["online"], strict=True)
+                model = PlayValue.from_checkpoint(saved)
                 report = export(model, examples, publication, calls=100)
                 report["checkpoint_sha256"] = checksum(checkpoint)
                 write_json(publication / "export.json", report)

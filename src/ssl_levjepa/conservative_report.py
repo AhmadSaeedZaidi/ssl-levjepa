@@ -177,14 +177,31 @@ def audit_decision_boundary(path, reference, support):
     for arm, member in result["members"].items():
         rows = member["validation_sweep"]
         same_alpha = [row for row in reference["members"][arm]["validation_sweep"] if row["alpha_cql"] == .1]
-        if ({row["margin"] for row in rows} != set(MARGINS)
+        if (not same_alpha or {row["margin"] for row in rows} != set(MARGINS)
                 or any(row["training_target"] != "next_free_choice" or row["alpha_cql"] != .1
                        or row["choice_ticks"] != choices or row["stage1_sha256"] != same_alpha[0]["stage1_sha256"]
                        or row["epochs"] != same_alpha[0]["epochs"] or row["counts"] != same_alpha[0]["counts"] for row in rows)):
             raise ValueError(f"Unmatched decision-boundary ablation for {arm}")
         baseline[arm] = selection(same_alpha)
     result["all_tick_fixed_alpha_controls"] = baseline
+    audit_path = path.with_name("choice_audit.json")
+    if audit_path.exists():
+        audit = read(audit_path)
+        validation_choices = sum(row["validation"]["choice_ticks"] for row in support.values())
+        if (set(audit) != set(result["members"])
+                or any(row["checkpoint_sha256"] != result["members"][arm]["selected"]["checkpoint_sha256"]
+                       or row["margin"] != result["members"][arm]["selected"]["margin"]
+                       or row["free_choices"] != validation_choices for arm, row in audit.items())):
+            raise ValueError("Choice audit refers to different checkpoints or validation contexts")
+        result["choice_audit"] = audit
     return result
+
+
+def audit_ordering_models(audit, result_path, sweep):
+    if (audit["results_sha256"] != checksum(result_path) or set(audit["models"]) != set(sweep["members"])
+            or any(model["onnx_sha256"] != sweep["members"][arm]["export"]["model_sha256"]
+                   for arm, model in audit["models"].items())):
+        raise ValueError("Q ordering audit differs from the follow-up traces or registered models")
 
 
 def assemble(root, tracker_archive=None, prior_live=None):
@@ -303,15 +320,22 @@ def assemble(root, tracker_archive=None, prior_live=None):
         audit_path = follow_up_path.with_name("q_order_audit.json")
         if audit_path.exists():
             audit = read(audit_path)
-            if (audit["results_sha256"] != checksum(follow_up_path) or set(audit["models"]) != learned
-                    or any(model["onnx_sha256"] != sweep["members"][arm]["export"]["model_sha256"]
-                           for arm, model in audit["models"].items())):
-                raise ValueError("Q ordering audit differs from the follow-up traces or original live models")
+            audit_ordering_models(audit, follow_up_path, sweep)
             follow_up["q_order_audit"] = audit
     decision_support = audit_decision_support(root / "packed_round3", transitions)
     decision_boundary_path = root / "fit_decision_boundary/results.json"
     boundary = (audit_decision_boundary(decision_boundary_path, expanded_td, decision_support)
                 if decision_boundary_path.exists() else None)
+    if boundary and follow_up:
+        audit_path = decision_boundary_path.with_name("q_order_audit.json")
+        if audit_path.exists():
+            audit = read(audit_path)
+            audit_ordering_models(audit, follow_up_path, boundary)
+            original = follow_up["q_order_audit"]
+            if (audit["outcomes"] != original["outcomes"] or audit["informative_pairs"] != original["informative_pairs"]
+                    or audit["minimum_absolute_return_delta"] != original["minimum_absolute_return_delta"]):
+                raise ValueError("The decision-boundary ordering audit must use the same held-out pairs")
+            boundary["q_order_audit"] = audit
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
@@ -457,6 +481,25 @@ def report(data):
             original, new = boundary["all_tick_fixed_alpha_controls"][arm], member["selected"]
             lines.append(f"| {arm} | {original['best_validation_td']:.5f} | {new['best_validation_td']:.5f} | "
                          f"{original['fqe_initial_value']:.5f} | {new['fqe_initial_value']:.5f} |")
+        choices = boundary.get("choice_audit")
+        if choices:
+            count = next(iter(choices.values()))["free_choices"]
+            lines.extend(["", f"The table counts changes from the legal active or native reference at the "
+                          f"selected margin across {count:,} free validation choices.", "",
+                          "| Model family | Seed 11 | Seed 29 | Seed 47 |", "|---|---:|---:|---:|"])
+            for family in ARMS:
+                values = [str(choices[f"{family}_{seed}"]["overrides"]) for seed in SEEDS]
+                lines.append(f"| {family} | " + " | ".join(values) + " |")
+        ordering = boundary.get("q_order_audit")
+        if ordering:
+            lines.extend(["", f"On the same {ordering['informative_pairs']} informative pairs from the eight-second "
+                          "outcome pilot, the fraction of predicted Q differences with the same direction as "
+                          "the realized return difference was:", "",
+                          "| Model family | Seed 11 | Seed 29 | Seed 47 |", "|---|---:|---:|---:|"])
+            for family in ARMS:
+                scores = [ordering["models"][f"{family}_{seed}"]["direction_agreement"] for seed in SEEDS]
+                values = [f"{value:.1%}" if value is not None else "Unavailable" for value in scores]
+                lines.append(f"| {family} | " + " | ".join(values) + " |")
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]

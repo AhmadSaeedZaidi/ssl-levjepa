@@ -1,9 +1,11 @@
 """Held-out fitted Q evaluation for a policy that tracks its active play and remaining hold."""
+from hashlib import sha256
 from pathlib import Path
 
 import torch
 from torch.nn import functional as F
 
+from .experiment import checksum
 from .play_learning import PLAYS, PlayValue, gated_play, pooled_play_state
 
 
@@ -108,3 +110,31 @@ def evaluate(checkpoint: Path, train, validation, nuisance):
         train_choices, validation_choices = [policy_choices(q, *settings, margin) for q, settings in zip(values, contexts, strict=True)]
         result.append({"margin": margin, **nuisance.estimate(train_choices, validation_choices)})
     return result
+
+
+@torch.inference_mode()
+def audit_selected_choices(sweep, members, validation):
+    """Count learned deviations at free decisions in the registered validation contexts."""
+    legal = validation["legal"]
+    previous, held = context(validation)
+    free = (held == 0) & (legal.sum(-1) > 1)
+    reference = torch.where(legal.gather(-1, previous.unsqueeze(-1)).squeeze(-1), previous, 0)
+    audit = {}
+    for name, member in members.items():
+        selected = member["selected"]
+        path = sweep / "candidates" / selected["candidate"] / "best.pt"
+        digest = checksum(path)
+        if digest != selected["checkpoint_sha256"]:
+            raise ValueError(f"Selected checkpoint changed for {name}")
+        saved = torch.load(path, weights_only=True, map_location="cpu")
+        model = PlayValue(raw=saved["arm"] == "raw_state").to(legal.device)
+        model.load_state_dict(saved["online"], strict=True)
+        model.eval()
+        values = model_values(validation, model)
+        moves = policy_choices(values, legal, previous, held, selected["margin"])
+        if torch.bincount(moves.flatten(), minlength=len(PLAYS)).tolist() != selected["heldout_chosen_play_counts"]:
+            raise ValueError(f"Selected validation choices differ from the fitted Q evaluation for {name}")
+        audit[name] = {"checkpoint_sha256": digest, "margin": selected["margin"],
+                       "free_choices": int(free.sum()), "overrides": int((free & (moves != reference)).sum()),
+                       "choice_sha256": sha256(moves.cpu().numpy().tobytes()).hexdigest()}
+    return audit

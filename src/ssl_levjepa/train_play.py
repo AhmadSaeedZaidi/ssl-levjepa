@@ -20,6 +20,8 @@ from .train_entity import SEEDS
 ARMS = ("pretrained", "random_encoder", "raw_state")
 GAMMA = .97
 N_STEP = 3
+ADVANTAGE_WEIGHT = .15
+ADVANTAGE_BATCH_INTERVAL = 16
 
 
 def pack(captures, output):
@@ -111,6 +113,31 @@ def decision_boundary_rows(rows, gamma=GAMMA):
     return {**rows, "returns": returns, "discount": discount, "bootstrap": next_choice, "decision_mask": choices}
 
 
+def load_paired_supervision(root, device):
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    path = root / "advantages.npz"
+    layouts = manifest["layout_seeds"]
+    if (manifest["schema"] != "paired-play-advantages-v1" or manifest["split"] != "train" or not layouts
+            or len(set(layouts)) != len(layouts) or checksum(path) != manifest["sha256"]):
+        raise ValueError("Paired supervision must come from an immutable training-only slate dataset")
+    with np.load(path, allow_pickle=False) as source:
+        if (source["layout_seed"].tolist() != layouts or source["advantages"].shape != (len(layouts), 5)
+                or not np.isfinite(source["advantages"]).all() or source["legal"].shape != (len(layouts), 6)
+                or not source["legal"].all()):
+            raise ValueError("Paired supervision has missing or ineligible candidate outcomes")
+        inputs = tuple(torch.as_tensor(source[key], device=device) for key in ("history", "valid", "legal"))
+        target = torch.as_tensor(source["advantages"], device=device)
+    return {"inputs": inputs, "target": target, "protocol": {
+        "manifest_sha256": checksum(manifest_path), "layout_count": len(layouts),
+        "weight": ADVANTAGE_WEIGHT, "batch_interval": ADVANTAGE_BATCH_INTERVAL,
+    }}
+
+
+def paired_advantage_loss(q, target):
+    return torch.nn.functional.smooth_l1_loss(q[:, 1:] - q[:, :1], target)
+
+
 def load(root, device):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     weights = {"play-transitions-v1": REWARD_WEIGHTS, "play-transitions-v2": CONSERVATIVE_REWARD_WEIGHTS}.get(manifest["schema"])
@@ -173,7 +200,7 @@ def batch(rows, index, reflection):
 
 
 def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False,
-        decision_boundary=False, raw_skip=False):
+        decision_boundary=False, raw_skip=False, paired_supervision=None):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
@@ -191,6 +218,8 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         protocol["training_target"] = "next_free_choice"
     if raw_skip:
         protocol["representation"] = "raw_plus_frozen_entity"
+    if paired_supervision is not None:
+        protocol["paired_supervision"] = paired_supervision["protocol"]
     model = PlayLearner(arm, seed, stage1, raw_skip=raw_skip).to(device)
     encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
     ids = {id(parameter) for parameter in encoder}
@@ -224,15 +253,21 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
             total = rows["action"].numel()
             indexes = torch.randperm(total, device=device) if training else torch.arange(total, device=device)
             sums = {}
+            advantage_batches = []
             decision_mask = rows.get("decision_mask")
             if decision_mask is not None:
                 decision_mask = decision_mask.flatten()
             with torch.set_grad_enabled(training):
-                for selected in indexes.split(batch_size):
+                for index, selected in enumerate(indexes.split(batch_size)):
                     mirror = torch.rand(len(selected), device=device) < .5 if training else None
                     mask = decision_mask[selected] if decision_mask is not None else None
                     loss, terms = model.loss(*batch(rows, selected, mirror), alpha_cql=alpha_cql if training else 0.,
                                              decision_mask=mask)
+                    if training and paired_supervision is not None and index % ADVANTAGE_BATCH_INTERVAL == 0:
+                        q = model.online(*paired_supervision["inputs"])[0]
+                        auxiliary = paired_advantage_loss(q, paired_supervision["target"])
+                        loss = loss + ADVANTAGE_WEIGHT * auxiliary
+                        advantage_batches.append(auxiliary.detach())
                     if training:
                         optimizer.zero_grad(set_to_none=True)
                         loss.backward()
@@ -246,6 +281,8 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
             valid_total = decision_mask.sum() if decision_mask is not None else total
             means = [value / (valid_total if name in {"td", "cql"} else total) for name, value in sums.items()]
             result[split] = dict(zip(sums, torch.stack(means).tolist(), strict=True))
+            if advantage_batches:
+                result[split]["paired_advantage"] = torch.stack(advantage_batches).mean().item()
             if not all(math.isfinite(value) for value in result[split].values()):
                 raise RuntimeError("Nonfinite play training objective")
         if result["validation"]["td"] < best:

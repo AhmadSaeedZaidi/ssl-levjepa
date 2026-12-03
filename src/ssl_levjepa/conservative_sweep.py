@@ -12,7 +12,7 @@ from .export_play import export
 from .play_fqe import FittedQ, FQE_GAMMA, FQE_ITERATIONS, FQE_RIDGE, MARGINS, evaluate
 from .play_learning import PlayValue
 from .train_entity import SEEDS
-from .train_play import ARMS, load, run
+from .train_play import ARMS, load, load_paired_supervision, run
 
 
 ALPHAS = (0., .1, .3, 1.)
@@ -40,11 +40,13 @@ def publication(checkpoint, examples, folder):
     return report
 
 
-def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_skip=False):
+def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_skip=False, paired_supervision=None):
     if not 60 <= epochs <= 100:
         raise ValueError("The full Conservative TD-JEPA schedule is 60–100 epochs")
     if (decision_boundary or raw_skip) and (phase != "final" or decision_boundary and raw_skip):
         raise ValueError("Choose one ablation on the final fixed training corpus")
+    if paired_supervision is not None and not raw_skip:
+        raise ValueError("Paired supervision extends the matched raw-state plus frozen-encoder comparison")
     metadata = json.loads((stage1 / "gate_17a.json").read_text(encoding="utf-8"))
     manifest_path = data / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -55,6 +57,7 @@ def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_s
     torch.set_num_threads(2)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     splits = load(data, device)
+    paired = load_paired_supervision(paired_supervision, device) if paired_supervision is not None else None
     nuisance = FittedQ(splits["train"], splits["validation"])
     examples = []
     for entry in manifest["shards"]:
@@ -84,12 +87,13 @@ def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_s
             trained = (json.loads(summary.read_text(encoding="utf-8")) if summary.exists() else
                        run(data, folder, arm, seed, initializer, epochs=epochs, batch_size=256,
                            alpha_cql=alpha, splits=splits, resume=True, decision_boundary=decision_boundary,
-                           raw_skip=use_skip))
+                           raw_skip=use_skip, paired_supervision=paired))
             if (trained["manifest_sha256"] != checksum(manifest_path) or trained["checkpoint_sha256"] != checksum(checkpoint)
                     or trained["alpha_cql"] != alpha or trained["epochs"] != epochs or trained["arm"] != arm or trained["seed"] != seed
                     or trained["stage1_sha256"] != stage_hash
                     or trained.get("training_target") != ("next_free_choice" if decision_boundary else None)
-                    or trained.get("representation") != ("raw_plus_frozen_entity" if use_skip else None)):
+                    or trained.get("representation") != ("raw_plus_frozen_entity" if use_skip else None)
+                    or trained.get("paired_supervision") != (paired["protocol"] if paired is not None else None)):
                 raise ValueError("Candidate checkpoint differs from the registered comparison")
             fqe_path = folder / "fqe.json"
             if fqe_path.exists():
@@ -121,6 +125,8 @@ def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_s
         result["comparison"] = "decision_boundary_fixed_alpha"
     if raw_skip:
         result["comparison"] = "raw_plus_frozen_entity_fixed_alpha"
+    if paired is not None:
+        result["comparison"] = "paired_replay_fixed_alpha"
     write_json(output / "results.json", result)
 
 
@@ -135,6 +141,8 @@ def main():
                            help="Use the next free choice for training with fixed CQL alpha 0.1 and original validation")
     ablations.add_argument("--raw-skip", action="store_true",
                            help="Use raw state plus frozen encoder features with fixed CQL alpha 0.1")
+    parser.add_argument("--paired-supervision", type=Path,
+                        help="Add training-only paired play advantages to the raw-state comparison")
     campaign(**vars(parser.parse_args()))
 
 

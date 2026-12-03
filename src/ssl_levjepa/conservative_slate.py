@@ -128,7 +128,8 @@ def read_qualified_slates(root, *, splits=None):
             or manifest["return_discount"] != GAMMA):
         raise ValueError("Unknown full-slate dataset schema")
     qualified, seen = [], set()
-    for (division, _, base, split), entry in zip(schedule(), manifest["sessions"], strict=True):
+    jobs = (job for job in schedule() if not manifest.get("repeated_training") or job[-1] == "train")
+    for (division, _, base, split), entry in zip(jobs, manifest["sessions"], strict=True):
         if entry["split"] != split or entry["division"] != division:
             raise ValueError("Full-slate dataset split changed")
         if splits is not None and split not in splits:
@@ -155,7 +156,7 @@ def read_qualified_slates(root, *, splits=None):
                 qualified.append({"layout_seed": layouts[index], "division": division, "split": split,
                                   "session": entry["capture"],
                                   "native_repeat_delta": native - anchor, "target": target,
-                                  "history": shard["history"][index], "valid": shard["valid"][index]})
+                                  **{key: shard[key][index] for key in ("history", "valid", "legal")}})
     return qualified
 
 
@@ -364,6 +365,33 @@ def measure_repeatability(data, repeat, output):
                         "layouts": rows, "outcomes": summarize_repeatability(by_arena)})
 
 
+def pack_advantages(data, repeat, audit, output):
+    """Pack native-relative advantages using matched repeats from training sessions."""
+    digests = [checksum(root / "manifest.json") for root in (data, repeat)]
+    evidence = json.loads(audit.read_text(encoding="utf-8"))
+    if evidence["manifest_sha256"] != digests:
+        raise ValueError("The repeated-state audit refers to different slate captures")
+    matched = [row["layout_seed"] for row in evidence["layouts"] if all(row["parity"].values())]
+    first, second = ({row["layout_seed"]: row for row in read_qualified_slates(root, splits={"train"})}
+                     for root in (data, repeat))
+    if not matched or len(set(matched)) != len(matched) or not set(matched) <= first.keys() & second.keys():
+        raise ValueError("Paired supervision needs unique, qualified training layouts")
+    rows = [first[seed] for seed in matched]
+    if any(not np.array_equal(first[seed][key], second[seed][key])
+           for seed in matched for key in ("history", "valid", "legal")):
+        raise ValueError("Matched rollout features changed across repeats")
+    advantages = (np.asarray([row["target"] for row in rows]) +
+                  np.asarray([second[seed]["target"] for seed in matched])) * .5
+    output.mkdir(parents=True, exist_ok=False)
+    path = output / "advantages.npz"
+    np.savez_compressed(path, layout_seed=np.asarray(matched), advantages=advantages.astype(np.float32),
+                        **{key: np.stack([row[key] for row in rows]) for key in ("history", "valid", "legal")})
+    write_json(output / "manifest.json", {
+        "schema": "paired-play-advantages-v1", "split": "train", "layout_seeds": matched,
+        "source_manifest_sha256": digests, "repeatability_sha256": checksum(audit), "sha256": checksum(path),
+    })
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -381,10 +409,13 @@ def main():
     repeated = commands.add_parser("measure-repeatability")
     for arg in ("data", "repeat", "output"):
         repeated.add_argument(f"--{arg}", type=Path, required=True)
+    advantages = commands.add_parser("pack-advantages")
+    for arg in ("data", "repeat", "audit", "output"):
+        advantages.add_argument(f"--{arg}", type=Path, required=True)
     args = vars(parser.parse_args())
     command = args.pop("command")
     {"collect": collect, "probe": probe, "supplement-probe": supplement_probe,
-     "measure-repeatability": measure_repeatability}[command](**args)
+     "measure-repeatability": measure_repeatability, "pack-advantages": pack_advantages}[command](**args)
 
 
 if __name__ == "__main__":

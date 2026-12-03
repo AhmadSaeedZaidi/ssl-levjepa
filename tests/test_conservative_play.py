@@ -18,10 +18,16 @@ from ssl_levjepa.play_evaluation import LIVE_ARMS, summarize_live
 from ssl_levjepa.play_fqe import FittedQ, policy_choices
 from ssl_levjepa.play_learning import PlayLearner, PlayValue, conservative_penalty, gated_play
 from ssl_levjepa.play_rollout import CaptureFailed, capture_with_retry
-from ssl_levjepa.train_play import batch, decision_boundary_rows
+from ssl_levjepa.train_play import batch, decision_boundary_rows, paired_advantage_loss
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_paired_supervision_uses_native_relative_values(self):
+        q = torch.tensor([[2., 1., 3., 4., 5., 6.]])
+        advantage = torch.tensor([[-1., 1., 2., 3., 4.]])
+        self.assertEqual(paired_advantage_loss(q + 7, advantage).item(), 0)
+        self.assertGreater(paired_advantage_loss(q, -advantage).item(), 0)
+
     def test_repeat_ordering_treats_asymmetric_ties_as_half_agreement(self):
         signal = [0, 1, 0, 0, 0, 0]
         tied = [0] * 6

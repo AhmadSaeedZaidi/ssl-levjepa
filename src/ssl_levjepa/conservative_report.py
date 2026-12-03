@@ -391,7 +391,26 @@ def assemble(root, tracker_archive=None, prior_live=None):
             if any(row.get("representation") != expected or row.get("training_target") is not None
                    for row in member["validation_sweep"]):
                 raise ValueError(f"Hybrid Q representation or TD target changed for {arm}")
-    for result, path in ((boundary, decision_boundary_path), (raw_skip, raw_skip_path)):
+    paired_path = root / "fit_paired_replay/results.json"
+    paired = audit_fixed_alpha(paired_path, raw_skip, "paired_replay_fixed_alpha") if paired_path.exists() else None
+    if paired:
+        labels = root / "slate_supervision"
+        manifest_path = labels / "manifest.json"
+        manifest = read(manifest_path)
+        audit_path = root / "repeated_training_slates/rank_repeatability.json"
+        matches = [row["layout_seed"] for row in read(audit_path)["layouts"] if all(row["parity"].values())]
+        if (manifest["split"] != "train" or manifest["sha256"] != checksum(labels / "advantages.npz")
+                or manifest["repeatability_sha256"] != checksum(audit_path) or manifest["layout_seeds"] != matches):
+            raise ValueError("Paired advantage data differs from the qualified training repeats")
+        for arm, member in paired["members"].items():
+            reference = raw_skip["members"][arm]["selected"]
+            for row in member["validation_sweep"]:
+                protocol = row["paired_supervision"]
+                if (protocol["manifest_sha256"] != checksum(manifest_path) or protocol["layout_count"] != len(matches)
+                        or any(row.get(key) != reference.get(key) for key in ("representation", "training_target"))):
+                    raise ValueError(f"Paired advantage input or TD regime changed for {arm}")
+        paired["advantage_manifest"] = manifest
+    for result, path in ((boundary, decision_boundary_path), (raw_skip, raw_skip_path), (paired, paired_path)):
         if result is None:
             continue
         attach_choice_audit(result, path, decision_support)
@@ -410,6 +429,7 @@ def assemble(root, tracker_archive=None, prior_live=None):
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "raw_skip_ablation": raw_skip,
+            "paired_replay_ablation": paired,
             "full_slate_pilot": full_slates,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
@@ -605,6 +625,25 @@ def report(data):
             count = ordering_audit["informative_pairs"]
             lines.extend(["", f"An always-native ordering would agree on {count - better}/{count} informative "
                           "replay pairs. Each pair still compares one realized rollout per action.", ""])
+    paired = data.get("paired_replay_ablation")
+    if paired:
+        protocol = next(iter(paired["members"].values()))["selected"]["paired_supervision"]
+        lines.extend(["", "## Training with paired play advantages", "",
+                      f"The auxiliary objective used {protocol['layout_count']} state-matched training layouts. "
+                      "Each alternative's label was its discounted return relative to the mean native return, "
+                      "averaged over the original and repeated slates. The labels measure a short intervention "
+                      "followed by native control. A Huber loss on Q differences had weight "
+                      f"{protocol['weight']:.2f} on every {protocol['batch_interval']}th training batch. "
+                      "The base TD objective, frozen-encoder comparison, and evaluation protocol stayed fixed.", "",
+                      f"The three-seed comparison **{status(paired['pass'])}** the Gate 17B inequalities.", "",
+                      "| Arm | TD | TD change | FQE | FQE change |",
+                      "|---|---:|---:|---:|---:|"])
+        for arm, member in paired["members"].items():
+            selected = member["selected"]
+            control = paired["all_tick_fixed_alpha_controls"][arm]
+            td, fqe = selected["best_validation_td"], selected["fqe_initial_value"]
+            lines.append(f"| {arm} | {td:.5f} | {td - control['best_validation_td']:+.5f} | "
+                         f"{fqe:.5f} | {fqe - control['fqe_initial_value']:+.5f} |")
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]
@@ -828,6 +867,10 @@ def report(data):
     if raw_skip:
         lines.extend(["Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 "
                       "checkpoints and packed Round-3 corpus under `fit_raw_skip`.", ""])
+    if paired:
+        lines.extend(["Pack the matched training targets with `conservative_slate pack-advantages`. Then "
+                      "repeat the raw-state sweep with `--paired-supervision` pointing to that data. "
+                      "Save the result under `fit_paired_replay`.", ""])
     if slate and slate.get("repeatability"):
         lines.extend(["Use `conservative_slate collect --repeat-training` to capture the same training layouts "
                       "in a new directory. Run `conservative_slate measure-repeatability` with both datasets.", ""])

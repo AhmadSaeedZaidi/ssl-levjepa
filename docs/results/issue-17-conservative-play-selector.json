@@ -92639,6 +92639,603 @@
       }
     }
   },
+  "common_terminal_audit": {
+    "dataset_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+    "targets": 756,
+    "validation_free_choices": 118,
+    "nonzero_reward_targets": 374,
+    "targets_by_session": {
+      "r1_validation_0_0": 18,
+      "r1_validation_0_1": 18,
+      "r1_validation_1_0": 18,
+      "r1_validation_1_1": 18,
+      "r1_validation_2_0": 18,
+      "r1_validation_2_1": 18,
+      "r1_validation_3_0": 18,
+      "r1_validation_3_1": 18,
+      "r1_validation_4_0": 18,
+      "r1_validation_4_1": 18,
+      "r1_validation_5_0": 18,
+      "r1_validation_5_1": 18,
+      "r1_validation_6_0": 18,
+      "r1_validation_6_1": 18,
+      "r2_validation_0_0": 18,
+      "r2_validation_0_1": 18,
+      "r2_validation_1_0": 18,
+      "r2_validation_1_1": 18,
+      "r2_validation_2_0": 18,
+      "r2_validation_2_1": 18,
+      "r2_validation_3_0": 18,
+      "r2_validation_3_1": 18,
+      "r2_validation_4_0": 18,
+      "r2_validation_4_1": 18,
+      "r2_validation_5_0": 18,
+      "r2_validation_5_1": 18,
+      "r2_validation_6_0": 18,
+      "r2_validation_6_1": 18,
+      "r3_validation_0_0": 18,
+      "r3_validation_0_1": 18,
+      "r3_validation_1_0": 18,
+      "r3_validation_1_1": 18,
+      "r3_validation_2_0": 18,
+      "r3_validation_2_1": 18,
+      "r3_validation_3_0": 18,
+      "r3_validation_3_1": 18,
+      "r3_validation_4_0": 18,
+      "r3_validation_4_1": 18,
+      "r3_validation_5_0": 18,
+      "r3_validation_5_1": 18,
+      "r3_validation_6_0": 18,
+      "r3_validation_6_1": 18
+    },
+    "sweeps": {
+      "fit_round3": {
+        "results_sha256": "a3a1a0b61dea16d2333239884d7c038871be9a0b3cae48a7f6c453d4f35a18c8",
+        "scores": {
+          "pretrained_11": {
+            "checkpoint_sha256": "bce951f801c8002caffd4222eb3d27cacf0fcb0f72fff80c2914b4084a44c7d7",
+            "huber": 0.01738627627491951,
+            "free_choice_huber": 0.020224450156092644,
+            "reward_event_huber": 0.030288513749837875
+          },
+          "random_encoder_11": {
+            "checkpoint_sha256": "9050453205f63454c39f4de2e85e872159ffec9e8cf04b8f7d62138847f9ccfe",
+            "huber": 0.01112950500100851,
+            "free_choice_huber": 0.008946067653596401,
+            "reward_event_huber": 0.020777571946382523
+          },
+          "raw_state_11": {
+            "checkpoint_sha256": "6746caa0ece9135b0d88c446289234383ed29533c1f76de72501dd9d8457cd05",
+            "huber": 0.015640119090676308,
+            "free_choice_huber": 0.01828588731586933,
+            "reward_event_huber": 0.029614683240652084
+          },
+          "pretrained_29": {
+            "checkpoint_sha256": "b272b2a87a4c5a629b80eb22abdf1849c4c10e10e2cafdcd7fefec22c4b3b607",
+            "huber": 0.024309856817126274,
+            "free_choice_huber": 0.033206235617399216,
+            "reward_event_huber": 0.04449496790766716
+          },
+          "random_encoder_29": {
+            "checkpoint_sha256": "b8f17071c25a9d2a9f16238e1fa632df476f8ecfff7023463d8386d0e15d5642",
+            "huber": 0.015441804192960262,
+            "free_choice_huber": 0.017516398802399635,
+            "reward_event_huber": 0.028804805129766464
+          },
+          "raw_state_29": {
+            "checkpoint_sha256": "aec8c1fd43dd19a1113bff7a67b82527bc06c64ab57dea59468813547c0148ef",
+            "huber": 0.011660577729344368,
+            "free_choice_huber": 0.010417602956295013,
+            "reward_event_huber": 0.02250048704445362
+          },
+          "pretrained_47": {
+            "checkpoint_sha256": "6ff719ed04f320149a4af72c2901d0b24f2b5a7c920a869b8a063ada7073708d",
+            "huber": 0.015173721127212048,
+            "free_choice_huber": 0.016280019655823708,
+            "reward_event_huber": 0.02459450624883175
+          },
+          "random_encoder_47": {
+            "checkpoint_sha256": "f89f8d84a922be02a9ac1d3c6a9dad7278253fff435f5ccabd8c58e85a8c88b3",
+            "huber": 0.010664381086826324,
+            "free_choice_huber": 0.0072625987231731415,
+            "reward_event_huber": 0.019121354445815086
+          },
+          "raw_state_47": {
+            "checkpoint_sha256": "ec761425d2e9be07d743e196a8f9b84353b06a12698fe66dba8cf6c55f9e95a4",
+            "huber": 0.011899439617991447,
+            "free_choice_huber": 0.014444012194871902,
+            "reward_event_huber": 0.023122604936361313
+          }
+        },
+        "pretrained_minus_control": {
+          "11": {
+            "random_encoder": {
+              "delta": 0.0062567731365561485,
+              "ci95": [
+                0.003303725950796679,
+                0.009924058199387744
+              ]
+            },
+            "raw_state": {
+              "delta": 0.0017461584648117423,
+              "ci95": [
+                -0.0001624896683973287,
+                0.003936153319345368
+              ]
+            }
+          },
+          "29": {
+            "random_encoder": {
+              "delta": 0.008868052624166012,
+              "ci95": [
+                0.006662321292351135,
+                0.011061308068857958
+              ]
+            },
+            "raw_state": {
+              "delta": 0.012649279087781906,
+              "ci95": [
+                0.01006994170540575,
+                0.01524820871520275
+              ]
+            }
+          },
+          "47": {
+            "random_encoder": {
+              "delta": 0.0045093391090631485,
+              "ci95": [
+                0.0020593273510061162,
+                0.008174446817903504
+              ]
+            },
+            "raw_state": {
+              "delta": 0.0032742817420512438,
+              "ci95": [
+                0.001148169589714478,
+                0.0062013536200494
+              ]
+            }
+          }
+        }
+      },
+      "fit_expanded": {
+        "results_sha256": "2353161a1fee657f925780f62ee8879b1ca144bfc3256d07861f0b4eaf4dda38",
+        "scores": {
+          "pretrained_11": {
+            "checkpoint_sha256": "da8e826bd88dbb6b6133463080f238d9854bba49946ebe1adb4104de31f55401",
+            "huber": 0.017823627218604088,
+            "free_choice_huber": 0.021701384335756302,
+            "reward_event_huber": 0.028905613347887993
+          },
+          "random_encoder_11": {
+            "checkpoint_sha256": "9050453205f63454c39f4de2e85e872159ffec9e8cf04b8f7d62138847f9ccfe",
+            "huber": 0.01112950500100851,
+            "free_choice_huber": 0.008946067653596401,
+            "reward_event_huber": 0.020777571946382523
+          },
+          "raw_state_11": {
+            "checkpoint_sha256": "6746caa0ece9135b0d88c446289234383ed29533c1f76de72501dd9d8457cd05",
+            "huber": 0.015640119090676308,
+            "free_choice_huber": 0.01828588731586933,
+            "reward_event_huber": 0.029614683240652084
+          },
+          "pretrained_29": {
+            "checkpoint_sha256": "a657a97a1f27cdf5b179f5773c6c54fd0e8515b710b7116b1905bbca94693d13",
+            "huber": 0.023915518075227737,
+            "free_choice_huber": 0.027941593900322914,
+            "reward_event_huber": 0.03826707601547241
+          },
+          "random_encoder_29": {
+            "checkpoint_sha256": "b8f17071c25a9d2a9f16238e1fa632df476f8ecfff7023463d8386d0e15d5642",
+            "huber": 0.015441804192960262,
+            "free_choice_huber": 0.017516398802399635,
+            "reward_event_huber": 0.028804805129766464
+          },
+          "raw_state_29": {
+            "checkpoint_sha256": "aec8c1fd43dd19a1113bff7a67b82527bc06c64ab57dea59468813547c0148ef",
+            "huber": 0.011660577729344368,
+            "free_choice_huber": 0.010417602956295013,
+            "reward_event_huber": 0.02250048704445362
+          },
+          "pretrained_47": {
+            "checkpoint_sha256": "9d72d7c7b6655b8097e088359fa660d52b22f0457f3af55a72d88bc4f7db1c3a",
+            "huber": 0.018832776695489883,
+            "free_choice_huber": 0.020947355777025223,
+            "reward_event_huber": 0.029454747214913368
+          },
+          "random_encoder_47": {
+            "checkpoint_sha256": "f89f8d84a922be02a9ac1d3c6a9dad7278253fff435f5ccabd8c58e85a8c88b3",
+            "huber": 0.010664381086826324,
+            "free_choice_huber": 0.0072625987231731415,
+            "reward_event_huber": 0.019121354445815086
+          },
+          "raw_state_47": {
+            "checkpoint_sha256": "ec761425d2e9be07d743e196a8f9b84353b06a12698fe66dba8cf6c55f9e95a4",
+            "huber": 0.011899439617991447,
+            "free_choice_huber": 0.014444012194871902,
+            "reward_event_huber": 0.023122604936361313
+          }
+        },
+        "pretrained_minus_control": {
+          "11": {
+            "random_encoder": {
+              "delta": 0.0066941226832568645,
+              "ci95": [
+                0.0030918478796161824,
+                0.01229085232667164
+              ]
+            },
+            "raw_state": {
+              "delta": 0.002183507662266493,
+              "ci95": [
+                -0.0010878801691282351,
+                0.006724724157552836
+              ]
+            }
+          },
+          "29": {
+            "random_encoder": {
+              "delta": 0.008473713882267475,
+              "ci95": [
+                0.005566037841091532,
+                0.011498327608505336
+              ]
+            },
+            "raw_state": {
+              "delta": 0.012254942208528519,
+              "ci95": [
+                0.009115143398936851,
+                0.015646516723970928
+              ]
+            }
+          },
+          "47": {
+            "random_encoder": {
+              "delta": 0.008168395608663559,
+              "ci95": [
+                0.004286264355148168,
+                0.012812508371417777
+              ]
+            },
+            "raw_state": {
+              "delta": 0.006933337077498436,
+              "ci95": [
+                0.002989765382592146,
+                0.011464138406765014
+              ]
+            }
+          }
+        }
+      },
+      "fit_decision_boundary": {
+        "results_sha256": "34050b90b0f68eba6baa717d40a83aa3a7c076710ab842b04b90e8c02b4ca26b",
+        "scores": {
+          "pretrained_11": {
+            "checkpoint_sha256": "59338b442c12ebbcb65a0835b66cc32eb014a976ddcac20613e9774cdc12c3ec",
+            "huber": 0.022839421406388283,
+            "free_choice_huber": 0.021744193509221077,
+            "reward_event_huber": 0.029933201149106026
+          },
+          "random_encoder_11": {
+            "checkpoint_sha256": "6aa7b3126f6cb6df6be11b9c5f566ae35cccb25383f352f2b8f8185200731098",
+            "huber": 0.0123693672940135,
+            "free_choice_huber": 0.009415685199201107,
+            "reward_event_huber": 0.020661190152168274
+          },
+          "raw_state_11": {
+            "checkpoint_sha256": "8f544ece7036c4c59b1b17aa1797b2212b3d39ed0246885a54f7a96314c0f105",
+            "huber": 0.011681159026920795,
+            "free_choice_huber": 0.009230897761881351,
+            "reward_event_huber": 0.020803701132535934
+          },
+          "pretrained_29": {
+            "checkpoint_sha256": "3474ac39fc5eafd7343064cd0f0bfefb95f4a57ce7c936e6e8b6f1ddf74829d0",
+            "huber": 0.025369951501488686,
+            "free_choice_huber": 0.02544771507382393,
+            "reward_event_huber": 0.03544075787067413
+          },
+          "random_encoder_29": {
+            "checkpoint_sha256": "8cacc3b3817874ddfed1596372f31cd55bbeaa3d388e957224a6f1edf09d343f",
+            "huber": 0.01526553276926279,
+            "free_choice_huber": 0.012916007079184055,
+            "reward_event_huber": 0.02484644018113613
+          },
+          "raw_state_29": {
+            "checkpoint_sha256": "8502b2559db8d0326ad2922364c194e66252ca56a44c609b04843d485cff0640",
+            "huber": 0.010466343723237514,
+            "free_choice_huber": 0.007715605664998293,
+            "reward_event_huber": 0.01975817233324051
+          },
+          "pretrained_47": {
+            "checkpoint_sha256": "5098c74ac9dfe443f88174c19e6d59384f8aa9c22123033c6f5a30bb9a166825",
+            "huber": 0.04329855740070343,
+            "free_choice_huber": 0.026302345097064972,
+            "reward_event_huber": 0.03471057489514351
+          },
+          "random_encoder_47": {
+            "checkpoint_sha256": "82d7c8c1026e7f21924abb5d0c237dec52c12077dbce8d4565b4cd898bfe70f8",
+            "huber": 0.012004489079117775,
+            "free_choice_huber": 0.0086759552359581,
+            "reward_event_huber": 0.020231856033205986
+          },
+          "raw_state_47": {
+            "checkpoint_sha256": "6f77224eede44f6e6f36bef5a4da7eee1b59fce5f4a89ad3f5ca45f69500a687",
+            "huber": 0.013219358399510384,
+            "free_choice_huber": 0.011050746776163578,
+            "reward_event_huber": 0.02275005355477333
+          }
+        },
+        "pretrained_minus_control": {
+          "11": {
+            "random_encoder": {
+              "delta": 0.010470055043697357,
+              "ci95": [
+                0.00630228054958368,
+                0.015991203156888966
+              ]
+            },
+            "raw_state": {
+              "delta": 0.011158262379467487,
+              "ci95": [
+                0.007087168221147296,
+                0.016585102519541338
+              ]
+            }
+          },
+          "29": {
+            "random_encoder": {
+              "delta": 0.010104416869580746,
+              "ci95": [
+                0.0055528650239499,
+                0.0154415348578166
+              ]
+            },
+            "raw_state": {
+              "delta": 0.014903605915606022,
+              "ci95": [
+                0.010155898145665566,
+                0.020373283700184257
+              ]
+            }
+          },
+          "47": {
+            "random_encoder": {
+              "delta": 0.031294066458940506,
+              "ci95": [
+                0.022170787760595164,
+                0.04231754476588708
+              ]
+            },
+            "raw_state": {
+              "delta": 0.030079195275902748,
+              "ci95": [
+                0.020749185903675495,
+                0.04161056310576854
+              ]
+            }
+          }
+        }
+      },
+      "fit_raw_skip": {
+        "results_sha256": "d4fe06e0d62af1554d4ff107dea7613ebef49fa1e0bd6f8b1db38357095a0f4f",
+        "scores": {
+          "pretrained_11": {
+            "checkpoint_sha256": "3627f35a5c47928c65195ee2e5c668b9f2483590e1372d466c5e9e7948b04cd7",
+            "huber": 0.01335899904370308,
+            "free_choice_huber": 0.012159550562500954,
+            "reward_event_huber": 0.02263842336833477
+          },
+          "random_encoder_11": {
+            "checkpoint_sha256": "61bb035aa88d3f6b6868bd47fd50be0eaade2f6a285f74566cd6c6f438dc845b",
+            "huber": 0.01142198033630848,
+            "free_choice_huber": 0.010368680581450462,
+            "reward_event_huber": 0.020929813385009766
+          },
+          "raw_state_11": {
+            "checkpoint_sha256": "e67be31a2a50a83d3d31b4dc1230c8a9f094cacfd5bb1e3899bd16d16df5fa39",
+            "huber": 0.01612715981900692,
+            "free_choice_huber": 0.0193986464291811,
+            "reward_event_huber": 0.03050862066447735
+          },
+          "pretrained_29": {
+            "checkpoint_sha256": "68459799014abaa2e16d6af9c5d731fc2846f20d460f7d032c85932a9deb967a",
+            "huber": 0.01507240068167448,
+            "free_choice_huber": 0.018486928194761276,
+            "reward_event_huber": 0.02800261229276657
+          },
+          "random_encoder_29": {
+            "checkpoint_sha256": "26d733de03dba48f7c1c30ab97a08acc174d117171a0633aaabfbec7ff40ed26",
+            "huber": 0.013661961071193218,
+            "free_choice_huber": 0.013818771578371525,
+            "reward_event_huber": 0.02592496946454048
+          },
+          "raw_state_29": {
+            "checkpoint_sha256": "2381a57afa5fea40325da34010a6b7ea17a9b6d27b4ec6d9a77a99d6e7797465",
+            "huber": 0.011951889842748642,
+            "free_choice_huber": 0.010869684629142284,
+            "reward_event_huber": 0.023071538656949997
+          },
+          "pretrained_47": {
+            "checkpoint_sha256": "84c978f06a9d6a6424f13db03b3d23e100bfce4733c4d50525af29081a4f8c94",
+            "huber": 0.01318588387221098,
+            "free_choice_huber": 0.013358120806515217,
+            "reward_event_huber": 0.02353629283607006
+          },
+          "random_encoder_47": {
+            "checkpoint_sha256": "4cd3b0f8340f3f89b82384b3ca6c63813e250d446f7da9449b8bde07f3c13848",
+            "huber": 0.013799665495753288,
+            "free_choice_huber": 0.013710481114685535,
+            "reward_event_huber": 0.025559425354003906
+          },
+          "raw_state_47": {
+            "checkpoint_sha256": "ec761425d2e9be07d743e196a8f9b84353b06a12698fe66dba8cf6c55f9e95a4",
+            "huber": 0.011899439617991447,
+            "free_choice_huber": 0.014444012194871902,
+            "reward_event_huber": 0.023122604936361313
+          }
+        },
+        "pretrained_minus_control": {
+          "11": {
+            "random_encoder": {
+              "delta": 0.0019370174268260598,
+              "ci95": [
+                -0.00036481687008306697,
+                0.004797763864409925
+              ]
+            },
+            "raw_state": {
+              "delta": -0.0027681607753038406,
+              "ci95": [
+                -0.004615243482211483,
+                -0.0009127420496413299
+              ]
+            }
+          },
+          "29": {
+            "random_encoder": {
+              "delta": 0.001410440425388515,
+              "ci95": [
+                -0.0019752746966533083,
+                0.005659880883189376
+              ]
+            },
+            "raw_state": {
+              "delta": 0.003120510373264551,
+              "ci95": [
+                -0.0002866983063959485,
+                0.007442022039078416
+              ]
+            }
+          },
+          "47": {
+            "random_encoder": {
+              "delta": -0.0006137813325040042,
+              "ci95": [
+                -0.002607206570644401,
+                0.0016281249597874848
+              ]
+            },
+            "raw_state": {
+              "delta": 0.0012864447198808193,
+              "ci95": [
+                -0.000671968130091351,
+                0.0033846678534290146
+              ]
+            }
+          }
+        }
+      },
+      "fit_paired_replay": {
+        "results_sha256": "23564062457ba88526ea11f2754c26edf6b903d474a22a6e16b2c81e7573cfb1",
+        "scores": {
+          "pretrained_11": {
+            "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+            "huber": 0.013323348015546799,
+            "free_choice_huber": 0.012154428288340569,
+            "reward_event_huber": 0.02259870618581772
+          },
+          "random_encoder_11": {
+            "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+            "huber": 0.01146657858043909,
+            "free_choice_huber": 0.010583697818219662,
+            "reward_event_huber": 0.02100181020796299
+          },
+          "raw_state_11": {
+            "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+            "huber": 0.018182853236794472,
+            "free_choice_huber": 0.025601638481020927,
+            "reward_event_huber": 0.03458207845687866
+          },
+          "pretrained_29": {
+            "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+            "huber": 0.015011796727776527,
+            "free_choice_huber": 0.018338266760110855,
+            "reward_event_huber": 0.027835534885525703
+          },
+          "random_encoder_29": {
+            "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+            "huber": 0.013763794675469398,
+            "free_choice_huber": 0.014108383096754551,
+            "reward_event_huber": 0.026148676872253418
+          },
+          "raw_state_29": {
+            "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+            "huber": 0.012291068211197853,
+            "free_choice_huber": 0.010754341259598732,
+            "reward_event_huber": 0.023292403668165207
+          },
+          "pretrained_47": {
+            "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+            "huber": 0.013184764422476292,
+            "free_choice_huber": 0.01343849953263998,
+            "reward_event_huber": 0.023526810109615326
+          },
+          "random_encoder_47": {
+            "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+            "huber": 0.01385023444890976,
+            "free_choice_huber": 0.013920602388679981,
+            "reward_event_huber": 0.025686724111437798
+          },
+          "raw_state_47": {
+            "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+            "huber": 0.011921592056751251,
+            "free_choice_huber": 0.014319906011223793,
+            "reward_event_huber": 0.023088155314326286
+          }
+        },
+        "pretrained_minus_control": {
+          "11": {
+            "random_encoder": {
+              "delta": 0.0018567702500149608,
+              "ci95": [
+                -0.00047660651605709785,
+                0.004720715780566192
+              ]
+            },
+            "raw_state": {
+              "delta": -0.004859503824263811,
+              "ci95": [
+                -0.006986465546257538,
+                -0.0029072165677870012
+              ]
+            }
+          },
+          "29": {
+            "random_encoder": {
+              "delta": 0.0012480024015530944,
+              "ci95": [
+                -0.002039367643537868,
+                0.0053577716660523815
+              ]
+            },
+            "raw_state": {
+              "delta": 0.0027207289822399616,
+              "ci95": [
+                -0.0003943277637265558,
+                0.0067551611698290276
+              ]
+            }
+          },
+          "47": {
+            "random_encoder": {
+              "delta": -0.0006654689204879105,
+              "ci95": [
+                -0.002682890324776945,
+                0.0016111128479078711
+              ]
+            },
+            "raw_state": {
+              "delta": 0.001263173297047615,
+              "ci95": [
+                -0.0006592052531331172,
+                0.0032878725597444863
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
   "full_slate_pilot": {
     "manifest": {
       "schema": "play-replay-slates-v1",

@@ -238,6 +238,20 @@ This estimator fits only at free play choices. It discounts the rewards accrued 
 
 Using the decision-level validation estimates in a sensitivity check, 0/6 seed-control comparisons meet both the original Bellman-loss inequality and the alternative FQE inequality. The registered gate remains based on the original evaluation.
 
+## Bellman error on common terminal targets
+
+The audit scored the logged action on the last three decision ticks of each validation episode. The 756 targets span 42 sessions and include 118 free choices and 374 nonzero reward targets. Every head saw the same observed reward target, with zero bootstrap. The registered Bellman gate uses the full validation horizon.
+
+| Sweep | Lower pretrained loss | Interval favors pretrained | Interval favors control |
+|---|---:|---:|---:|
+| Original sweep | 0/6 | 0/6 | 5/6 |
+| Expanded encoder | 0/6 | 0/6 | 5/6 |
+| Decision-boundary training | 0/6 | 0/6 | 6/6 |
+| Raw state plus frozen features | 2/6 | 1/6 | 0/6 |
+| Paired replay supervision | 2/6 | 1/6 | 0/6 |
+
+The intervals resample validation sessions. The comparisons are exploratory.
+
 ## Recorded warm-up qualification
 
 An opt-in overlay recorded and replayed native actuator commands through the 80-tick warm-up. The probe used stable bot ID hashes, a seeded pathfinder and ordered pass sampling. The first segment used native decisions and the replay used one scheduled fixed play for two seconds. Both arenas had the same number of pairs for each fixed play.
@@ -335,5 +349,7 @@ Pack the matched training targets with `conservative_slate pack-advantages`. The
 Run `conservative_value_audit --run … --output …` against the original artifacts to produce `fqe_live_audit.json` in the run directory.
 
 Use `conservative_value_audit --decision-boundary` to generate `fqe_decision_audit.json` with the same archived inputs.
+
+Use `conservative_value_audit --terminal-targets` to write `common_terminal_audit.json` from the saved sweep checkpoints.
 
 Use `conservative_slate collect --repeat-training` to capture the same training layouts in a new directory. Run `conservative_slate measure-repeatability` with both datasets.

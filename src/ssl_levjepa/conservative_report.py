@@ -452,12 +452,21 @@ def assemble(root, tracker_archive=None, prior_live=None):
             control: {"lower_td": sweep["gate_17b"][str(seed)][control]["lower_td"],
                       "higher_fqe": estimates[f"pretrained_{seed}"] > estimates[f"{control}_{seed}"]}
             for control in ARMS[1:]} for seed in SEEDS}
+    terminal_path = root / "common_terminal_audit.json"
+    terminal = read(terminal_path) if terminal_path.exists() else None
+    if terminal:
+        if terminal["dataset_sha256"] != checksum(root / "packed_round3/manifest.json"):
+            raise ValueError("Common terminal targets refer to a different validation dataset")
+        for name, ledger in terminal["sweeps"].items():
+            if ledger["results_sha256"] != checksum(root / name / "results.json") or set(ledger["scores"]) != learned:
+                raise ValueError(f"Terminal audit refers to different selected checkpoints in {name}")
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "raw_skip_ablation": raw_skip,
             "paired_replay_ablation": paired,
             "fqe_live_audit": value_audit,
             "fqe_decision_audit": decision_audit,
+            "common_terminal_audit": terminal,
             "full_slate_pilot": full_slates,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
@@ -819,6 +828,27 @@ def report(data):
                       f"{joint}/{count} seed-control comparisons meet both the original Bellman-loss "
                       "inequality and the alternative FQE inequality. The registered gate remains based "
                       "on the original evaluation.", ""])
+    terminal = data.get("common_terminal_audit")
+    if terminal:
+        labels = {"fit_round3": "Original sweep", "fit_expanded": "Expanded encoder",
+                  "fit_decision_boundary": "Decision-boundary training", "fit_raw_skip": "Raw state plus frozen features",
+                  "fit_paired_replay": "Paired replay supervision"}
+        lines.extend(["## Bellman error on common terminal targets", "",
+                      f"The audit scored the logged action on the last three decision ticks of each validation episode. "
+                      f"The {terminal['targets']:,} targets span {len(terminal['targets_by_session'])} sessions "
+                      f"and include {terminal['validation_free_choices']:,} free choices and "
+                      f"{terminal['nonzero_reward_targets']:,} nonzero reward targets. "
+                      "Every head saw the same observed reward target, with zero bootstrap. "
+                      "The registered Bellman gate uses the full validation horizon.", "",
+                      "| Sweep | Lower pretrained loss | Interval favors pretrained | Interval favors control |",
+                      "|---|---:|---:|---:|"])
+        for name, result in terminal["sweeps"].items():
+            pairs = [row for comparisons in result["pretrained_minus_control"].values() for row in comparisons.values()]
+            wins = sum(row["delta"] < 0 for row in pairs)
+            clear = sum(row["ci95"][1] < 0 for row in pairs)
+            losses = sum(row["ci95"][0] > 0 for row in pairs)
+            lines.append(f"| {labels[name]} | {wins}/{len(pairs)} | {clear}/{len(pairs)} | {losses}/{len(pairs)} |")
+        lines.extend(["", "The intervals resample validation sessions. The comparisons are exploratory.", ""])
     replay = data.get("warmup_replay_qualification")
     if replay:
         pairs = [row for session in replay["sessions"] for row in session["comparisons"]]
@@ -976,6 +1006,9 @@ def report(data):
     if decision_audit:
         lines.extend(["Use `conservative_value_audit --decision-boundary` to generate "
                       "`fqe_decision_audit.json` with the same archived inputs.", ""])
+    if terminal:
+        lines.extend(["Use `conservative_value_audit --terminal-targets` to write "
+                      "`common_terminal_audit.json` from the saved sweep checkpoints.", ""])
     if slate and slate.get("repeatability"):
         lines.extend(["Use `conservative_slate collect --repeat-training` to capture the same training layouts "
                       "in a new directory. Run `conservative_slate measure-repeatability` with both datasets.", ""])

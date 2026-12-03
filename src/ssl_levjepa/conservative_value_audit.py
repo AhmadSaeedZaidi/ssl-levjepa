@@ -14,10 +14,12 @@ from .play_data import CONSERVATIVE_REWARD_WEIGHTS, source_episodes, transitions
 from .play_evaluation import DIVISIONS, LIVE_ARMS
 from .play_fqe import FQE_GAMMA, FittedQ, context, model_values, policy_choices, prefix_support, shared_features
 from .play_learning import PlayValue
-from .train_play import decision_boundary_rows, load
+from .train_entity import SEEDS
+from .train_play import ARMS, N_STEP, batch, decision_boundary_rows, load
 
 
 SECONDS = 15
+TERMINAL_SWEEPS = ("fit_round3", "fit_expanded", "fit_decision_boundary", "fit_raw_skip", "fit_paired_replay")
 
 
 def first_horizon(episode):
@@ -189,13 +191,85 @@ def audit(run, output, workers, decision_boundary=False):
                         "diagnostics": diagnostics(sessions, metrics, validation_estimates, gap)})
 
 
+@torch.inference_mode()
+def terminal_target_audit(run, output):
+    """Evaluate all selected checkpoints on the same observed, non-bootstrapped targets."""
+    packed = run / "packed_round3"
+    manifest_path = packed / "manifest.json"
+    manifest_hash = checksum(manifest_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    sessions = [row for row in manifest["shards"] if row["split"] == "validation"]
+    episode_ids = [episode for session in sessions for episode in session["episode_ids"]]
+    torch.set_num_threads(2)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    rows = load(packed, device)["validation"]
+    episode, tick = (rows["discount"] == 0).nonzero(as_tuple=True)
+    count = len(episode)
+    expected = len(episode_ids) * N_STEP
+    if count != expected or rows["action"].shape[0] != len(episode_ids):
+        raise ValueError("The common terminal target audit needs every held-out three-tick suffix")
+    indexes = episode * rows["action"].shape[1] + tick
+    history, valid, legal, actions, _, _, targets, _, _, _, _ = batch(rows, indexes, None)
+    eligible = (rows["legal"][episode, tick].sum(dim=1) > 1) & (rows["hold_before"][episode, tick] == 0)
+    reward_event = targets.abs() > 1e-8
+    block = np.repeat(np.arange(len(sessions)), [len(session["episode_ids"]) for session in sessions])
+    blocks = block[episode.cpu().numpy()]
+    random = np.random.default_rng(171503)
+    sampled_blocks = random.integers(len(sessions), size=(8_000, len(sessions)))
+    totals = np.bincount(blocks, minlength=len(sessions))
+    record = {"dataset_sha256": manifest_hash, "targets": count, "validation_free_choices": int(eligible.sum()),
+              "nonzero_reward_targets": int(reward_event.sum()),
+              "targets_by_session": dict(zip((row["name"] for row in sessions), totals.tolist(), strict=True)),
+              "sweeps": {}}
+    for sweep_name in TERMINAL_SWEEPS:
+        sweep = run / sweep_name
+        result_path = sweep / "results.json"
+        ledger = json.loads(result_path.read_text(encoding="utf-8"))
+        if ledger["manifest_sha256"] != manifest_hash or set(ledger["members"]) != set(LIVE_ARMS[3:]):
+            raise ValueError(f"Selected checkpoints came from a different validation corpus in {sweep_name}")
+        scores, differences = {}, {}
+        losses = {}
+        for arm, member in ledger["members"].items():
+            selected = member["selected"]
+            checkpoint = sweep / "candidates" / selected["candidate"] / "best.pt"
+            digest = checksum(checkpoint)
+            if digest != selected["checkpoint_sha256"]:
+                raise ValueError(f"Checkpoint identity changed for {sweep_name}/{arm}")
+            model = PlayValue.from_checkpoint(torch.load(checkpoint, weights_only=True, map_location="cpu")).eval().to(device)
+            q = model(history, valid, legal)[0].gather(-1, actions[:, None]).flatten()
+            error = torch.nn.functional.smooth_l1_loss(q.float(), targets.float(), reduction="none")
+            losses[arm] = error.cpu().numpy()
+            scores[arm] = {"checkpoint_sha256": digest, "huber": error.mean().item(),
+                           "free_choice_huber": error[eligible].mean().item() if eligible.any() else None,
+                           "reward_event_huber": error[reward_event].mean().item() if reward_event.any() else None}
+        for seed in SEEDS:
+            diffs = {}
+            for control in ARMS[1:]:
+                difference = losses[f"pretrained_{seed}"] - losses[f"{control}_{seed}"]
+                sums = np.bincount(blocks, weights=difference, minlength=len(sessions))
+                drawn = sums[sampled_blocks].sum(axis=1) / totals[sampled_blocks].sum(axis=1)
+                diffs[control] = {"delta": float(difference.mean()), "ci95": np.quantile(drawn, [.025, .975]).tolist()}
+            differences[str(seed)] = diffs
+        record["sweeps"][sweep_name] = {"results_sha256": checksum(result_path), "scores": scores,
+                                         "pretrained_minus_control": differences}
+        print(f"Verified common targets for {sweep_name}", flush=True)
+    write_json(output, record)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--decision-boundary", action="store_true")
-    audit(**vars(parser.parse_args()))
+    parser.add_argument("--terminal-targets", action="store_true")
+    args = vars(parser.parse_args())
+    if args.pop("terminal_targets"):
+        if args["decision_boundary"]:
+            parser.error("Terminal targets and the live decision-boundary audit are separate")
+        terminal_target_audit(args["run"], args["output"])
+    else:
+        audit(**args)
 
 
 if __name__ == "__main__":

@@ -153,6 +153,27 @@ The three-seed comparison **failed** the Gate 17B inequalities.
 | random_encoder_47 | 0.04241 | -0.00003 | -0.07993 | +0.00063 | 680 | 48.3% |
 | raw_state_47 | 0.04239 | +0.00008 | -0.03599 | -0.00549 | 838 | 47.2% |
 
+## Hysteresis in the training bootstrap
+
+The bootstrap action used the logged active play as its reference and kept the existing hysteresis rule with a fixed training margin of 0.075. The value head still used the ordinary three-tick target horizon. The validation checkpoint loss and deployment margin sweep stayed fixed. Training took 0.96 hours on the RTX 3060.
+
+The matched comparison **failed** the Gate 17B inequalities.
+
+| Arm | TD | TD change | FQE | FQE change | Validation overrides | Replay-order agreement |
+|---|---:|---:|---:|---:|---:|---:|
+| pretrained_11 | 0.04214 | +0.00018 | -0.12420 | -0.00246 | 0 | 52.8% |
+| random_encoder_11 | 0.04070 | +0.00020 | -0.07976 | -0.01242 | 781 | 49.4% |
+| raw_state_11 | 0.04288 | +0.00004 | -0.09259 | +0.00967 | 131 | 56.2% |
+| pretrained_29 | 0.04254 | +0.00018 | -0.05419 | -0.00869 | 783 | 48.3% |
+| random_encoder_29 | 0.04237 | +0.00020 | -0.05607 | -0.00915 | 901 | 46.1% |
+| raw_state_29 | 0.04223 | +0.00024 | -0.00281 | +0.10984 | 823 | 44.9% |
+| pretrained_47 | 0.04267 | +0.00023 | -0.12420 | -0.00837 | 0 | 57.3% |
+| random_encoder_47 | 0.04255 | +0.00012 | -0.08100 | -0.00043 | 777 | 46.1% |
+| raw_state_47 | 0.04276 | +0.00045 | -0.04261 | -0.01211 | 830 | 50.6% |
+
+On the original fixed reference checkpoints, applying the training margin changed 75.2%–82.5% of the bootstrap actions with multiple legal choices in the held-out traces.
+
+
 In the preliminary 11v11 timing trial, p99 was 3.23 ms with the existing scorer and 3.68 ms with reused ONNX input buffers. The same graph and layout seeds were used in both runs while the GPU sweep continued. The formal trial uses the existing scorer.
 
 
@@ -345,6 +366,10 @@ Run `conservative_slate supplement-probe` with the same data and checkpoints to 
 Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 checkpoints and packed Round-3 corpus under `fit_raw_skip`.
 
 Pack the matched training targets with `conservative_slate pack-advantages`. Then repeat the raw-state sweep with `--paired-supervision` pointing to that data. Save the result under `fit_paired_replay`.
+
+Repeat the raw-state sweep with `--hysteresis-bootstrap` and save it under `fit_hysteresis_bootstrap`.
+
+Use `conservative_value_audit --bootstrap-margin` to write `bootstrap_margin_mechanism.json` from the original raw-state comparison.
 
 Run `conservative_value_audit --run … --output …` against the original artifacts to produce `fqe_live_audit.json` in the run directory.
 

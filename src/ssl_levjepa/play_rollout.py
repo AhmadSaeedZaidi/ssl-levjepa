@@ -13,6 +13,9 @@ from .private_controller import ControllerExited, configure, running
 from .simulator import SUMATRA_RUNTIME
 
 
+REPLAY_SLATE_SIZE = 7
+
+
 class CaptureFailed(RuntimeError):
     """A simulator or controller process failed to record the scheduled capture."""
 
@@ -48,7 +51,7 @@ def build(output, java, lombok, reproducible_warmup=False):
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
             onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0., layout_first=None,
-            replay_warmup=False):
+            replay_warmup=False, replay_slate=False):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
@@ -58,6 +61,8 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             or not math.isfinite(temperature) or temperature < 0
             or (layout_first is not None and (type(layout_first) is not int or layout_first < 0))
             or (replay_warmup and (layout_first is None or episodes % 2 or play < 0 or onnx is not None))
+            or (replay_slate and (layout_first is None or episodes % REPLAY_SLATE_SIZE
+                                 or play != 0 or onnx is not None or replay_warmup))
             or (not learned and (hold_ticks != 1 or margin or temperature))
             or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
         raise ValueError("Invalid play-selector rollout schedule")
@@ -82,6 +87,8 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
         args.append(str(layout_first))
     if replay_warmup:
         args.append("replay_warmup")
+    if replay_slate:
+        args.append("replay_slate")
     protocol = {"division": division, "roster": roster, "first_episode": first, "episodes": episodes,
                                          "duration_s": seconds, "play": play, "seed_rule": "episode_id" if layout_first is None else "paired_layout_seed",
                                          "first_layout_seed": layout_first if layout_first is not None else first, "command": args,
@@ -93,6 +100,8 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
                                          "build_sha256": checksum(classes.parent / "build.json")}
     if replay_warmup:
         protocol.update(seed_rule="actuator_replay_layout_pairs", replay_warmup=True)
+    if replay_slate:
+        protocol.update(seed_rule="actuator_replay_layout_slates", replay_slate=True)
     write_json(output / "protocol.json", protocol)
     started, status = monotonic(), "failed"
     try:
@@ -151,6 +160,8 @@ def main():
     rollout.add_argument("--layout-first", type=int, help="Independent layout seed range shared across comparison arms")
     rollout.add_argument("--replay-warmup", action="store_true",
                          help="Pair native and fixed-play segments using native actuator commands for the first 800 ms")
+    rollout.add_argument("--replay-slate", action="store_true",
+                         help="Replay the complete play slate, including native, from each native warm-up")
     for command in (compiler, rollout):
         command.add_argument("--java", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)

@@ -1,0 +1,238 @@
+"""Collect session-separated outcomes for all six plays from each recorded native warm-up."""
+from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from .conservative_replay import CHECKS, kinematics
+from .experiment import checksum, write_json
+from .play_data import CONSERVATIVE_REWARD_WEIGHTS, source_episodes, transitions
+from .play_learning import PLAYS, PlayValue, load_stage1, pooled_play_state
+from .play_rollout import REPLAY_SLATE_SIZE, capture_with_retry
+from .train_entity import SEEDS
+from .train_play import GAMMA
+
+
+LAYOUTS_PER_SESSION = 4
+SECONDS = 12
+SPLITS = ("train", "train", "train", "train", "validation", "test")
+RIDGE = .1
+RETURN_TIE = .01
+
+
+def schedule():
+    for division, size, base in (("DIV_B", 6, 710_000), ("DIV_A", 11, 711_000)):
+        for session, split in enumerate(SPLITS):
+            yield division, size, base + session * LAYOUTS_PER_SESSION, split
+
+
+def summarize_slate(episodes, layout):
+    if (len(episodes) != REPLAY_SLATE_SIZE or any(row["layout_seed"] != layout
+            or row["branch_slot"] != slot or row["warmup_replayed"] != (slot > 0)
+            for slot, row in enumerate(episodes))):
+        raise ValueError(f"Incomplete branch group for layout {layout}")
+    anchor, *replays = episodes
+    if anchor["fixed_play"] != 0 or {row["fixed_play"] for row in replays} != set(range(len(PLAYS))):
+        raise ValueError(f"Missing fixed play for layout {layout}")
+    anchor_history = [kinematics(frame) for frame in anchor["frames"][:16]]
+    anchor_reset = kinematics(anchor["initial_state"])
+    outcomes = {}
+    inputs = None
+    for row in episodes:
+        phase = row["decisions"]
+        if (row["duration_s"] != SECONDS or len(phase) != 2 * SECONDS
+                or any(tick["play"] != 0 for tick in phase[4:])):
+            raise ValueError(f"Native return was mistimed on layout {layout}")
+        pre = row["pre_decision"]
+        history = [kinematics(frame) for frame in row["frames"][:16]]
+        play = row["fixed_play"]
+        intended = phase[0]["legal_alternatives"] and phase[0]["play"] == play
+        record, metrics = transitions(row, reward_weights=CONSERVATIVE_REWARD_WEIGHTS)
+        if row is anchor:
+            inputs = {key: record[key][0] for key in ("history", "valid", "legal")}
+        name = PLAYS[play] if row is not anchor else "native_anchor"
+        outcomes[name] = {
+            "episode_id": row["episode_id"], "branch_slot": row["branch_slot"],
+            "exact_reset": anchor_reset == kinematics(row["initial_state"]),
+            "exact_history": len(history) == 16 and history == anchor_history,
+            "same_decision_state": all(pre[team][key] == anchor["pre_decision"][team][key]
+                                       for team in ("blue", "yellow") for key in CHECKS),
+            "intended_first_play": intended, "intervention_ticks": int((record["action"] != 0).sum()),
+            "discounted_return": float((record["reward"] * GAMMA ** np.arange(len(phase))).sum()),
+            **{key: metrics[key] for key in ("shots", "goals", "turnovers", "same_possession_xg", "possession_share")},
+        }
+    return {"layout_seed": layout, "outcomes": outcomes}, inputs
+
+
+def collect(output, classes, java, controller, port, workers):
+    output.mkdir(parents=True, exist_ok=True)
+    build_hash, controller_hash = checksum(classes.parent / "build.json"), checksum(controller)
+
+    def run(job):
+        index, (division, size, base, split) = job
+        folder = output / f"{division}_{split}_{base}"
+        first = 712_000 + index * 100
+        episodes = LAYOUTS_PER_SESSION * REPLAY_SLATE_SIZE
+        capture_with_retry(folder, classes, java, controller, port=port + index * 10, division=division,
+                           roster=[size, size], first=first, layout_first=base, episodes=episodes,
+                           seconds=SECONDS, play=0, cpu_threads=1, replay_slate=True)
+        protocol_path = folder / "protocol.json"
+        protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+        expected = {"division": division, "roster": [size, size], "first_layout_seed": base, "first_episode": first,
+                    "episodes": episodes, "duration_s": SECONDS, "replay_slate": True,
+                    "build_sha256": build_hash, "controller_sha256": controller_hash}
+        if any(protocol.get(key) != value for key, value in expected.items()):
+            raise ValueError(f"Invalid slate capture provenance at {folder}")
+        records = list(source_episodes(folder))
+        if [row["episode_id"] for row in records] != list(range(first, first + episodes)):
+            raise ValueError(f"Unexpected episodes at {folder}")
+        rows, inputs = [], []
+        for layout in range(LAYOUTS_PER_SESSION):
+            offset = layout * REPLAY_SLATE_SIZE
+            outcome, context = summarize_slate(records[offset:offset + REPLAY_SLATE_SIZE], base + layout)
+            rows.append(outcome)
+            inputs.append(context)
+        temp = folder / "selector_inputs.partial"
+        features = folder / "selector_inputs.npz"
+        with temp.open("wb") as stream:
+            np.savez_compressed(stream, layout_seed=np.arange(base, base + LAYOUTS_PER_SESSION),
+                                **{key: np.stack([row[key] for row in inputs]) for key in inputs[0]})
+        temp.replace(features)
+        print(f"Verified {folder.name}", flush=True)
+        return {"capture": folder.name, "division": division, "split": split, "layouts": rows,
+                "trace_sha256": checksum(folder / "episodes.jsonl"), "protocol_sha256": checksum(protocol_path),
+                "selector_inputs_sha256": checksum(features)}
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        sessions = list(pool.map(run, enumerate(schedule())))
+    write_json(output / "manifest.json", {
+        "schema": "play-replay-slates-v1", "duration_s": SECONDS, "return_discount": GAMMA,
+        "build_sha256": build_hash, "controller_sha256": controller_hash, "sessions": sessions,
+    })
+
+
+def read_qualified_slates(root):
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (manifest["schema"] != "play-replay-slates-v1" or manifest["duration_s"] != SECONDS
+            or manifest["return_discount"] != GAMMA):
+        raise ValueError("Unknown full-slate dataset schema")
+    qualified, seen = [], set()
+    for (division, _, base, split), entry in zip(schedule(), manifest["sessions"], strict=True):
+        source = root / entry["capture"] / "selector_inputs.npz"
+        if entry["split"] != split or entry["division"] != division or checksum(source) != entry["selector_inputs_sha256"]:
+            raise ValueError("Full-slate dataset split or feature shard changed")
+        with np.load(source, allow_pickle=False) as shard:
+            layouts = list(range(base, base + LAYOUTS_PER_SESSION))
+            if ([row["layout_seed"] for row in entry["layouts"]] != layouts
+                    or shard["layout_seed"].tolist() != layouts or seen.intersection(layouts)):
+                raise ValueError("Repeated or unexpected layouts in the full-slate dataset")
+            seen.update(layouts)
+            for index, item in enumerate(entry["layouts"]):
+                outcomes = item["outcomes"]
+                if set(outcomes) != {"native_anchor", *PLAYS}:
+                    raise ValueError("Outcome records do not contain the registered play slate")
+                if not all(row["exact_reset"] and row["exact_history"] and row["same_decision_state"]
+                           and row["intended_first_play"] for row in outcomes.values()):
+                    continue
+                native = outcomes["native_auto"]["discounted_return"]
+                anchor = outcomes["native_anchor"]["discounted_return"]
+                target = [outcomes[play]["discounted_return"] - (native + anchor) / 2 for play in PLAYS[1:]]
+                qualified.append({"layout_seed": layouts[index], "division": division, "split": split,
+                                  "native_repeat_delta": native - anchor, "target": target,
+                                  "history": shard["history"][index], "valid": shard["valid"][index]})
+    return qualified
+
+
+def ridge_predictions(features, target, train):
+    center = features[train].mean(axis=0)
+    scale = features[train].std(axis=0).clip(min=1e-3)
+    features = ((features - center) / scale).clip(-6, 6) / np.sqrt(features.shape[1])
+    labels = target[train]
+    mean = labels.mean(axis=0)
+    basis = features[train]
+    dual = np.linalg.solve(basis @ basis.T + RIDGE * np.eye(len(basis)), labels - mean)
+    return (features @ basis.T) @ dual + mean
+
+
+def probe_metrics(predicted, target):
+    predicted = np.pad(predicted, ((0, 0), (1, 0)))
+    target = np.pad(target, ((0, 0), (1, 0)))
+    left, right = np.triu_indices(len(PLAYS), k=1)
+    truth = target[:, left] - target[:, right]
+    forecast = predicted[:, left] - predicted[:, right]
+    informative = np.abs(truth) > RETURN_TIE
+    signs = np.sign(forecast[informative])
+    eligible = informative.sum()
+    realized_regret = target.max(axis=1) - target[np.arange(len(target)), predicted.argmax(axis=1)]
+    return {"layouts": len(target), "informative_pairs": int(eligible),
+            "rmse": float(np.sqrt(np.square(predicted[:, 1:] - target[:, 1:]).mean())),
+            "observed_argmax_regret": float(realized_regret.mean()),
+            "direction_agreement": (float(np.where(signs == 0, .5, signs == np.sign(truth[informative])).mean())
+                                    if eligible else None)}
+
+
+@torch.inference_mode()
+def probe(data, stage1, output):
+    torch.set_num_threads(2)
+    rows = read_qualified_slates(data)
+    masks = {split: np.asarray([row["split"] == split for row in rows]) for split in set(SPLITS)}
+    if any(mask.sum() < 2 for mask in masks.values()):
+        raise ValueError("Too few qualified layouts in at least one split")
+    train = masks["train"]
+    target = np.asarray([row["target"] for row in rows], dtype=float)
+    history = torch.from_numpy(np.stack([row["history"] for row in rows]))
+    valid = torch.from_numpy(np.stack([row["valid"] for row in rows]))
+    models = {}
+
+    def record(name, predictions, initialize=None):
+        models[name] = {"stage1_sha256": initialize,
+                        "predictions": predictions.tolist(),
+                        "metrics": {split: probe_metrics(predictions[mask], target[mask])
+                                    for split, mask in sorted(masks.items())}}
+
+    record("play_mean", np.broadcast_to(target[train].mean(axis=0), target.shape))
+    raw = pooled_play_state(history.float(), valid).numpy().astype(float)
+    record("raw_state", ridge_predictions(raw, target, train))
+    gate = json.loads((stage1 / "gate_17a.json").read_text(encoding="utf-8"))
+    if not gate["pass"]:
+        raise ValueError("The full-slate probe requires the qualified expanded Stage-1 initializers")
+    for seed in SEEDS:
+        checkpoint = stage1 / f"seed_{seed}" / f"epoch_{gate['epochs']:03}.pt"
+        digest = checksum(checkpoint)
+        if digest != gate["seeds"][str(seed)]["checkpoint_sha256"]:
+            raise ValueError("Stage-1 initializer changed after qualification")
+        torch.manual_seed(seed)
+        encoder = PlayValue().backbone.eval()
+        random = encoder(history.float(), valid)[1].numpy().astype(float)
+        record(f"random_encoder_{seed}", ridge_predictions(random, target, train))
+        load_stage1(encoder, checkpoint, seed)
+        pretrained = encoder(history.float(), valid)[1].numpy().astype(float)
+        record(f"pretrained_{seed}", ridge_predictions(pretrained, target, train), digest)
+    write_json(output, {"manifest_sha256": checksum(data / "manifest.json"), "ridge": RIDGE,
+                        "return_tie": RETURN_TIE, "qualified": [
+                            {key: row[key] for key in ("layout_seed", "division", "split", "native_repeat_delta", "target")}
+                            for row in rows], "models": models})
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    collector = commands.add_parser("collect")
+    for name in ("output", "classes", "java", "controller"):
+        collector.add_argument(f"--{name}", type=Path, required=True)
+    collector.add_argument("--port", type=int, default=25_500)
+    collector.add_argument("--workers", type=int, default=3)
+    probes = commands.add_parser("probe")
+    for name in ("data", "stage1", "output"):
+        probes.add_argument(f"--{name}", type=Path, required=True)
+    args = vars(parser.parse_args())
+    command = args.pop("command")
+    (collect if command == "collect" else probe)(**args)
+
+
+if __name__ == "__main__":
+    main()

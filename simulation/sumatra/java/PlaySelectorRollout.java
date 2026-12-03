@@ -85,10 +85,13 @@ public final class PlaySelectorRollout {
         double margin = args.length > 11 ? Double.parseDouble(args[11]) : 0;
         double temperature = args.length > 12 ? Double.parseDouble(args[12]) : 0;
         long layoutFirst = args.length > 13 ? Long.parseLong(args[13]) : first;
-        boolean replayWarmup = args.length > 14 && args[14].equals("replay_warmup");
+        boolean replaySlate = args.length > 14 && args[14].equals("replay_slate");
+        boolean replayWarmup = replaySlate || args.length > 14 && args[14].equals("replay_warmup");
+        int groupSize = replaySlate ? PlaySelector.Play.values().length + 1 : replayWarmup ? 2 : 1;
         if (episodes < 1 || seconds < 1 || seconds > 20 || Math.min(blue, yellow) < 2
                 || Math.max(blue, yellow) > (divisionA ? 11 : 6) || fixed < -3 || fixed >= PlaySelector.Play.values().length
-                || replayWarmup && (episodes % 2 != 0 || fixed < 0 || !args[8].isEmpty()))
+                || replayWarmup && (episodes % groupSize != 0 || fixed < 0 || !args[8].isEmpty())
+                || replaySlate && fixed != 0)
             throw new IllegalArgumentException("Invalid play-selector rollout schedule");
         var app = new Sumatra();
         app.setHeadless(true);
@@ -120,8 +123,9 @@ public final class PlaySelectorRollout {
             if (scorer != null) scorer.warm();
             for (int episode = 0; episode < episodes; episode++) {
                 long identity = first + episode;
-                boolean branch = replayWarmup && episode % 2 != 0;
-                long layoutSeed = layoutFirst + (replayWarmup ? episode / 2 : episode);
+                int slot = episode % groupSize;
+                boolean branch = slot != 0;
+                long layoutSeed = layoutFirst + episode / groupSize;
                 var team = (layoutSeed / 6 + layoutSeed % 2) % 2 == 0 ? ETeamColor.BLUE : ETeamColor.YELLOW;
                 PlaySelector.configure(ETeamColor.BLUE, null, 0);
                 PlaySelector.configure(ETeamColor.YELLOW, null, 0);
@@ -144,8 +148,7 @@ public final class PlaySelectorRollout {
                 var rng = new SplittableRandom(identity ^ 0x36b1a5c7L);
                 var sticky = new StickyPlay();
                 var branchOpen = new java.util.concurrent.atomic.AtomicBoolean(branch);
-                int fixedEpisode = replayWarmup && !branch ? 0
-                        : fixed == -2 ? (int) (identity % PlaySelector.Play.values().length) : fixed;
+                int fixedEpisode = episodePlay(fixed, replayWarmup, replaySlate, layoutSeed, slot, identity);
                 PlaySelector.configure(team, frame -> {
                     boolean running = frame.getGameState().isRunning();
                     if (!running) sticky.reset();
@@ -254,6 +257,7 @@ public final class PlaySelectorRollout {
                     record = new java.util.LinkedHashMap<>(record);
                     record.put("warmup_replayed", branch);
                     record.put("pre_decision", preDecision);
+                    if (replaySlate) record.put("branch_slot", slot);
                 }
                 writer.write(SumatraRecorder.JSON.writeValueAsString(record));
                 writer.newLine();
@@ -267,5 +271,22 @@ public final class PlaySelectorRollout {
             agent.removeObserver(barrier);
             model.getModule(AWorldPredictor.class).addConsumer(skills);
         }
+    }
+
+    private static int episodePlay(int fixed, boolean replayWarmup, boolean replaySlate, long layout, int slot,
+                                   long identity) {
+        int plays = PlaySelector.Play.values().length;
+        if (!replayWarmup) return fixed == -2 ? (int) (identity % plays) : fixed;
+        if (slot == 0) return 0;
+        if (!replaySlate) return fixed;
+        int[] order = java.util.stream.IntStream.range(0, plays).toArray();
+        var rng = new SplittableRandom(layout ^ 0x2956db95L);
+        for (int i = order.length - 1; i > 0; i--) {
+            int j = rng.nextInt(i + 1);
+            int saved = order[i];
+            order[i] = order[j];
+            order[j] = saved;
+        }
+        return order[slot - 1];
     }
 }

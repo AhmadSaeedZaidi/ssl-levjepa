@@ -9,6 +9,7 @@ import numpy as np
 from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
 from .conservative_replay import (CHECKS as REPLAY_CHECKS, FOLLOWUP_SECONDS, PAIRS_PER_SESSION,
                                   schedule as replay_schedule, summarize_follow_up)
+from .conservative_slate import read_qualified_slates
 from .conservative_sweep import ALPHAS, MARGINS, selection
 from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, running_intervals, source_episodes, switch_counts, transitions
@@ -204,6 +205,25 @@ def audit_ordering_models(audit, result_path, sweep):
         raise ValueError("Q ordering audit differs from the follow-up traces or registered models")
 
 
+def audit_full_slates(root, expanded):
+    manifest_path = root / "manifest.json"
+    probe_path = root / "frozen_probe.json"
+    manifest = read(manifest_path)
+    record = {"manifest": manifest, "manifest_sha256": checksum(manifest_path)}
+    if probe_path.exists():
+        scores = read(probe_path)
+        keys = ("layout_seed", "division", "split", "native_repeat_delta", "target")
+        expected = [{key: row[key] for key in keys} for row in read_qualified_slates(root)]
+        if scores["manifest_sha256"] != record["manifest_sha256"] or scores["qualified"] != expected:
+            raise ValueError("Frozen probe refers to different session-separated outcomes")
+        for seed in SEEDS:
+            if (scores["models"][f"pretrained_{seed}"]["stage1_sha256"]
+                    != expanded["seeds"][str(seed)]["checkpoint_sha256"]):
+                raise ValueError("Frozen probe uses a different expanded encoder checkpoint")
+        record["probe"] = scores
+    return record
+
+
 def assemble(root, tracker_archive=None, prior_live=None):
     stage1 = read(root / "stage1/gate_17a.json")
     transitions = read(root / "packed_round3/manifest.json")
@@ -336,8 +356,12 @@ def assemble(root, tracker_archive=None, prior_live=None):
                     or audit["minimum_absolute_return_delta"] != original["minimum_absolute_return_delta"]):
                 raise ValueError("The decision-boundary ordering audit must use the same held-out pairs")
             boundary["q_order_audit"] = audit
+    slates = root / "complete_slates"
+    full_slates = (audit_full_slates(slates, stage1["expanded_corpus"])
+                   if (slates / "manifest.json").exists() else None)
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
+            "full_slate_pilot": full_slates,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
             "warmup_replay_follow_up": follow_up,
@@ -637,6 +661,31 @@ def report(data):
                 lines.append(f"| {family} | " + " | ".join(values) + " |")
         lines.extend(["", "This outcome pilot measures short interventions. The learned policies and Gate 17B "
                       "are evaluated in the conservative TD sweep above.", ""])
+    slate = data.get("full_slate_pilot")
+    if slate and slate.get("probe"):
+        frozen = slate["probe"]
+        rows = frozen["qualified"]
+        total = sum(len(session["layouts"]) for session in slate["manifest"]["sessions"])
+        train, val, test = (sum(row["split"] == split for row in rows) for split in ("train", "validation", "test"))
+        noise = np.median([abs(row["native_repeat_delta"]) for row in rows])
+        lines.extend(["## Full-slate outcome probe", "",
+                      "Each layout supplied all six plays and an extra native run after one recorded warm-up. "
+                      "Each non-native play lasted up to two seconds and native control continued until 12 seconds. "
+                      f"{len(rows)}/{total} layouts matched on the logged predecision state and action delivery. "
+                      f"The qualified train, validation and test splits contained {train}, {val} and {test} layouts "
+                      "from separate simulator sessions.", "",
+                      f"The absolute difference between the two native discounted returns had median {noise:.3f}. "
+                      "The target subtracts the mean of those two returns from each alternative's single rollout. "
+                      "Ridge fits and normalization used the training layouts only. The small test set makes the "
+                      "ordering estimates exploratory.", "",
+                      "| Input | Test RMSE | Play-order agreement |",
+                      "|---|---:|---:|"])
+        for name, model in frozen["models"].items():
+            metric = model["metrics"]["test"]
+            agreement = metric["direction_agreement"]
+            value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
+            lines.append(f"| {name} | {metric['rmse']:.3f} | {value} |")
+        lines.append("")
     lines.extend(["## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
@@ -656,6 +705,10 @@ def report(data):
     if boundary:
         lines.extend(["Use `conservative_sweep --phase final --epochs 80 --decision-boundary` with the expanded "
                       "Stage-1 checkpoints and packed Round-3 corpus. Save the run under `fit_decision_boundary`.", ""])
+    if slate:
+        lines.extend(["Run `conservative_slate collect` on the repeatable warm-up build into `complete_slates`. "
+                      "Use `conservative_slate probe` with the expanded Stage-1 checkpoints and write "
+                      "`complete_slates/frozen_probe.json`.", ""])
     return "\n".join(lines)
 
 

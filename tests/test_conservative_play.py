@@ -3,11 +3,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import numpy as np
 import torch
 
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
+from ssl_levjepa.conservative_slate import LAYOUTS_PER_SESSION, ridge_predictions, schedule as slate_schedule, summarize_slate
 from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
@@ -19,6 +21,26 @@ from ssl_levjepa.train_play import batch, decision_boundary_rows
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_full_slate_uses_disjoint_sessions_and_requires_the_complete_action_set(self):
+        jobs = list(slate_schedule())
+        layouts = {split: {base + offset for _, _, base, label in jobs if label == split
+                          for offset in range(LAYOUTS_PER_SESSION)}
+                   for split in ("train", "validation", "test")}
+        self.assertEqual({key: len(value) for key, value in layouts.items()}, {"train": 32, "validation": 8, "test": 8})
+        self.assertEqual(len(set.union(*layouts.values())), 48)
+        broken = [{"layout_seed": 1, "branch_slot": index, "warmup_replayed": index > 0, "fixed_play": 0}
+                  for index in range(7)]
+        with self.assertRaisesRegex(ValueError, "Missing fixed play"):
+            summarize_slate(broken, 1)
+
+    def test_slate_probe_fits_only_training_labels(self):
+        features = np.array([[0.], [1.], [2.], [9.]])
+        target = np.arange(20).reshape(4, 5).astype(float)
+        train = np.array([True, True, False, False])
+        expected = ridge_predictions(features, target, train)
+        target[~train] += 1000
+        np.testing.assert_array_equal(ridge_predictions(features, target, train), expected)
+
     def test_decision_targets_skip_held_and_native_only_ticks(self):
         rows = {
             "reward": torch.tensor([[1., 2., 3., 4., 5.]]),

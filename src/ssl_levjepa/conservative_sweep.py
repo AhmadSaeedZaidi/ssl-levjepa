@@ -12,7 +12,7 @@ from .export_play import export
 from .play_fqe import FittedQ, FQE_GAMMA, FQE_ITERATIONS, FQE_RIDGE, MARGINS, evaluate
 from .play_learning import PlayValue
 from .train_entity import SEEDS
-from .train_play import ARMS, load, load_paired_supervision, run
+from .train_play import ARMS, BOOTSTRAP_MARGIN, load, load_paired_supervision, run
 
 
 ALPHAS = (0., .1, .3, 1.)
@@ -40,13 +40,16 @@ def publication(checkpoint, examples, folder):
     return report
 
 
-def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_skip=False, paired_supervision=None):
+def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_skip=False, paired_supervision=None,
+             hysteresis_bootstrap=False):
     if not 60 <= epochs <= 100:
         raise ValueError("The full Conservative TD-JEPA schedule is 60–100 epochs")
     if (decision_boundary or raw_skip) and (phase != "final" or decision_boundary and raw_skip):
         raise ValueError("Choose one ablation on the final fixed training corpus")
     if paired_supervision is not None and not raw_skip:
         raise ValueError("Paired supervision extends the matched raw-state plus frozen-encoder comparison")
+    if hysteresis_bootstrap and (not raw_skip or paired_supervision is not None):
+        raise ValueError("The hysteresis bootstrap ablation uses the raw-state comparison alone")
     metadata = json.loads((stage1 / "gate_17a.json").read_text(encoding="utf-8"))
     manifest_path = data / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -87,13 +90,14 @@ def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_s
             trained = (json.loads(summary.read_text(encoding="utf-8")) if summary.exists() else
                        run(data, folder, arm, seed, initializer, epochs=epochs, batch_size=256,
                            alpha_cql=alpha, splits=splits, resume=True, decision_boundary=decision_boundary,
-                           raw_skip=use_skip, paired_supervision=paired))
+                           raw_skip=use_skip, paired_supervision=paired, hysteresis_bootstrap=hysteresis_bootstrap))
             if (trained["manifest_sha256"] != checksum(manifest_path) or trained["checkpoint_sha256"] != checksum(checkpoint)
                     or trained["alpha_cql"] != alpha or trained["epochs"] != epochs or trained["arm"] != arm or trained["seed"] != seed
                     or trained["stage1_sha256"] != stage_hash
                     or trained.get("training_target") != ("next_free_choice" if decision_boundary else None)
                     or trained.get("representation") != ("raw_plus_frozen_entity" if use_skip else None)
-                    or trained.get("paired_supervision") != (paired["protocol"] if paired is not None else None)):
+                    or trained.get("paired_supervision") != (paired["protocol"] if paired is not None else None)
+                    or trained.get("bootstrap_margin") != (BOOTSTRAP_MARGIN if hysteresis_bootstrap else None)):
                 raise ValueError("Candidate checkpoint differs from the registered comparison")
             fqe_path = folder / "fqe.json"
             if fqe_path.exists():
@@ -127,6 +131,8 @@ def campaign(data, output, stage1, phase, epochs, decision_boundary=False, raw_s
         result["comparison"] = "raw_plus_frozen_entity_fixed_alpha"
     if paired is not None:
         result["comparison"] = "paired_replay_fixed_alpha"
+    if hysteresis_bootstrap:
+        result["comparison"] = "hysteresis_bootstrap_fixed_alpha"
     write_json(output / "results.json", result)
 
 
@@ -143,6 +149,8 @@ def main():
                            help="Use raw state plus frozen encoder features with fixed CQL alpha 0.1")
     parser.add_argument("--paired-supervision", type=Path,
                         help="Add training-only paired play advantages to the raw-state comparison")
+    parser.add_argument("--hysteresis-bootstrap", action="store_true",
+                        help="Use the fixed native-advantage margin on training bootstrap actions")
     campaign(**vars(parser.parse_args()))
 
 

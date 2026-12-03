@@ -24,6 +24,23 @@ from ssl_levjepa.train_play import batch, decision_boundary_rows, paired_advanta
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_hysteresis_bootstrap_uses_the_reference_below_the_margin(self):
+        learner = PlayLearner("raw_state", 11)
+        history = torch.zeros(1, 16, 3, 26)
+        valid = torch.ones(1, 3, dtype=torch.bool)
+        legal = torch.ones(1, 6, dtype=torch.bool)
+        estimate = learner.online(history, valid, legal)[0][0, 0]
+        online = torch.tensor([[.50, .55, .00, .00, .00, .00]])
+        target = torch.tensor([[.25, .90, .00, .00, .00, .00]])
+        arguments = (history, valid, legal, torch.tensor([0]), history, valid,
+                     torch.zeros(1), torch.ones(1), history, valid, legal)
+        with patch.object(learner.online, "forward", return_value=(online, None)):
+            with patch.object(learner.target, "forward", return_value=(target, None)):
+                _, greedy = learner.loss(*arguments)
+                _, gated = learner.loss(*arguments, torch.tensor([0]), bootstrap_margin=.075)
+        torch.testing.assert_close(greedy["td"], torch.nn.functional.smooth_l1_loss(estimate, target[0, 1]))
+        torch.testing.assert_close(gated["td"], torch.nn.functional.smooth_l1_loss(estimate, target[0, 0]))
+
     def test_decision_value_includes_native_prefix_and_terminal_rewards(self):
         legal = torch.tensor([[[True, False], [True, True], [True, False]],
                               [[True, False], [True, False], [True, False]]])
@@ -287,3 +304,5 @@ class ConservativePlayTest(unittest.TestCase):
                                  [False, False, True, False, False, False]])
         torch.testing.assert_close(features[2], expected)
         torch.testing.assert_close(features[-1], torch.vstack((expected[1:], legal[0, -1])))
+        reflected = batch(tensors, torch.arange(3), torch.ones(3, dtype=torch.bool), with_bootstrap_reference=True)
+        torch.testing.assert_close(reflected[-1], torch.tensor([3, 3, 0]))

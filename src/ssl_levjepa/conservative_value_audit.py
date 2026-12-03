@@ -13,9 +13,9 @@ from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, source_episodes, transitions
 from .play_evaluation import DIVISIONS, LIVE_ARMS
 from .play_fqe import FQE_GAMMA, FittedQ, context, model_values, policy_choices, prefix_support, shared_features
-from .play_learning import PlayValue
+from .play_learning import PlayValue, gated_play
 from .train_entity import SEEDS
-from .train_play import ARMS, N_STEP, batch, decision_boundary_rows, load
+from .train_play import ARMS, BOOTSTRAP_MARGIN, N_STEP, batch, decision_boundary_rows, load
 
 
 SECONDS = 15
@@ -256,18 +256,54 @@ def terminal_target_audit(run, output):
     write_json(output, record)
 
 
+@torch.inference_mode()
+def bootstrap_margin_audit(run, output):
+    """Count changed bootstrap choices on the fixed raw-state sweep."""
+    packed = run / "packed_round3"
+    sweep = run / "fit_raw_skip"
+    path = sweep / "results.json"
+    ledger = json.loads(path.read_text(encoding="utf-8"))
+    manifest_hash = checksum(packed / "manifest.json")
+    if ledger["manifest_sha256"] != manifest_hash:
+        raise ValueError("Fixed bootstrap reference sweep uses a different corpus")
+    torch.set_num_threads(2)
+    rows = load(packed, torch.device("cpu"))["validation"]
+    indexes = (rows["discount"].flatten() > 0).nonzero(as_tuple=True)[0]
+    members = {}
+    for arm, member in ledger["members"].items():
+        selected = member["selected"]
+        checkpoint = sweep / "candidates" / selected["candidate"] / "best.pt"
+        digest = checksum(checkpoint)
+        if digest != selected["checkpoint_sha256"]:
+            raise ValueError(f"Bootstrap reference model changed for {arm}")
+        model = PlayValue.from_checkpoint(torch.load(checkpoint, weights_only=True, map_location="cpu")).eval()
+        changed, free = 0, 0
+        for index in indexes.split(256):
+            *_, history, valid, legal, reference = batch(rows, index, None, with_bootstrap_reference=True)
+            q = model(history, valid, legal)[0]
+            choices = gated_play(q, legal, reference, BOOTSTRAP_MARGIN)
+            changed += int((choices != q.argmax(dim=-1)).sum())
+            free += int((legal.sum(dim=-1) > 1).sum())
+        members[arm] = {"checkpoint_sha256": digest, "changed": changed,
+                        "multiaction_bootstraps": free, "total_bootstraps": len(indexes)}
+    write_json(output, {"reference_sha256": checksum(path), "manifest_sha256": manifest_hash,
+                        "margin": BOOTSTRAP_MARGIN, "members": members})
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=3)
-    parser.add_argument("--decision-boundary", action="store_true")
-    parser.add_argument("--terminal-targets", action="store_true")
+    audits = parser.add_mutually_exclusive_group()
+    audits.add_argument("--decision-boundary", action="store_true")
+    audits.add_argument("--terminal-targets", action="store_true")
+    audits.add_argument("--bootstrap-margin", action="store_true")
     args = vars(parser.parse_args())
     if args.pop("terminal_targets"):
-        if args["decision_boundary"]:
-            parser.error("Terminal targets and the live decision-boundary audit are separate")
         terminal_target_audit(args["run"], args["output"])
+    elif args.pop("bootstrap_margin"):
+        bootstrap_margin_audit(args["run"], args["output"])
     else:
         audit(**args)
 

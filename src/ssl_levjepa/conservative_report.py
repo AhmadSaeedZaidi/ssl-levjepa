@@ -15,6 +15,7 @@ from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, running_intervals, source_episodes, switch_counts, transitions
 from .play_evaluation import ARMS, LIVE_ARMS
 from .train_entity import SEEDS
+from .train_play import BOOTSTRAP_MARGIN
 
 
 REPORT = "issue-17-conservative-play-selector"
@@ -410,7 +411,30 @@ def assemble(root, tracker_archive=None, prior_live=None):
                         or any(row.get(key) != reference.get(key) for key in ("representation", "training_target"))):
                     raise ValueError(f"Paired advantage input or TD regime changed for {arm}")
         paired["advantage_manifest"] = manifest
-    for result, path in ((boundary, decision_boundary_path), (raw_skip, raw_skip_path), (paired, paired_path)):
+    hysteresis_path = root / "fit_hysteresis_bootstrap/results.json"
+    hysteresis = (audit_fixed_alpha(hysteresis_path, raw_skip, "hysteresis_bootstrap_fixed_alpha")
+                  if hysteresis_path.exists() else None)
+    if hysteresis:
+        for arm, member in hysteresis["members"].items():
+            reference = raw_skip["members"][arm]["selected"]
+            if any(row["bootstrap_margin"] != BOOTSTRAP_MARGIN
+                   or any(row.get(key) != reference.get(key)
+                          for key in ("representation", "training_target", "paired_supervision"))
+                   for row in member["validation_sweep"]):
+                raise ValueError(f"Training changed beyond the bootstrap margin for {arm}")
+        mechanism_path = root / "bootstrap_margin_mechanism.json"
+        if mechanism_path.exists():
+            mechanism = read(mechanism_path)
+            if (mechanism["reference_sha256"] != checksum(raw_skip_path)
+                    or mechanism["manifest_sha256"] != hysteresis["manifest_sha256"]
+                    or mechanism["margin"] != BOOTSTRAP_MARGIN
+                    or set(mechanism["members"]) != set(raw_skip["members"])
+                    or any(row["checkpoint_sha256"] != raw_skip["members"][arm]["selected"]["checkpoint_sha256"]
+                           for arm, row in mechanism["members"].items())):
+                raise ValueError("Bootstrap mechanism audit refers to different reference checkpoints")
+            hysteresis["bootstrap_mechanism"] = mechanism
+    for result, path in ((boundary, decision_boundary_path), (raw_skip, raw_skip_path), (paired, paired_path),
+                         (hysteresis, hysteresis_path)):
         if result is None:
             continue
         attach_choice_audit(result, path, decision_support)
@@ -464,6 +488,7 @@ def assemble(root, tracker_archive=None, prior_live=None):
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "raw_skip_ablation": raw_skip,
             "paired_replay_ablation": paired,
+            "hysteresis_bootstrap_ablation": hysteresis,
             "fqe_live_audit": value_audit,
             "fqe_decision_audit": decision_audit,
             "common_terminal_audit": terminal,
@@ -688,6 +713,34 @@ def report(data):
             value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
             lines.append(f"| {arm} | {td:.5f} | {td - control['best_validation_td']:+.5f} | "
                          f"{fqe:.5f} | {fqe - control['fqe_initial_value']:+.5f} | {overrides} | {value} |")
+    hysteresis = data.get("hysteresis_bootstrap_ablation")
+    if hysteresis:
+        choices = hysteresis.get("choice_audit", {})
+        ordering = hysteresis.get("q_order_audit", {}).get("models", {})
+        hours = sum(member["selected"]["wall_seconds"] for member in hysteresis["members"].values()) / 3600
+        lines.extend(["", "## Hysteresis in the training bootstrap", "",
+                      "The bootstrap action used the logged active play as its reference and kept the existing "
+                      f"hysteresis rule with a fixed training margin of {BOOTSTRAP_MARGIN:.3f}. The value head "
+                      "still used the ordinary three-tick target horizon. The validation checkpoint loss and "
+                      f"deployment margin sweep stayed fixed. Training took {hours:.2f} hours on the RTX 3060.", "",
+                      f"The matched comparison **{status(hysteresis['pass'])}** the Gate 17B inequalities.", "",
+                      "| Arm | TD | TD change | FQE | FQE change | Validation overrides | Replay-order agreement |",
+                      "|---|---:|---:|---:|---:|---:|---:|"])
+        for arm, member in hysteresis["members"].items():
+            selected = member["selected"]
+            control = hysteresis["all_tick_fixed_alpha_controls"][arm]
+            td, fqe = selected["best_validation_td"], selected["fqe_initial_value"]
+            overrides = choices.get(arm, {}).get("overrides", "Unavailable")
+            agreement = ordering.get(arm, {}).get("direction_agreement")
+            value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
+            lines.append(f"| {arm} | {td:.5f} | {td - control['best_validation_td']:+.5f} | "
+                         f"{fqe:.5f} | {fqe - control['fqe_initial_value']:+.5f} | {overrides} | {value} |")
+        mechanism = hysteresis.get("bootstrap_mechanism")
+        if mechanism:
+            shares = [row["changed"] / row["multiaction_bootstraps"] for row in mechanism["members"].values()]
+            lines.extend(["", f"On the original fixed reference checkpoints, applying the training margin changed "
+                          f"{min(shares):.1%}–{max(shares):.1%} of the bootstrap actions with multiple legal "
+                          "choices in the held-out traces.", ""])
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]
@@ -1000,6 +1053,11 @@ def report(data):
         lines.extend(["Pack the matched training targets with `conservative_slate pack-advantages`. Then "
                       "repeat the raw-state sweep with `--paired-supervision` pointing to that data. "
                       "Save the result under `fit_paired_replay`.", ""])
+    if hysteresis:
+        lines.extend(["Repeat the raw-state sweep with `--hysteresis-bootstrap` and save it under "
+                      "`fit_hysteresis_bootstrap`.", ""])
+        lines.extend(["Use `conservative_value_audit --bootstrap-margin` to write "
+                      "`bootstrap_margin_mechanism.json` from the original raw-state comparison.", ""])
     if value_audit:
         lines.extend(["Run `conservative_value_audit --run … --output …` against the original artifacts to produce "
                       "`fqe_live_audit.json` in the run directory.", ""])

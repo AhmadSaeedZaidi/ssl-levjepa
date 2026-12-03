@@ -120,12 +120,15 @@ class PlayLearner(nn.Module):
             target.lerp_(source, 1 - momentum)
 
     def loss(self, history, valid, legal, action, immediate, immediate_valid, returns, discount, bootstrap,
-             bootstrap_valid, bootstrap_legal, *, alpha_cql=0., decision_mask=None):
+             bootstrap_valid, bootstrap_legal, bootstrap_reference=None, *, alpha_cql=0., decision_mask=None,
+             bootstrap_margin=None):
         entities, scene = self.online.encode(history, valid)
         q, next_latent = self.online.predict(scene, legal, history, valid)
         batch = torch.arange(action.shape[0], device=action.device)
         with torch.no_grad():
-            choices = self.online(bootstrap, bootstrap_valid, bootstrap_legal)[0].argmax(dim=-1)
+            next_values = self.online(bootstrap, bootstrap_valid, bootstrap_legal)[0]
+            choices = (next_values.argmax(dim=-1) if bootstrap_margin is None
+                       else gated_play(next_values, bootstrap_legal, bootstrap_reference, bootstrap_margin))
             target = self.target(bootstrap, bootstrap_valid, bootstrap_legal)[0][batch, choices]
             td = returns + discount * target
         if decision_mask is None:

@@ -22,6 +22,7 @@ GAMMA = .97
 N_STEP = 3
 ADVANTAGE_WEIGHT = .15
 ADVANTAGE_BATCH_INTERVAL = 16
+BOOTSTRAP_MARGIN = .075
 
 
 def pack(captures, output):
@@ -170,7 +171,7 @@ def load(root, device):
     return partitions
 
 
-def batch(rows, index, reflection):
+def batch(rows, index, reflection, *, with_bootstrap_reference=False):
     ticks = rows["action"].shape[1]
     episode, tick = index // ticks, index % ticks
     last = rows["bootstrap"][episode, tick]
@@ -195,12 +196,20 @@ def batch(rows, index, reflection):
         action = torch.where(reflection, mirror[action], action)
         legal = torch.where(reflection[:, None], legal[:, mirror], legal)
         last_legal = torch.where(reflection[:, None], last_legal[:, mirror], last_legal)
-    return (history, v[episode, tick], legal, action, immediate, v[episode, tick + 1],
-            rows["returns"][episode, tick], rows["discount"][episode, tick], bootstrap, v[episode, last], last_legal)
+    inputs = (history, v[episode, tick], legal, action, immediate, v[episode, tick + 1],
+              rows["returns"][episode, tick], rows["discount"][episode, tick], bootstrap, v[episode, last], last_legal)
+    if with_bootstrap_reference:
+        if "hold_before" not in rows:
+            raise ValueError("Bootstrap references require sticky play metadata")
+        reference = torch.where(last < ticks, last_play, 0)
+        if reflection is not None:
+            reference = torch.where(reflection, mirror[reference], reference)
+        return (*inputs, reference)
+    return inputs
 
 
 def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False,
-        decision_boundary=False, raw_skip=False, paired_supervision=None):
+        decision_boundary=False, raw_skip=False, paired_supervision=None, hysteresis_bootstrap=False):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
@@ -220,6 +229,10 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         protocol["representation"] = "raw_plus_frozen_entity"
     if paired_supervision is not None:
         protocol["paired_supervision"] = paired_supervision["protocol"]
+    if hysteresis_bootstrap:
+        if "hold_before" not in splits["train"]:
+            raise ValueError("A hysteresis-aware update requires the logged play state")
+        protocol["bootstrap_margin"] = BOOTSTRAP_MARGIN
     model = PlayLearner(arm, seed, stage1, raw_skip=raw_skip).to(device)
     encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
     ids = {id(parameter) for parameter in encoder}
@@ -249,6 +262,7 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         result = {}
         for split, rows in splits.items():
             training = split == "train"
+            use_hysteresis = training and hysteresis_bootstrap
             model.train(training)
             total = rows["action"].numel()
             indexes = torch.randperm(total, device=device) if training else torch.arange(total, device=device)
@@ -261,8 +275,9 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
                 for index, selected in enumerate(indexes.split(batch_size)):
                     mirror = torch.rand(len(selected), device=device) < .5 if training else None
                     mask = decision_mask[selected] if decision_mask is not None else None
-                    loss, terms = model.loss(*batch(rows, selected, mirror), alpha_cql=alpha_cql if training else 0.,
-                                             decision_mask=mask)
+                    inputs = batch(rows, selected, mirror, with_bootstrap_reference=use_hysteresis)
+                    loss, terms = model.loss(*inputs, alpha_cql=alpha_cql if training else 0., decision_mask=mask,
+                                             bootstrap_margin=BOOTSTRAP_MARGIN if use_hysteresis else None)
                     if training and paired_supervision is not None and index % ADVANTAGE_BATCH_INTERVAL == 0:
                         q = model.online(*paired_supervision["inputs"])[0]
                         auxiliary = paired_advantage_loss(q, paired_supervision["target"])

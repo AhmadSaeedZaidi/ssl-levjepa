@@ -36,6 +36,14 @@ class ConservativePlayTest(unittest.TestCase):
             results = compare_pairs(Path("unused"), division="DIV_B", layout=0, branch_play=3)
             self.assertTrue(all(row["exact_history"] and not row["same_roles"] for row in results))
             self.assertEqual(results[0]["first_plays"], [0, 3])
+            native_tick = {"legal_alternatives": True, "play": 0}
+            for episode in episodes:
+                episode["decisions"] = episode["decisions"] * 4 + [native_tick] * 12
+            self.assertEqual(len(compare_pairs(
+                Path("unused"), division="DIV_B", layout=0, branch_play=3, verify_release=True)), 5)
+            episodes[1]["decisions"][4] = {"legal_alternatives": True, "play": 3}
+            with self.assertRaisesRegex(ValueError, "did not take over"):
+                compare_pairs(Path("unused"), division="DIV_B", layout=0, branch_play=3, verify_release=True)
             episodes[1]["layout_seed"] = 42
             with self.assertRaisesRegex(ValueError, "registered layout"):
                 compare_pairs(Path("unused"), division="DIV_B", layout=0, branch_play=3)

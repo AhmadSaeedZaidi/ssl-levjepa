@@ -33,6 +33,7 @@ import java.util.SplittableRandom;
 public final class PlaySelectorRollout {
     private static final long TICK_NS = 10_000_000L;
     private static final int LEAD_IN_TICKS = 80;
+    private static final int REPLAY_BRANCH_TICKS = 4;
     private static final double EXPLORATION = .7;
     private record Prepared(long decision, boolean inverted, SupportFeatures.PlayHistory input, double prepareMs) { }
 
@@ -142,6 +143,7 @@ public final class PlaySelectorRollout {
                 var prepared = new java.util.concurrent.atomic.AtomicReference<Prepared>();
                 var rng = new SplittableRandom(identity ^ 0x36b1a5c7L);
                 var sticky = new StickyPlay();
+                var branchOpen = new java.util.concurrent.atomic.AtomicBoolean(branch);
                 int fixedEpisode = replayWarmup && !branch ? 0
                         : fixed == -2 ? (int) (identity % PlaySelector.Play.values().length) : fixed;
                 PlaySelector.configure(team, frame -> {
@@ -159,7 +161,8 @@ public final class PlaySelectorRollout {
                             sticky.start(choice, 3 + rng.nextInt(2));
                         }
                     }
-                    if (running && fixedEpisode >= 0) choice = fixedEpisode;
+                    if (running && fixedEpisode >= 0 && (!branch || branchOpen.get() && choices.size() < REPLAY_BRANCH_TICKS))
+                        choice = fixedEpisode;
                     if (running && fixedEpisode == -1) {
                         int size = PlaySelector.Play.values().length;
                         choice = rng.nextDouble() < EXPLORATION ? rng.nextInt(size) : 0;
@@ -204,7 +207,10 @@ public final class PlaySelectorRollout {
                             || !barrier.await(state.getSimTime())) throw new IllegalStateException("Simulation cadence or roster changed");
                     if (warmup != null) warmup.afterStep(state, tick);
                     SupportResetProbe.processSkills(skills, barrier);
-                    if (!barrier.frame(team).getGameState().isRunning()) sticky.reset();
+                    if (!barrier.frame(team).getGameState().isRunning()) {
+                        sticky.reset();
+                        if (tick > LEAD_IN_TICKS) branchOpen.set(false);
+                    }
                     if (tick % 5 == 0) frames.add(SupportResetProbe.kinematics(state));
                     if (warmup != null && tick == LEAD_IN_TICKS) {
                         preDecision.put("blue", PlayWarmupReplay.decisionState(barrier.frame(ETeamColor.BLUE)));

@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 
 from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK, fixed_schedule, live_schedule
-from .conservative_replay import CHECKS as REPLAY_CHECKS, PAIRS_PER_SESSION, schedule as replay_schedule
+from .conservative_replay import (CHECKS as REPLAY_CHECKS, FOLLOWUP_SECONDS, PAIRS_PER_SESSION,
+                                  schedule as replay_schedule, summarize_follow_up)
 from .conservative_sweep import ALPHAS, MARGINS
 from .experiment import checksum, write_json
 from .play_data import CONSERVATIVE_REWARD_WEIGHTS, running_intervals, source_episodes, switch_counts, transitions
@@ -143,10 +144,12 @@ def audit_fixed_decision_pairing(path, rows):
     return details
 
 
-def audit_warmup_replay(path):
+def audit_warmup_replay(path, follow_up=False):
     ledger = read(path)
     sessions = ledger["sessions"]
-    for (division, _, layout, play), session in zip(replay_schedule(), sessions, strict=True):
+    if follow_up and ledger["duration_s"] != FOLLOWUP_SECONDS:
+        raise ValueError("Play follow-up has an unexpected observation horizon")
+    for (division, _, layout, play), session in zip(replay_schedule(follow_up), sessions, strict=True):
         rows = session["comparisons"]
         if (len(rows) != PAIRS_PER_SESSION or not session["protocol_sha256"] or not session["trace_sha256"]
                 or any(row["division"] != division or row["layout_seed"] != layout + index
@@ -265,10 +268,23 @@ def assemble(root, tracker_archive=None, prior_live=None):
     timing_ablation_path = root / "early_timing_cached_ort/probe.json"
     timing_ablation = read(timing_ablation_path) if timing_ablation_path.exists() else None
     replay_path = root / "warmup_replay/qualification_cli/results.json"
+    follow_up_path = replay_path.parent.parent / "follow_up/results.json"
+    follow_up = audit_warmup_replay(follow_up_path, follow_up=True) if follow_up_path.exists() else None
+    if follow_up:
+        follow_up["paired_effects"] = summarize_follow_up(follow_up["sessions"])
+        audit_path = follow_up_path.with_name("q_order_audit.json")
+        if audit_path.exists():
+            audit = read(audit_path)
+            if (audit["results_sha256"] != checksum(follow_up_path) or set(audit["models"]) != learned
+                    or any(model["onnx_sha256"] != sweep["members"][arm]["export"]["model_sha256"]
+                           for arm, model in audit["models"].items())):
+                raise ValueError("Q ordering audit differs from the follow-up traces or original live models")
+            follow_up["q_order_audit"] = audit
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": audit_decision_support(root / "packed_round3", transitions),
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
+            "warmup_replay_follow_up": follow_up,
             "td_training_hours": sum(timings.values()) / 3600, "sweep": sweep, "fixed_validation": fixed,
             "early_timing_probe": early_timing, "ort_input_caching_ablation": timing_ablation, "expanded_stage1_td": expanded_td,
             "isolated_timing": timing, "live": live, "capture_provenance": capture_evidence,
@@ -487,6 +503,43 @@ def report(data):
             lines.extend([f"Across {len(pairs) * 2} two-second segments, the shot count was {shots} and the "
                           f"official goal count was {goals}. That horizon qualified replay parity. It provided "
                           "too few scoring events to use as a tactical-value target.", ""])
+    follow_up = data.get("warmup_replay_follow_up")
+    if follow_up:
+        results = follow_up["paired_effects"]
+        total = sum(len(session["comparisons"]) for session in follow_up["sessions"])
+        alternatives = results["effects"]["all_alternative_plays"]
+        outcomes = {side: {metric: sum(session["outcomes"][side][metric] for session in follow_up["sessions"])
+                           for metric in ("shots", "goals")} for side in ("native", "branch")}
+        lines.extend(["## Eight-second paired outcome pilot", "",
+                      f"On {total} new layout pairs, the intervention lasted up to four decision ticks and "
+                      "ended early at referee stoppage. Both branches used native choices for the remaining "
+                      "six seconds. Recorded decision-state checks passed on "
+                      f"{results['comparable_pairs']}/{total} pairs, and {results['non_native_exposures']} "
+                      "replay branches actually executed a non-native play.", "",
+                      "Differences are pooled across the five alternative plays. The intervals resample "
+                      "the two sessions within each arena and assigned play. All scheduled alternative-play pairs "
+                      "enter the estimates. The native-repeat contrasts are in the JSON.", "",
+                      "| Outcome | Branch minus native | 95% interval |", "|---|---:|---:|"])
+        for metric, effect in alternatives.items():
+            lo, hi = effect["ci95"]
+            lines.append(f"| {metric} | {effect['delta']:+.4f} | [{lo:+.4f}, {hi:+.4f}] |")
+        lines.extend(["", f"Across all pairs including native repeats, the original and replay branches recorded "
+                      f"{outcomes['native']['shots']} and {outcomes['branch']['shots']} shots and "
+                      f"{outcomes['native']['goals']} and {outcomes['branch']['goals']} official goals, respectively."])
+        ordering = follow_up.get("q_order_audit")
+        if ordering:
+            lines.extend(["", f"The original ONNX models also ranked native against the assigned alternative. "
+                          f"Of {len(ordering['outcomes'])} comparable alternative-play pairs, "
+                          f"{ordering['informative_pairs']} had an absolute undiscounted return difference above "
+                          f"{ordering['minimum_absolute_return_delta']:.2f}. The model agreement fractions below "
+                          "are descriptive because each action was executed once per layout.", "",
+                          "| Model family | Seed 11 | Seed 29 | Seed 47 |", "|---|---:|---:|---:|"])
+            for family in ARMS:
+                agreement = [ordering["models"][f"{family}_{seed}"]["direction_agreement"] for seed in SEEDS]
+                values = [f"{value:.1%}" if value is not None else "Unavailable" for value in agreement]
+                lines.append(f"| {family} | " + " | ".join(values) + " |")
+        lines.extend(["", "This outcome pilot measures short interventions. The learned policies and Gate 17B "
+                      "are evaluated in the conservative TD sweep above.", ""])
     lines.extend(["## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
@@ -499,6 +552,10 @@ def report(data):
         lines.extend(["For the recorded warm-up qualification, build with `play_rollout build --reproducible-warmup` "
                       "and run `conservative_replay` against that build. Put its output in "
                       "`warmup_replay/qualification_cli` under the run directory.", ""])
+    if follow_up:
+        lines.extend(["Use `conservative_replay --follow-up` for the longer observation schedule and save it "
+                      "under `warmup_replay/follow_up`. Use `--sweep` with the original final sweep to reproduce "
+                      "the Q ordering audit.", ""])
     return "\n".join(lines)
 
 

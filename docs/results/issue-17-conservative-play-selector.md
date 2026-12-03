@@ -137,8 +137,37 @@ Physics histories matched on 120/120 pairs. The tracked observations, roles, nat
 
 Across 240 two-second segments, the shot count was 1 and the official goal count was 0. That horizon qualified replay parity. It provided too few scoring events to use as a tactical-value target.
 
+## Eight-second paired outcome pilot
+
+On 120 new layout pairs, the intervention lasted up to four decision ticks and ended early at referee stoppage. Both branches used native choices for the remaining six seconds. Recorded decision-state checks passed on 120/120 pairs, and 100 replay branches actually executed a non-native play.
+
+Differences are pooled across the five alternative plays. The intervals resample the two sessions within each arena and assigned play. All scheduled alternative-play pairs enter the estimates. The native-repeat contrasts are in the JSON.
+
+| Outcome | Branch minus native | 95% interval |
+|---|---:|---:|
+| return | +0.1719 | [-0.0265, +0.3711] |
+| shots | -0.0100 | [-0.0600, +0.0400] |
+| goals | +0.0100 | [+0.0000, +0.0200] |
+| turnovers | -0.0500 | [-0.1600, +0.0600] |
+| same_possession_xg | -0.0006 | [-0.0023, +0.0012] |
+| possession_share | -0.0056 | [-0.0260, +0.0155] |
+
+Across all pairs including native repeats, the original and replay branches recorded 22 and 22 shots and 1 and 2 official goals, respectively.
+
+The original ONNX models also ranked native against the assigned alternative. Of 100 comparable alternative-play pairs, 89 had an absolute undiscounted return difference above 0.01. The model agreement fractions below are descriptive because each action was executed once per layout.
+
+| Model family | Seed 11 | Seed 29 | Seed 47 |
+|---|---:|---:|---:|
+| pretrained | 51.7% | 52.8% | 57.3% |
+| random_encoder | 48.3% | 47.2% | 44.9% |
+| raw_state | 57.3% | 50.6% | 48.3% |
+
+This outcome pilot measures short interventions. The learned policies and Gate 17B are evaluated in the conservative TD sweep above.
+
 ## Reproduction
 
 Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.
 
 For the recorded warm-up qualification, build with `play_rollout build --reproducible-warmup` and run `conservative_replay` against that build. Put its output in `warmup_replay/qualification_cli` under the run directory.
+
+Use `conservative_replay --follow-up` for the longer observation schedule and save it under `warmup_replay/follow_up`. Use `--sweep` with the original final sweep to reproduce the Q ordering audit.

@@ -27,9 +27,13 @@ REPEAT_THRESHOLDS = {"discounted_return": RETURN_TIE, "same_possession_xg": .001
                      "shots": 0, "goals": 0, "turnovers": 0}
 
 
-def schedule():
-    for division, size, base in (("DIV_B", 6, 710_000), ("DIV_A", 11, 711_000)):
-        for session, split in enumerate(SPLITS):
+def schedule(cohort="pilot"):
+    first_layout, splits = {
+        "pilot": (710_000, SPLITS),
+        "coverage": (720_000, ("train",) * 18 + ("validation",) * 6 + ("test",) * 6),
+    }[cohort]
+    for division, size, base in (("DIV_B", 6, first_layout), ("DIV_A", 11, first_layout + 1000)):
+        for session, split in enumerate(splits):
             yield division, size, base + session * LAYOUTS_PER_SESSION, split
 
 
@@ -71,14 +75,16 @@ def summarize_slate(episodes, layout):
     return {"layout_seed": layout, "outcomes": outcomes}, inputs
 
 
-def collect(output, classes, java, controller, port, workers, repeat_training=False):
+def collect(output, classes, java, controller, port, workers, repeat_training=False, cohort="pilot"):
+    if repeat_training and cohort != "pilot":
+        raise ValueError("Repeated training captures are registered only for the pilot cohort")
     output.mkdir(parents=True, exist_ok=True)
     build_hash, controller_hash = checksum(classes.parent / "build.json"), checksum(controller)
 
     def run(job):
         index, (division, size, base, split) = job
         folder = output / f"{division}_{split}_{base}"
-        first_episode = 714_000 if repeat_training else 712_000
+        first_episode = 730_000 if cohort == "coverage" else 714_000 if repeat_training else 712_000
         first = first_episode + index * 100
         episodes = LAYOUTS_PER_SESSION * REPLAY_SLATE_SIZE
         capture_with_retry(folder, classes, java, controller, port=port + index * 10, division=division,
@@ -111,13 +117,13 @@ def collect(output, classes, java, controller, port, workers, repeat_training=Fa
                 "trace_sha256": checksum(folder / "episodes.jsonl"), "protocol_sha256": checksum(protocol_path),
                 "selector_inputs_sha256": checksum(features)}
 
-    jobs = (job for job in schedule() if not repeat_training or job[-1] == "train")
+    jobs = (job for job in schedule(cohort) if not repeat_training or job[-1] == "train")
     with ThreadPoolExecutor(max_workers=workers) as pool:
         sessions = list(pool.map(run, enumerate(jobs)))
     write_json(output / "manifest.json", {
         "schema": "play-replay-slates-v1", "duration_s": SECONDS, "return_discount": GAMMA,
         "build_sha256": build_hash, "controller_sha256": controller_hash, "sessions": sessions,
-        "repeated_training": repeat_training,
+        "repeated_training": repeat_training, "cohort": cohort,
     })
 
 
@@ -128,7 +134,8 @@ def read_qualified_slates(root, *, splits=None):
             or manifest["return_discount"] != GAMMA):
         raise ValueError("Unknown full-slate dataset schema")
     qualified, seen = [], set()
-    jobs = (job for job in schedule() if not manifest.get("repeated_training") or job[-1] == "train")
+    cohort = manifest.get("cohort", "pilot")
+    jobs = (job for job in schedule(cohort) if not manifest.get("repeated_training") or job[-1] == "train")
     for (division, _, base, split), entry in zip(jobs, manifest["sessions"], strict=True):
         if entry["split"] != split or entry["division"] != division:
             raise ValueError("Full-slate dataset split changed")
@@ -160,7 +167,7 @@ def read_qualified_slates(root, *, splits=None):
     return qualified
 
 
-def ridge_predictions(features, target, train, supplement=None):
+def ridge_predictions(features, target, train, supplement=None, observed=None):
     def standardize(values):
         center = values[train].mean(axis=0)
         scale = values[train].std(axis=0).clip(min=1e-3)
@@ -169,6 +176,17 @@ def ridge_predictions(features, target, train, supplement=None):
     features = standardize(features)
     if supplement is not None:
         features = np.concatenate((features, np.sqrt(SUPPLEMENT_WEIGHT) * standardize(supplement)), axis=1)
+    if observed is not None:
+        scores = []
+        for column, mask in enumerate((observed & train[:, None]).T):
+            if not mask.any():
+                raise ValueError("Every alternative play needs at least one observed outcome")
+            basis = features[mask]
+            labels = target[mask, column]
+            mean = labels.mean()
+            dual = np.linalg.solve(basis @ basis.T + RIDGE * np.eye(len(basis)), labels - mean)
+            scores.append((features @ basis.T) @ dual + mean)
+        return np.column_stack(scores)
     labels = target[train]
     mean = labels.mean(axis=0)
     basis = features[train]
@@ -234,6 +252,102 @@ def probe(data, stage1, output):
                         "return_tie": RETURN_TIE, "qualified": [
                             {key: row[key] for key in ("layout_seed", "division", "split", "native_repeat_delta", "target")}
                             for row in rows], "models": models})
+
+
+def coverage_masks(train, actions, seed):
+    """Keep the training states fixed while thinning their available interventions."""
+    indices = np.flatnonzero(train)
+    rng = np.random.default_rng(seed)
+    selected = np.tile(rng.permutation(actions), (len(indices) + actions - 1) // actions)[:len(indices)]
+    rng.shuffle(selected)
+    sparse = np.zeros((len(train), actions), dtype=bool)
+    sparse[indices, selected] = True
+    broad = np.broadcast_to(train[:, None], sparse.shape)
+    return {"single_uniform": sparse, "full_slate": broad}
+
+
+def selected_return(predictions, target):
+    scores = np.pad(predictions, ((0, 0), (1, 0)))
+    outcomes = np.pad(target, ((0, 0), (1, 0)))
+    return outcomes[np.arange(len(scores)), scores.argmax(axis=1)]
+
+
+def coverage_interval(delta, rows, mask):
+    """Resample whole capture sessions within each arena on the same paired layouts."""
+    rng = np.random.default_rng(17)
+    total = np.zeros(2000)
+    count = np.zeros(2000)
+    for division in ("DIV_A", "DIV_B"):
+        groups = defaultdict(list)
+        for row, value, keep in zip(rows, delta, mask):
+            if keep and row["division"] == division:
+                groups[row["session"]].append(value)
+        selected = rng.integers(len(groups), size=(len(total), len(groups)))
+        total += np.asarray([sum(values) for values in groups.values()])[selected].sum(axis=1)
+        count += np.asarray([len(values) for values in groups.values()])[selected].sum(axis=1)
+    return {"mean": float(delta[mask].mean()), "session_bootstrap_95": np.quantile(total / count, [.025, .975]).tolist()}
+
+
+@torch.inference_mode()
+def coverage_probe(data, stage1, output):
+    """Measure label coverage with fixed starts, frozen features, and downstream capacity."""
+    torch.set_num_threads(2)
+    manifest = data / "manifest.json"
+    if json.loads(manifest.read_text(encoding="utf-8")).get("cohort") != "coverage":
+        raise ValueError("The coverage probe requires the independently collected coverage cohort")
+    rows = read_qualified_slates(data)
+    masks = {split: np.asarray([row["split"] == split for row in rows]) for split in sorted(set(SPLITS))}
+    for split, mask in masks.items():
+        for division in ("DIV_A", "DIV_B"):
+            sessions = {row["session"] for row, keep in zip(rows, mask) if keep and row["division"] == division}
+            if len(sessions) < 4:
+                raise ValueError(f"Too few qualified {division} {split} sessions")
+    train = masks["train"]
+    target = np.asarray([row["target"] for row in rows], dtype=float)
+    history = torch.from_numpy(np.stack([row["history"] for row in rows])).float()
+    valid = torch.from_numpy(np.stack([row["valid"] for row in rows]))
+    raw = pooled_play_state(history, valid).numpy().astype(float)
+    gate = json.loads((stage1 / "gate_17a.json").read_text(encoding="utf-8"))
+    if not gate["pass"]:
+        raise ValueError("The coverage probe requires qualified Stage-1 initializers")
+    runs = {}
+    for seed in SEEDS:
+        checkpoint = stage1 / f"seed_{seed}" / f"epoch_{gate['epochs']:03}.pt"
+        digest = checksum(checkpoint)
+        if digest != gate["seeds"][str(seed)]["checkpoint_sha256"]:
+            raise ValueError("Stage-1 initializer changed after qualification")
+        torch.manual_seed(seed)
+        encoder = PlayValue().backbone.eval()
+        random = encoder(history, valid)[1].numpy().astype(float)
+        load_stage1(encoder, checkpoint, seed)
+        pretrained = encoder(history, valid)[1].numpy().astype(float)
+        runs[str(seed)] = {"stage1_sha256": digest, "coverage": {}}
+        returns = {}
+        for name, observed in coverage_masks(train, target.shape[1], seed).items():
+            predictions = {"native": np.zeros_like(target)}
+            mean = np.where(observed, target, 0.).sum(axis=0) / observed.sum(axis=0)
+            predictions["play_mean"] = np.broadcast_to(mean, target.shape)
+            for model, features in (("raw_state", raw), ("random_encoder", random), ("pretrained", pretrained)):
+                predictions[model] = ridge_predictions(features, target, train, observed=observed)
+            returns[name] = {model: selected_return(values, target) for model, values in predictions.items()}
+            runs[str(seed)]["coverage"][name] = {
+                "observed_layouts_by_play": observed.sum(axis=0).tolist(),
+                "models": {model: {"metrics": {split: probe_metrics(values[mask], target[mask])
+                                              for split, mask in masks.items()},
+                                  "predictions": values.tolist()} for model, values in predictions.items()},
+            }
+        broad, sparse = returns["full_slate"], returns["single_uniform"]
+        contrasts = {f"full_minus_single_{model}": broad[model] - sparse[model] for model in broad}
+        contrasts.update({f"full_pretrained_minus_{model}": broad["pretrained"] - broad[model]
+                          for model in ("native", "play_mean", "raw_state", "random_encoder")})
+        runs[str(seed)]["paired_selected_return"] = {
+            comparison: {split: coverage_interval(delta, rows, masks[split]) for split in ("validation", "test")}
+            for comparison, delta in contrasts.items()
+        }
+    write_json(output, {"manifest_sha256": checksum(manifest), "ridge": RIDGE, "runs": runs,
+                        "plays": list(PLAYS[1:]), "layouts": [
+                            {key: row[key] for key in ("layout_seed", "division", "split", "session", "target",
+                                                      "native_repeat_delta")} for row in rows]})
 
 
 @torch.inference_mode()
@@ -400,9 +514,10 @@ def main():
         collector.add_argument(f"--{name}", type=Path, required=True)
     collector.add_argument("--port", type=int, default=25_500)
     collector.add_argument("--workers", type=int, default=3)
+    collector.add_argument("--cohort", choices=("pilot", "coverage"), default="pilot")
     collector.add_argument("--repeat-training", action="store_true",
                            help="Run the registered training layouts again in fresh processes with new episode IDs")
-    for name in ("probe", "supplement-probe"):
+    for name in ("probe", "supplement-probe", "coverage-probe"):
         probes = commands.add_parser(name)
         for arg in ("data", "stage1", "output"):
             probes.add_argument(f"--{arg}", type=Path, required=True)
@@ -414,7 +529,7 @@ def main():
         advantages.add_argument(f"--{arg}", type=Path, required=True)
     args = vars(parser.parse_args())
     command = args.pop("command")
-    {"collect": collect, "probe": probe, "supplement-probe": supplement_probe,
+    {"collect": collect, "probe": probe, "supplement-probe": supplement_probe, "coverage-probe": coverage_probe,
      "measure-repeatability": measure_repeatability, "pack-advantages": pack_advantages}[command](**args)
 
 

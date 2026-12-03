@@ -10,7 +10,7 @@ import torch
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
-from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, outcome_rank_credit, ridge_predictions,
+from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, coverage_masks, outcome_rank_credit, ridge_predictions,
                                             schedule as slate_schedule, summarize_slate)
 from ssl_levjepa.conservative_value_audit import boundary_validation_value, first_horizon
 from ssl_levjepa.experiment import write_json
@@ -24,6 +24,31 @@ from ssl_levjepa.train_play import batch, decision_boundary_rows, paired_advanta
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_coverage_cohort_and_probe_exclude_pilot_and_unobserved_labels(self):
+        jobs = list(slate_schedule("coverage"))
+        self.assertEqual(len(jobs), 60)
+        pilot = {base + offset for _, _, base, _ in slate_schedule() for offset in range(LAYOUTS_PER_SESSION)}
+        coverage = {base + offset for _, _, base, _ in jobs for offset in range(LAYOUTS_PER_SESSION)}
+        self.assertEqual(len(coverage), 240)
+        self.assertTrue(pilot.isdisjoint(coverage))
+        for division in ("DIV_A", "DIV_B"):
+            splits = [split for arena, _, _, split in jobs if arena == division]
+            self.assertEqual([splits.count(split) for split in ("train", "validation", "test")], [18, 6, 6])
+
+        train = np.arange(13) < 10
+        masks = coverage_masks(train, 5, 11)
+        sparse, broad = masks["single_uniform"], masks["full_slate"]
+        np.testing.assert_array_equal(sparse.sum(axis=1), train.astype(int))
+        np.testing.assert_array_equal(sparse.sum(axis=0), np.full(5, 2))
+        np.testing.assert_array_equal(broad.sum(axis=1), 5 * train)
+        features = np.random.default_rng(21).normal(size=(13, 4))
+        target = np.random.default_rng(22).normal(size=(13, 5))
+        prediction = ridge_predictions(features, target, train, observed=sparse)
+        np.testing.assert_array_equal(ridge_predictions(features, np.where(sparse, target, 100), train,
+                                                        observed=sparse), prediction)
+        np.testing.assert_allclose(ridge_predictions(features, target, train, observed=broad),
+                                   ridge_predictions(features, target, train))
+
     def test_hysteresis_bootstrap_uses_the_reference_below_the_margin(self):
         learner = PlayLearner("raw_state", 11)
         history = torch.zeros(1, 16, 3, 26)

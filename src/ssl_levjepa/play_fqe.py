@@ -52,19 +52,14 @@ class FittedQ:
     def __init__(self, train, validation):
         train_x, validation_x = (shared_features(rows) for rows in (train, validation))
         flatten = train_x[:, :-1].flatten(0, 1)
-        scale = flatten.std(0, unbiased=False).clamp_min(.001)
-        mean = flatten.mean(0)
+        self.scale = flatten.std(0, unbiased=False).clamp_min(.001)
+        self.mean = flatten.mean(0)
         random = torch.Generator(device=train_x.device).manual_seed(1717)
         dim = train_x.shape[-1]
-        weight = torch.randn((dim, 64), generator=random, device=train_x.device) / dim ** .5
-        phase = 2 * torch.pi * torch.rand(64, generator=random, device=train_x.device)
-
-        def transform(values):
-            z = ((values - mean) / scale).clamp(-8., 8.)
-            return torch.cat((torch.ones_like(z[..., :1]), z, (z @ weight + phase).cos()), dim=-1)
-
-        train_x = transform(train_x)
-        self.validation_x = transform(validation_x)
+        self.weight = torch.randn((dim, 64), generator=random, device=train_x.device) / dim ** .5
+        self.phase = 2 * torch.pi * torch.rand(64, generator=random, device=train_x.device)
+        train_x = self.transform(train_x)
+        self.validation_x = self.transform(validation_x)
         self.reward = train["reward"]
         self.discount = FQE_GAMMA * (~train["done"]).float()
         self.next_x = train_x[:, 1:]
@@ -81,8 +76,12 @@ class FittedQ:
             self.groups.append((selected, features.T.contiguous(), torch.linalg.cholesky(gram)))
             self.action_counts.append(count)
 
+    def transform(self, values):
+        z = ((values - self.mean) / self.scale).clamp(-8., 8.)
+        return torch.cat((torch.ones_like(z[..., :1]), z, (z @ self.weight + self.phase).cos()), dim=-1)
+
     @torch.inference_mode()
-    def estimate(self, choices_train, choices_validation):
+    def fit_weights(self, choices_train):
         choice = choices_train[:, 1:, None]
         target = self.reward
         for _ in range(FQE_ITERATIONS):
@@ -90,6 +89,11 @@ class FittedQ:
                                  for selected, features, gram in self.groups], dim=-1)
             next_values = (self.next_x @ weights).gather(-1, choice).squeeze(-1)
             target = self.reward + self.discount * next_values
+        return weights
+
+    @torch.inference_mode()
+    def estimate(self, choices_train, choices_validation):
+        weights = self.fit_weights(choices_train)
         start = (self.validation_x[:, 0] @ weights).gather(-1, choices_validation[:, :1]).squeeze(-1)
         if not torch.isfinite(start).all():
             raise RuntimeError("Fitted Q produced nonfinite held-out values")

@@ -426,10 +426,19 @@ def assemble(root, tracker_archive=None, prior_live=None):
     slates = root / "complete_slates"
     full_slates = (audit_full_slates(slates, stage1["expanded_corpus"])
                    if (slates / "manifest.json").exists() else None)
+    value_audit_path = root / "fqe_live_audit.json"
+    value_audit = read(value_audit_path) if value_audit_path.exists() else None
+    if value_audit:
+        if (value_audit["live_results_sha256"] != checksum(root / "live/results.json")
+                or value_audit["sweep_sha256"] != checksum(root / "fit_round3/results.json")
+                or set(value_audit["metrics"]) != set(LIVE_ARMS)
+                or sum(len(session["results"]) for session in value_audit["sessions"]) != live["episodes"]):
+            raise ValueError("The value audit must use the original sweep and every registered live rollout")
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "raw_skip_ablation": raw_skip,
             "paired_replay_ablation": paired,
+            "fqe_live_audit": value_audit,
             "full_slate_pilot": full_slates,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
@@ -727,6 +736,22 @@ def report(data):
                   f"maximum of {max(worst_robots):.3f} m across layouts. The fixed-play cohort supports "
                   "a comparison over matched reset layouts. Ranking alternative plays from one decision "
                   "state requires a replay that also reproduces the predecision state.", ""])
+    value_audit = data.get("fqe_live_audit")
+    if value_audit:
+        lines.extend(["## Fitted Q estimates and live returns", "",
+                      f"The value audit used the first {value_audit['duration_s']} seconds of each original "
+                      f"live segment and discount {value_audit['discount']:.2f}. The fitted evaluator used only "
+                      "the original training data. For each learned model, the audit reproduced the original "
+                      "validation estimate before evaluating the actual live starting observation. "
+                      "The fitted evaluator still uses logged hold histories in its training transitions.", "",
+                      "| Arm | FQE at live start | Realized live return | 95% interval on realized return |",
+                      "|---|---:|---:|---:|"])
+        for arm, values in value_audit["metrics"].items():
+            fitted, realized = values["fqe_at_live_start"], values["return"]
+            lo, hi = realized["ci95"]
+            lines.append(f"| {arm} | {fitted['mean']:+.3f} | {realized['mean']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
+        lines.extend(["", "The uncertainty intervals resample paired live sessions. They describe rollout "
+                      "variation. The Gate 17B comparison still uses the registered held-out validation estimates.", ""])
     replay = data.get("warmup_replay_qualification")
     if replay:
         pairs = [row for session in replay["sessions"] for row in session["comparisons"]]
@@ -878,6 +903,9 @@ def report(data):
         lines.extend(["Pack the matched training targets with `conservative_slate pack-advantages`. Then "
                       "repeat the raw-state sweep with `--paired-supervision` pointing to that data. "
                       "Save the result under `fit_paired_replay`.", ""])
+    if value_audit:
+        lines.extend(["Run `conservative_value_audit --run … --output …` against the original artifacts to produce "
+                      "`fqe_live_audit.json` in the run directory.", ""])
     if slate and slate.get("repeatability"):
         lines.extend(["Use `conservative_slate collect --repeat-training` to capture the same training layouts "
                       "in a new directory. Run `conservative_slate measure-repeatability` with both datasets.", ""])

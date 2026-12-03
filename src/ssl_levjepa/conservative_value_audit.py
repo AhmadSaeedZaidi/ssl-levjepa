@@ -1,0 +1,144 @@
+"""Compare fixed fitted-Q predictions with realized returns on the registered live starts."""
+from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from .conservative_live import BLOCKS_PER_ARENA, SEGMENTS_PER_BLOCK
+from .experiment import checksum, write_json
+from .play_data import CONSERVATIVE_REWARD_WEIGHTS, source_episodes, transitions
+from .play_evaluation import DIVISIONS, LIVE_ARMS
+from .play_fqe import FQE_GAMMA, FittedQ, context, model_values, policy_choices, shared_features
+from .play_learning import PlayValue
+from .train_play import load
+
+
+SECONDS = 15
+
+
+def first_horizon(episode):
+    end = episode["decisions"][SECONDS * 2]["timestamp_ns"]
+    return {**episode, "duration_s": SECONDS, "decisions": episode["decisions"][:SECONDS * 2],
+            **{key: [row for row in episode[key] if row["timestamp_ns"] < end]
+               for key in ("frames", "outcome_ticks_100hz", "offense_observations")}}
+
+
+def read_session(directory, task):
+    capture = directory / task["name"]
+    protocol = json.loads((capture / "protocol.json").read_text(encoding="utf-8"))
+    output, initial_states = [], []
+    for episode in source_episodes(capture):
+        data, _ = transitions(first_horizon(episode), reward_weights=CONSERVATIVE_REWARD_WEIGHTS)
+        reward = float((data["reward"] * FQE_GAMMA ** np.arange(SECONDS * 2)).sum())
+        output.append({"episode_id": episode["episode_id"], "layout_seed": episode["layout_seed"],
+                       "return": reward, "delivered_play": int(data["action"][0])})
+        initial_states.append({key: data[key][0] for key in ("history", "valid", "legal")})
+    if ([row["episode_id"] for row in output] != list(range(task["first"], task["first"] + task["episodes"]))
+            or [row["layout_seed"] for row in output] != list(range(task["layout_first"], task["layout_first"] + task["episodes"]))):
+        raise ValueError(f"Live episode ledger changed in {task['name']}")
+    return ({**task, "onnx_sha256": protocol["onnx_sha256"], "results": output}, initial_states)
+
+
+def summarize(sessions):
+    groups = {(division, block): {} for division, _ in DIVISIONS for block in range(BLOCKS_PER_ARENA)}
+    fields = ("return", "fqe_at_live_start")
+    for row in sessions:
+        group = groups[row["division"], row["block"]]
+        if row["policy"] in group:
+            raise ValueError("Duplicate live arm in fitted-Q audit")
+        group[row["policy"]] = [float(np.mean([item[field] for item in row["results"]])) for field in fields]
+    if any(set(group) != set(LIVE_ARMS) for group in groups.values()):
+        raise ValueError("The fitted-Q audit requires every original live arm")
+    values = np.asarray([[group[arm] for arm in LIVE_ARMS] for group in groups.values()])
+    values = values.reshape(len(DIVISIONS), -1, len(LIVE_ARMS), len(fields))
+    rng = np.random.default_rng(171512)
+    draws = np.stack([arena[rng.integers(len(arena), size=(8_000, len(arena)))].mean(1)
+                      for arena in values]).mean(0)
+    point = values.mean((0, 1))
+    report = {}
+    for index, arm in enumerate(LIVE_ARMS):
+        lo, hi = np.quantile(draws[:, index], [.025, .975], axis=0)
+        report[arm] = {field: {"mean": float(point[index, k]), "ci95": [float(lo[k]), float(hi[k])]}
+                       for k, field in enumerate(fields)}
+    return report
+
+
+@torch.inference_mode()
+def audit(run, output, workers):
+    live_path = run / "live/results.json"
+    sweep_path = run / "fit_round3/results.json"
+    packed = run / "packed_round3"
+    live = json.loads(live_path.read_text(encoding="utf-8"))
+    sweep = json.loads(sweep_path.read_text(encoding="utf-8"))
+    if (checksum(packed / "manifest.json") != sweep["manifest_sha256"]
+            or sweep["fqe"]["step_discount"] != FQE_GAMMA
+            or live["matched_segments_per_arm"] != len(DIVISIONS) * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK):
+        raise ValueError("The archived rollout budget or fitted-Q training protocol differs")
+    tasks = [{key: row[key] for key in ("name", "policy", "division", "block", "episodes", "first", "layout_first")}
+             for row in live["sessions"]]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        observations = list(pool.map(lambda task: read_session(live_path.parent, task), tasks))
+    torch.set_num_threads(2)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    packed_splits = load(packed, device)
+    training, validation = packed_splits["train"], packed_splits["validation"]
+    nuisance = FittedQ(training, validation)
+    train_policy_inputs = (training["legal"], *context(training))
+    validation_policy_inputs = (validation["legal"], *context(validation))
+    validation_estimates = {}
+    for arm in LIVE_ARMS:
+        records = [(row, inputs) for row, inputs in observations if row["policy"] == arm]
+        samples = [state for _, inputs in records for state in inputs]
+        live_rows = {key: torch.as_tensor(np.stack([row[key] for row in samples]), device=device).unsqueeze(1)
+                     for key in ("history", "valid", "legal")}
+        live_rows["previous_play"] = live_rows["hold_before"] = torch.zeros((len(samples), 0), dtype=torch.long, device=device)
+        live_actions = torch.zeros(len(samples), dtype=torch.long, device=device)
+        if arm in sweep["members"]:
+            member = sweep["members"][arm]
+            if any(row["onnx_sha256"] != member["export"]["model_sha256"] for row, _ in records):
+                raise ValueError(f"The live campaign used a different graph for {arm}")
+            selected = member["selected"]
+            checkpoint = sweep_path.parent / "candidates" / selected["candidate"] / "best.pt"
+            if checksum(checkpoint) != selected["checkpoint_sha256"]:
+                raise ValueError(f"The fitted-Q model changed for {arm}")
+            model = PlayValue.from_checkpoint(torch.load(checkpoint, weights_only=True, map_location="cpu")).eval().to(device)
+            def choose(rows, policy_inputs):
+                return policy_choices(model_values(rows, model), *policy_inputs, selected["margin"])
+            train_choices = choose(training, train_policy_inputs)
+            val_choices = choose(validation, validation_policy_inputs)
+            live_actions = choose(live_rows, (live_rows["legal"], *context(live_rows))).squeeze(1)
+            validation_estimates[arm] = selected["fqe_initial_value"]
+        else:
+            train_choices = torch.zeros_like(training["legal"][..., 0], dtype=torch.long)
+            val_choices = None
+        weights = nuisance.fit_weights(train_choices)
+        if val_choices is not None:
+            registered = (nuisance.validation_x[:, 0] @ weights).gather(-1, val_choices[:, :1]).mean().item()
+            if abs(registered - validation_estimates[arm]) > 1e-6:
+                raise ValueError(f"Cannot reproduce held-out fitted-Q prediction for {arm}")
+        fitted = nuisance.transform(shared_features(live_rows)[:, 0]) @ weights
+        predicted = fitted.gather(-1, live_actions[:, None]).flatten().tolist()
+        telemetry = (item for row, _ in records for item in row["results"])
+        for item, action, initial in zip(telemetry, live_actions.tolist(), predicted, strict=True):
+            item.update(expected_first_play=action, fqe_at_live_start=initial)
+        print(f"Verified {arm} on {len(samples)} original live starts", flush=True)
+    sessions = [row for row, _ in observations]
+    write_json(output, {"live_results_sha256": checksum(live_path), "sweep_sha256": checksum(sweep_path),
+                        "duration_s": SECONDS, "discount": FQE_GAMMA,
+                        "original_validation_estimates": validation_estimates,
+                        "sessions": sessions, "metrics": summarize(sessions)})
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--workers", type=int, default=3)
+    audit(**vars(parser.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

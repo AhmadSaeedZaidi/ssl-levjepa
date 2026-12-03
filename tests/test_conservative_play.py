@@ -11,6 +11,7 @@ from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
 from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, outcome_rank_credit, ridge_predictions,
                                             schedule as slate_schedule, summarize_slate)
+from ssl_levjepa.conservative_value_audit import first_horizon
 from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
@@ -22,6 +23,17 @@ from ssl_levjepa.train_play import batch, decision_boundary_rows, paired_advanta
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_live_fqe_audit_uses_only_events_before_the_horizon(self):
+        events = [{"timestamp_ns": time} for time in (29, 30, 31)]
+        episode = {"duration_s": 20, "decisions": [{"timestamp_ns": i} for i in range(40)],
+                   **{key: events for key in ("frames", "outcome_ticks_100hz", "offense_observations")}}
+        cut = first_horizon(episode)
+        self.assertEqual(cut["duration_s"], 15)
+        self.assertEqual(len(cut["decisions"]), 30)
+        for key in ("frames", "outcome_ticks_100hz", "offense_observations"):
+            self.assertEqual(cut[key], events[:1])
+        self.assertEqual(len(episode["decisions"]), 40)
+
     def test_paired_supervision_uses_native_relative_values(self):
         q = torch.tensor([[2., 1., 3., 4., 5., 6.]])
         advantage = torch.tensor([[-1., 1., 2., 3., 4.]])

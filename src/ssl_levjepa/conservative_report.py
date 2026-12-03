@@ -466,9 +466,11 @@ def report(data):
         spans = [int(ticks) for row in support.values() for ticks, count in row["train"]["choice_spans"].items()
                  for _ in range(count)]
         median, p95 = np.quantile(spans, [.5, .95]) * .5
+        hours = sum(member["selected"]["wall_seconds"] for member in boundary["members"].values()) / 3600
         lines.extend(["", "## Decision-boundary TD ablation", "",
                       "All nine arms used a fixed CQL weight of 0.1 for 80 epochs. The pretrained arms used the "
-                      "expanded encoder checkpoints. Training accrued rewards until the next tick with a free "
+                      f"expanded encoder checkpoints. Training took {hours:.2f} hours on the RTX 3060. Training "
+                      "accrued rewards until the next tick with a free "
                       "choice or the end of the segment and applied TD and CQL only at free choices. "
                       f"The reward spans had a median of {median:.1f} seconds and a p95 of {p95:.1f} seconds. "
                       "The latent objective still used the full trajectories. Checkpoint selection and FQE used "
@@ -651,6 +653,9 @@ def report(data):
         lines.extend(["Use `conservative_replay --follow-up` for the longer observation schedule and save it "
                       "under `warmup_replay/follow_up`. Use `--sweep` with the original final sweep to reproduce "
                       "the Q ordering audit.", ""])
+    if boundary:
+        lines.extend(["Use `conservative_sweep --phase final --epochs 80 --decision-boundary` with the expanded "
+                      "Stage-1 checkpoints and packed Round-3 corpus. Save the run under `fit_decision_boundary`.", ""])
     return "\n".join(lines)
 
 

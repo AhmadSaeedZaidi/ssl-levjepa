@@ -80,6 +80,40 @@ The expanded Stage-1 checkpoints **failed** Gate 17B in a separate TD sweep on t
 | 29 | 0.04398 | 0.04538 | -0.11632 | -0.12420 |
 | 47 | 0.04386 | 0.04681 | -0.00648 | -0.11701 |
 
+## Decision-boundary TD ablation
+
+All nine arms used a fixed CQL weight of 0.1 for 80 epochs. The pretrained arms used the expanded encoder checkpoints. Training took 1.17 hours on the RTX 3060. Training accrued rewards until the next tick with a free choice or the end of the segment and applied TD and CQL only at free choices. The reward spans had a median of 1.5 seconds and a p95 of 6.0 seconds. The latent objective still used the full trajectories. Checkpoint selection and FQE used the original validation targets and held-out sessions.
+
+The matched decision-boundary comparison **failed** the Gate 17B inequalities. The live evaluation uses the original sweep.
+
+| Arm | All-tick TD | Decision-boundary TD | All-tick FQE | Decision-boundary FQE |
+|---|---:|---:|---:|---:|
+| pretrained_11 | 0.04450 | 0.04722 | -0.11699 | -0.12420 |
+| random_encoder_11 | 0.04343 | 0.04409 | -0.06760 | -0.12420 |
+| raw_state_11 | 0.04285 | 0.04418 | -0.10226 | -0.12420 |
+| pretrained_29 | 0.04538 | 0.04848 | -0.12420 | -0.12420 |
+| random_encoder_29 | 0.04387 | 0.04463 | -0.04788 | -0.07641 |
+| raw_state_29 | 0.04199 | 0.04284 | -0.11265 | -0.11636 |
+| pretrained_47 | 0.04681 | 0.05349 | -0.11701 | -0.12420 |
+| random_encoder_47 | 0.04307 | 0.04390 | -0.03636 | -0.07063 |
+| raw_state_47 | 0.04231 | 0.04346 | -0.03050 | 0.02838 |
+
+The table counts changes from the legal active or native reference at the selected margin across 1,836 free validation choices.
+
+| Model family | Seed 11 | Seed 29 | Seed 47 |
+|---|---:|---:|---:|
+| pretrained | 0 | 0 | 0 |
+| random_encoder | 0 | 1463 | 850 |
+| raw_state | 0 | 42 | 1064 |
+
+On the same 89 informative pairs from the eight-second outcome pilot, the fraction of predicted Q differences with the same direction as the realized return difference was:
+
+| Model family | Seed 11 | Seed 29 | Seed 47 |
+|---|---:|---:|---:|
+| pretrained | 43.8% | 48.3% | 44.9% |
+| random_encoder | 47.2% | 50.6% | 46.1% |
+| raw_state | 47.2% | 51.7% | 48.3% |
+
 In the preliminary 11v11 timing trial, p99 was 3.23 ms with the existing scorer and 3.68 ms with reused ONNX input buffers. The same graph and layout seeds were used in both runs while the GPU sweep continued. The formal trial uses the existing scorer.
 
 
@@ -171,3 +205,5 @@ Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_pla
 For the recorded warm-up qualification, build with `play_rollout build --reproducible-warmup` and run `conservative_replay` against that build. Put its output in `warmup_replay/qualification_cli` under the run directory.
 
 Use `conservative_replay --follow-up` for the longer observation schedule and save it under `warmup_replay/follow_up`. Use `--sweep` with the original final sweep to reproduce the Q ordering audit.
+
+Use `conservative_sweep --phase final --epochs 80 --decision-boundary` with the expanded Stage-1 checkpoints and packed Round-3 corpus. Save the run under `fit_decision_boundary`.

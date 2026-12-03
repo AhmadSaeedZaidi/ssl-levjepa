@@ -34,7 +34,9 @@ def shared_features(rows):
     pooled = torch.cat([pooled_play_state(h, mask) for h, mask in zip(
         history.flatten(0, 1).split(512), valid.flatten(0, 1).split(512), strict=True)]).reshape(n, ticks, -1)
     previous, held = context(rows)
-    time = torch.linspace(1., 0., ticks, device=history.device).expand(n, -1)
+    time = rows.get("time_remaining")
+    if time is None:
+        time = torch.linspace(1., 0., ticks, device=history.device).expand(n, -1)
     return torch.cat((pooled, F.one_hot(previous, len(PLAYS)).float(), held[..., None].float() / 3., time[..., None]), dim=-1)
 
 
@@ -49,7 +51,7 @@ def model_values(rows, model):
 class FittedQ:
     """A shared regularized linear evaluator with fixed Fourier features and per-play heads."""
     @torch.inference_mode()
-    def __init__(self, train, validation):
+    def __init__(self, train, validation, *, decision_targets=None):
         train_x, validation_x = (shared_features(rows) for rows in (train, validation))
         flatten = train_x[:, :-1].flatten(0, 1)
         self.scale = flatten.std(0, unbiased=False).clamp_min(.001)
@@ -60,14 +62,24 @@ class FittedQ:
         self.phase = 2 * torch.pi * torch.rand(64, generator=random, device=train_x.device)
         train_x = self.transform(train_x)
         self.validation_x = self.transform(validation_x)
-        self.reward = train["reward"]
-        self.discount = FQE_GAMMA * (~train["done"]).float()
-        self.next_x = train_x[:, 1:]
-        design = train_x[:, :-1]
+        self.next_indices = None
+        if decision_targets is None:
+            self.reward = train["reward"]
+            self.discount = FQE_GAMMA * (~train["done"]).float()
+            self.next_x = train_x[:, 1:]
+            design = train_x[:, :-1]
+            actions = train["action"]
+        else:
+            episode, tick = decision_targets["decision_mask"].nonzero(as_tuple=True)
+            self.next_indices = (episode, decision_targets["bootstrap"][episode, tick])
+            self.reward = decision_targets["returns"][episode, tick]
+            self.discount = decision_targets["discount"][episode, tick]
+            self.next_x = train_x[self.next_indices]
+            design, actions = train_x[episode, tick], train["action"][episode, tick]
         self.groups = []
         self.action_counts = []
         for action in range(len(PLAYS)):
-            selected = train["action"] == action
+            selected = actions == action
             features = design[selected]
             count = len(features)
             if not count:
@@ -82,7 +94,8 @@ class FittedQ:
 
     @torch.inference_mode()
     def fit_weights(self, choices_train):
-        choice = choices_train[:, 1:, None]
+        choice = choices_train[:, 1:] if self.next_indices is None else choices_train[self.next_indices]
+        choice = choice.unsqueeze(-1)
         target = self.reward
         for _ in range(FQE_ITERATIONS):
             weights = torch.cat([torch.cholesky_solve((features @ target[selected])[:, None], gram)

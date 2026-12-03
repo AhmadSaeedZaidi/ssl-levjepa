@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -11,7 +12,7 @@ from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
 from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, outcome_rank_credit, ridge_predictions,
                                             schedule as slate_schedule, summarize_slate)
-from ssl_levjepa.conservative_value_audit import first_horizon
+from ssl_levjepa.conservative_value_audit import boundary_validation_value, first_horizon
 from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
@@ -23,6 +24,16 @@ from ssl_levjepa.train_play import batch, decision_boundary_rows, paired_advanta
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_decision_value_includes_native_prefix_and_terminal_rewards(self):
+        legal = torch.tensor([[[True, False], [True, True], [True, False]],
+                              [[True, False], [True, False], [True, False]]])
+        rows = {"legal": legal, "hold_before": torch.zeros(2, 2, dtype=torch.long),
+                "reward": torch.tensor([[1., 2.], [3., 4.]])}
+        nuisance = SimpleNamespace(validation_x=torch.ones(2, 3, 1))
+        scores = boundary_validation_value(nuisance, rows, torch.tensor([[0, 1, 0], [0, 0, 0]]),
+                                           torch.tensor([[3., 5.]]))
+        self.assertAlmostEqual(scores, ((1 + .97 * 5) + (3 + .97 * 4)) / 2, places=5)
+
     def test_prefix_support_removes_later_observations_after_a_policy_mismatch(self):
         actions = torch.tensor([[0, 1, 0], [1, 0, 0], [0, 1, 0]])
         choices = torch.tensor([[0, 0, 0], [1, 0, 0], [0, 1, 0]])

@@ -14,7 +14,7 @@ from .play_data import CONSERVATIVE_REWARD_WEIGHTS, source_episodes, transitions
 from .play_evaluation import DIVISIONS, LIVE_ARMS
 from .play_fqe import FQE_GAMMA, FittedQ, context, model_values, policy_choices, prefix_support, shared_features
 from .play_learning import PlayValue
-from .train_play import load
+from .train_play import decision_boundary_rows, load
 
 
 SECONDS = 15
@@ -27,16 +27,27 @@ def first_horizon(episode):
                for key in ("frames", "outcome_ticks_100hz", "offense_observations")}}
 
 
-def read_session(directory, task):
+def read_session(directory, task, decision_boundary=False):
     capture = directory / task["name"]
     protocol = json.loads((capture / "protocol.json").read_text(encoding="utf-8"))
     output, initial_states = [], []
     for episode in source_episodes(capture):
         data, _ = transitions(first_horizon(episode), reward_weights=CONSERVATIVE_REWARD_WEIGHTS)
-        reward = float((data["reward"] * FQE_GAMMA ** np.arange(SECONDS * 2)).sum())
-        output.append({"episode_id": episode["episode_id"], "layout_seed": episode["layout_seed"],
-                       "return": reward, "delivered_play": int(data["action"][0])})
-        initial_states.append({key: data[key][0] for key in ("history", "valid", "legal")})
+        discounted = data["reward"] * FQE_GAMMA ** np.arange(SECONDS * 2)
+        item = {"episode_id": episode["episode_id"], "layout_seed": episode["layout_seed"],
+                "return": float(discounted.sum()), "delivered_play": int(data["action"][0])}
+        index = 0
+        if decision_boundary:
+            eligible = np.flatnonzero((data["hold_before"] == 0) & (data["legal"][:-1].sum(axis=1) > 1))
+            first = int(eligible[0]) if len(eligible) else SECONDS * 2
+            index = first if len(eligible) else 0
+            if len(eligible) and data["previous_play"][index] != 0:
+                raise ValueError("The first legal decision did not follow native control")
+            item.update(first_choice_tick=first, forced_return=float(discounted[:first].sum()),
+                        continuation=FQE_GAMMA ** first if len(eligible) else 0.,
+                        delivered_play=int(data["action"][index]))
+        output.append(item)
+        initial_states.append({key: data[key][index] for key in ("history", "valid", "legal")})
     if ([row["episode_id"] for row in output] != list(range(task["first"], task["first"] + task["episodes"]))
             or [row["layout_seed"] for row in output] != list(range(task["layout_first"], task["layout_first"] + task["episodes"]))):
         raise ValueError(f"Live episode ledger changed in {task['name']}")
@@ -84,8 +95,20 @@ def diagnostics(sessions, metrics, validation_estimates, gap):
             "first_play_mismatches": sum(item["expected_first_play"] != item["delivered_play"] for item in starts)}
 
 
+def boundary_validation_value(nuisance, validation, choices, weights):
+    free = (validation["hold_before"] == 0) & (validation["legal"][:, :-1].sum(dim=-1) > 1)
+    has_choice = free.any(dim=1)
+    first = free.long().argmax(dim=1)
+    ticks = torch.arange(free.shape[1], device=free.device)
+    prefix_mask = (ticks < first[:, None]) | ~has_choice[:, None]
+    prefix = (validation["reward"] * FQE_GAMMA ** ticks * prefix_mask).sum(dim=1)
+    rows = torch.arange(len(first), device=free.device)
+    value = (nuisance.validation_x[rows, first] @ weights).gather(-1, choices[rows, first, None]).flatten()
+    return (prefix + FQE_GAMMA ** first * value * has_choice).mean().item()
+
+
 @torch.inference_mode()
-def audit(run, output, workers):
+def audit(run, output, workers, decision_boundary=False):
     live_path = run / "live/results.json"
     sweep_path = run / "fit_round3/results.json"
     packed = run / "packed_round3"
@@ -98,12 +121,13 @@ def audit(run, output, workers):
     tasks = [{key: row[key] for key in ("name", "policy", "division", "block", "episodes", "first", "layout_first")}
              for row in live["sessions"]]
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        observations = list(pool.map(lambda task: read_session(live_path.parent, task), tasks))
+        observations = list(pool.map(lambda task: read_session(live_path.parent, task, decision_boundary), tasks))
     torch.set_num_threads(2)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     packed_splits = load(packed, device)
     training, validation = packed_splits["train"], packed_splits["validation"]
-    nuisance = FittedQ(training, validation)
+    targets = decision_boundary_rows(training, gamma=FQE_GAMMA) if decision_boundary else None
+    nuisance = FittedQ(training, validation, decision_targets=targets)
     train_policy_inputs = (training["legal"], *context(training))
     validation_policy_inputs = (validation["legal"], *context(validation))
     validation_estimates = {}
@@ -114,6 +138,10 @@ def audit(run, output, workers):
         live_rows = {key: torch.as_tensor(np.stack([row[key] for row in samples]), device=device).unsqueeze(1)
                      for key in ("history", "valid", "legal")}
         live_rows["previous_play"] = live_rows["hold_before"] = torch.zeros((len(samples), 0), dtype=torch.long, device=device)
+        if decision_boundary:
+            live_rows["time_remaining"] = torch.as_tensor(
+                [[1 - item["first_choice_tick"] / (SECONDS * 2)] for row, _ in records for item in row["results"]],
+                dtype=live_rows["history"].dtype, device=device)
         live_actions = torch.zeros(len(samples), dtype=torch.long, device=device)
         if arm in sweep["members"]:
             member = sweep["members"][arm]
@@ -136,20 +164,26 @@ def audit(run, output, workers):
             val_choices = None
         weights = nuisance.fit_weights(train_choices)
         if val_choices is not None:
-            registered = (nuisance.validation_x[:, 0] @ weights).gather(-1, val_choices[:, :1]).mean().item()
-            if abs(registered - validation_estimates[arm]) > 1e-6:
-                raise ValueError(f"Cannot reproduce held-out fitted-Q prediction for {arm}")
+            if decision_boundary:
+                validation_estimates[arm] = boundary_validation_value(nuisance, validation, val_choices, weights)
+            else:
+                registered = (nuisance.validation_x[:, 0] @ weights).gather(-1, val_choices[:, :1]).mean().item()
+                if abs(registered - validation_estimates[arm]) > 1e-6:
+                    raise ValueError(f"Cannot reproduce held-out fitted-Q prediction for {arm}")
         fitted = nuisance.transform(shared_features(live_rows)[:, 0]) @ weights
         predicted = fitted.gather(-1, live_actions[:, None]).flatten().tolist()
         telemetry = (item for row, _ in records for item in row["results"])
         for item, action, initial in zip(telemetry, live_actions.tolist(), predicted, strict=True):
+            if decision_boundary:
+                initial = item["forced_return"] + initial * item["continuation"]
             item.update(expected_first_play=action, fqe_at_live_start=initial)
         print(f"Verified {arm} on {len(samples)} original live starts", flush=True)
     sessions = [row for row, _ in observations]
     metrics, gap = summarize(sessions)
+    validation_key = "decision_validation_estimates" if decision_boundary else "original_validation_estimates"
     write_json(output, {"live_results_sha256": checksum(live_path), "sweep_sha256": checksum(sweep_path),
-                        "duration_s": SECONDS, "discount": FQE_GAMMA,
-                        "original_validation_estimates": validation_estimates,
+                        "duration_s": SECONDS, "discount": FQE_GAMMA, "decision_boundary": decision_boundary,
+                        validation_key: validation_estimates,
                         "logged_validation_prefix_support": overlap,
                         "sessions": sessions, "metrics": metrics,
                         "diagnostics": diagnostics(sessions, metrics, validation_estimates, gap)})
@@ -160,6 +194,7 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--decision-boundary", action="store_true")
     audit(**vars(parser.parse_args()))
 
 

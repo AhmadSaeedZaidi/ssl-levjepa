@@ -227,6 +227,17 @@ On the original validation logs, 47–52 episodes matched a learned policy's fir
 
 The uncertainty intervals resample paired live sessions. They describe rollout variation. The Gate 17B comparison still uses the registered held-out validation estimates.
 
+## Decision-to-decision fitted Q
+
+This estimator fits only at free play choices. It discounts the rewards accrued during the hold and any intervening forced-native ticks, then bootstraps at the next free choice. For starts with a forced prefix, the comparison includes the observed prefix rewards. Training data, frozen live policies and realized live returns are shared with the tick-level audit.
+
+| Estimator | Mean FQE minus live return | 95% paired interval | Agreements among 36 live policy orderings |
+|---|---:|---:|---:|
+| Tick-level | +0.158 | [+0.099, +0.218] | 18 |
+| Decision-to-decision | -0.013 | [-0.073, +0.049] | 15 |
+
+Using the decision-level validation estimates in a sensitivity check, 0/6 seed-control comparisons meet both the original Bellman-loss inequality and the alternative FQE inequality. The registered gate remains based on the original evaluation.
+
 ## Recorded warm-up qualification
 
 An opt-in overlay recorded and replayed native actuator commands through the 80-tick warm-up. The probe used stable bot ID hashes, a seeded pathfinder and ordered pass sampling. The first segment used native decisions and the replay used one scheduled fixed play for two seconds. Both arenas had the same number of pairs for each fixed play.
@@ -322,5 +333,7 @@ Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded 
 Pack the matched training targets with `conservative_slate pack-advantages`. Then repeat the raw-state sweep with `--paired-supervision` pointing to that data. Save the result under `fit_paired_replay`.
 
 Run `conservative_value_audit --run … --output …` against the original artifacts to produce `fqe_live_audit.json` in the run directory.
+
+Use `conservative_value_audit --decision-boundary` to generate `fqe_decision_audit.json` with the same archived inputs.
 
 Use `conservative_slate collect --repeat-training` to capture the same training layouts in a new directory. Run `conservative_slate measure-repeatability` with both datasets.

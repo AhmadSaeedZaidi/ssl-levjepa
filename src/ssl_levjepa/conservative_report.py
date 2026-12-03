@@ -434,11 +434,30 @@ def assemble(root, tracker_archive=None, prior_live=None):
                 or set(value_audit["metrics"]) != set(LIVE_ARMS)
                 or sum(len(session["results"]) for session in value_audit["sessions"]) != live["episodes"]):
             raise ValueError("The value audit must use the original sweep and every registered live rollout")
+    decision_audit_path = root / "fqe_decision_audit.json"
+    decision_audit = read(decision_audit_path) if decision_audit_path.exists() else None
+    if decision_audit:
+        required = ("live_results_sha256", "sweep_sha256", "duration_s", "discount")
+        if not value_audit or not decision_audit["decision_boundary"] or any(
+                decision_audit[key] != value_audit[key] for key in required):
+            raise ValueError("Decision-level FQE requires the original horizon-matched live audit")
+        def realized(audit):
+            return {row["episode_id"]: row["return"] for session in audit["sessions"] for row in session["results"]}
+        if realized(decision_audit) != realized(value_audit):
+            raise ValueError("Decision-level FQE changed the realized live rewards")
+        estimates = decision_audit["decision_validation_estimates"]
+        if set(estimates) != learned:
+            raise ValueError("Decision-level FQE requires all nine matched learned policies")
+        decision_audit["gate_sensitivity"] = {str(seed): {
+            control: {"lower_td": sweep["gate_17b"][str(seed)][control]["lower_td"],
+                      "higher_fqe": estimates[f"pretrained_{seed}"] > estimates[f"{control}_{seed}"]}
+            for control in ARMS[1:]} for seed in SEEDS}
     return {"stage1": stage1, "sticky_rounds": round_counts, "public_tracker_audit": trackers,
             "decision_support": decision_support, "decision_boundary_ablation": boundary,
             "raw_skip_ablation": raw_skip,
             "paired_replay_ablation": paired,
             "fqe_live_audit": value_audit,
+            "fqe_decision_audit": decision_audit,
             "full_slate_pilot": full_slates,
             "fixed_decision_pairing": audit_fixed_decision_pairing(root / "fixed_validation", fixed["validation"]),
             "warmup_replay_qualification": audit_warmup_replay(replay_path) if replay_path.exists() else None,
@@ -777,6 +796,29 @@ def report(data):
                           "after the first few decisions.", ""])
         lines.extend(["The uncertainty intervals resample paired live sessions. They describe rollout variation. "
                       "The Gate 17B comparison still uses the registered held-out validation estimates.", ""])
+    decision_audit = data.get("fqe_decision_audit")
+    if decision_audit:
+        lines.extend(["## Decision-to-decision fitted Q", "",
+                      "This estimator fits only at free play choices. It discounts the rewards accrued "
+                      "during the hold and any intervening forced-native ticks, then bootstraps at the "
+                      "next free choice. For starts with a forced prefix, the comparison includes the "
+                      "observed prefix rewards. Training data, frozen live policies and realized live "
+                      "returns are shared with the tick-level audit.", "",
+                      "| Estimator | Mean FQE minus live return | 95% paired interval | Agreements among 36 live policy orderings |",
+                      "|---|---:|---:|---:|"])
+        for label, item in (("Tick-level", value_audit), ("Decision-to-decision", decision_audit)):
+            diagnostics = item["diagnostics"]
+            gap = diagnostics["learned_mean_gap"]
+            lo, hi = gap["ci95"]
+            lines.append(f"| {label} | {gap['fqe_minus_return']:+.3f} | [{lo:+.3f}, {hi:+.3f}] | "
+                         f"{diagnostics['policy_order_matches']['live_start']} |")
+        comparisons = decision_audit["gate_sensitivity"]
+        joint = sum(all(pair.values()) for rows in comparisons.values() for pair in rows.values())
+        count = sum(len(rows) for rows in comparisons.values())
+        lines.extend(["", f"Using the decision-level validation estimates in a sensitivity check, "
+                      f"{joint}/{count} seed-control comparisons meet both the original Bellman-loss "
+                      "inequality and the alternative FQE inequality. The registered gate remains based "
+                      "on the original evaluation.", ""])
     replay = data.get("warmup_replay_qualification")
     if replay:
         pairs = [row for session in replay["sessions"] for row in session["comparisons"]]
@@ -931,6 +973,9 @@ def report(data):
     if value_audit:
         lines.extend(["Run `conservative_value_audit --run … --output …` against the original artifacts to produce "
                       "`fqe_live_audit.json` in the run directory.", ""])
+    if decision_audit:
+        lines.extend(["Use `conservative_value_audit --decision-boundary` to generate "
+                      "`fqe_decision_audit.json` with the same archived inputs.", ""])
     if slate and slate.get("repeatability"):
         lines.extend(["Use `conservative_slate collect --repeat-training` to capture the same training layouts "
                       "in a new directory. Run `conservative_slate measure-repeatability` with both datasets.", ""])

@@ -24886,6 +24886,5236 @@
       }
     }
   },
+  "paired_replay_ablation": {
+    "phase": "final",
+    "members": {
+      "pretrained_11": {
+        "selected": {
+          "candidate": "pretrained_11_cql_0.1",
+          "arm": "pretrained",
+          "seed": 11,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+          "device_type": "cuda",
+          "representation": "raw_plus_frozen_entity",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.04200058802962303,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+          "wall_seconds": 465.1944735000143,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3133145088,
+          "margin": 0.075,
+          "fqe_initial_value": -0.1176179051399231,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.08762512356042862,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3101,
+            1086,
+            1016,
+            773,
+            897,
+            939
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "pretrained_11_cql_0.1",
+            "arm": "pretrained",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04200058802962303,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+            "wall_seconds": 465.1944735000143,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3133145088,
+            "margin": 0.0,
+            "fqe_initial_value": -0.22467929124832153,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.11256015300750732,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              2769,
+              1365,
+              788,
+              964,
+              765,
+              1161
+            ]
+          },
+          {
+            "candidate": "pretrained_11_cql_0.1",
+            "arm": "pretrained",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04200058802962303,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+            "wall_seconds": 465.1944735000143,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3133145088,
+            "margin": 0.025,
+            "fqe_initial_value": -0.16053418815135956,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.11544724553823471,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              2932,
+              1288,
+              844,
+              898,
+              787,
+              1063
+            ]
+          },
+          {
+            "candidate": "pretrained_11_cql_0.1",
+            "arm": "pretrained",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04200058802962303,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+            "wall_seconds": 465.1944735000143,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3133145088,
+            "margin": 0.075,
+            "fqe_initial_value": -0.1176179051399231,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08762512356042862,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3101,
+              1086,
+              1016,
+              773,
+              897,
+              939
+            ]
+          },
+          {
+            "candidate": "pretrained_11_cql_0.1",
+            "arm": "pretrained",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04200058802962303,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+            "wall_seconds": 465.1944735000143,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3133145088,
+            "margin": 0.15,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          },
+          {
+            "candidate": "pretrained_11_cql_0.1",
+            "arm": "pretrained",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04200058802962303,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+            "wall_seconds": 465.1944735000143,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3133145088,
+            "margin": 0.3,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "8f8dcd83a5b670bd81638a587e241ac86d54cf61adf4e57a0c2ea04a51e58f3b",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 6.07222318649292e-07,
+            "next_latent": 6.586313247680664e-06
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.71205,
+            0.8401600000000001,
+            1.2295509999999996
+          ],
+          "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7"
+        }
+      },
+      "random_encoder_11": {
+        "selected": {
+          "candidate": "random_encoder_11_cql_0.1",
+          "arm": "random_encoder",
+          "seed": 11,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": null,
+          "device_type": "cuda",
+          "representation": "raw_plus_frozen_entity",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.04055514559149742,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+          "wall_seconds": 468.4966057999991,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": -0.062492795288562775,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.0815374031662941,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3485,
+            936,
+            994,
+            789,
+            786,
+            822
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "random_encoder_11_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04055514559149742,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+            "wall_seconds": 468.4966057999991,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.11908834427595139,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09025536477565765,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3519,
+              852,
+              982,
+              917,
+              713,
+              829
+            ]
+          },
+          {
+            "candidate": "random_encoder_11_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04055514559149742,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+            "wall_seconds": 468.4966057999991,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.062492795288562775,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.0815374031662941,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3485,
+              936,
+              994,
+              789,
+              786,
+              822
+            ]
+          },
+          {
+            "candidate": "random_encoder_11_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04055514559149742,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+            "wall_seconds": 468.4966057999991,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.08733651041984558,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08177799731492996,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3151,
+              1062,
+              1016,
+              788,
+              895,
+              900
+            ]
+          },
+          {
+            "candidate": "random_encoder_11_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04055514559149742,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+            "wall_seconds": 468.4966057999991,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.0977850928902626,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08194578438997269,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3105,
+              1082,
+              1017,
+              781,
+              896,
+              931
+            ]
+          },
+          {
+            "candidate": "random_encoder_11_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04055514559149742,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+            "wall_seconds": 468.4966057999991,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.11010601371526718,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08296801149845123,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3104,
+              1082,
+              1019,
+              775,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "a848b11f9d64989eb4945a18b92e7d3116afb4385bbd92411cf00c95e3887810",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 2.384185791015625e-07,
+            "next_latent": 9.5367431640625e-07
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.70025,
+            0.9288500000000001,
+            1.1680209999999998
+          ],
+          "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8"
+        }
+      },
+      "raw_state_11": {
+        "selected": {
+          "candidate": "raw_state_11_cql_0.1",
+          "arm": "raw_state",
+          "seed": 11,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": null,
+          "device_type": "cuda",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.042936068028211594,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+          "wall_seconds": 158.20965540001635,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.15,
+          "fqe_initial_value": -0.10633373260498047,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.08988358080387115,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3112,
+            1076,
+            1019,
+            770,
+            896,
+            939
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "raw_state_11_cql_0.1",
+            "arm": "raw_state",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042936068028211594,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+            "wall_seconds": 158.20965540001635,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.1844213604927063,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08891819417476654,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3431,
+              1078,
+              938,
+              662,
+              680,
+              1023
+            ]
+          },
+          {
+            "candidate": "raw_state_11_cql_0.1",
+            "arm": "raw_state",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042936068028211594,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+            "wall_seconds": 158.20965540001635,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.13814248144626617,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08433413505554199,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3431,
+              1033,
+              980,
+              681,
+              723,
+              964
+            ]
+          },
+          {
+            "candidate": "raw_state_11_cql_0.1",
+            "arm": "raw_state",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042936068028211594,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+            "wall_seconds": 158.20965540001635,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.10990560054779053,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08454344421625137,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3170,
+              1062,
+              1022,
+              753,
+              883,
+              922
+            ]
+          },
+          {
+            "candidate": "raw_state_11_cql_0.1",
+            "arm": "raw_state",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042936068028211594,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+            "wall_seconds": 158.20965540001635,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.10633373260498047,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08988358080387115,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3112,
+              1076,
+              1019,
+              770,
+              896,
+              939
+            ]
+          },
+          {
+            "candidate": "raw_state_11_cql_0.1",
+            "arm": "raw_state",
+            "seed": 11,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042936068028211594,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+            "wall_seconds": 158.20965540001635,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.11284481734037399,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08332901448011398,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3105,
+              1082,
+              1019,
+              771,
+              896,
+              939
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "f5eecef89117ab2a0e3387c922fc68045937646198b905ce378f7876ee06069f",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 3.5762786865234375e-07,
+            "next_latent": 5.960464477539062e-07
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.12925,
+            0.1927000000000001,
+            0.28414599999999995
+          ],
+          "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e"
+        }
+      },
+      "pretrained_29": {
+        "selected": {
+          "candidate": "pretrained_29_cql_0.1",
+          "arm": "pretrained",
+          "seed": 29,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+          "device_type": "cuda",
+          "representation": "raw_plus_frozen_entity",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.04232221841812134,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+          "wall_seconds": 468.44541299995035,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": -0.0409797802567482,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.11126909404993057,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3143,
+            998,
+            823,
+            1250,
+            779,
+            819
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "pretrained_29_cql_0.1",
+            "arm": "pretrained",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04232221841812134,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+            "wall_seconds": 468.44541299995035,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.13295906782150269,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.11135659366846085,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3038,
+              950,
+              761,
+              1529,
+              752,
+              782
+            ]
+          },
+          {
+            "candidate": "pretrained_29_cql_0.1",
+            "arm": "pretrained",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04232221841812134,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+            "wall_seconds": 468.44541299995035,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.0409797802567482,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.11126909404993057,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3143,
+              998,
+              823,
+              1250,
+              779,
+              819
+            ]
+          },
+          {
+            "candidate": "pretrained_29_cql_0.1",
+            "arm": "pretrained",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04232221841812134,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+            "wall_seconds": 468.44541299995035,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.11954129487276077,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09006757289171219,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3106,
+              1081,
+              1016,
+              800,
+              884,
+              925
+            ]
+          },
+          {
+            "candidate": "pretrained_29_cql_0.1",
+            "arm": "pretrained",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04232221841812134,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+            "wall_seconds": 468.44541299995035,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          },
+          {
+            "candidate": "pretrained_29_cql_0.1",
+            "arm": "pretrained",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04232221841812134,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+            "wall_seconds": 468.44541299995035,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "efb3f80e240170bb134d989f8573139bd03e8d1ff9a33ffe09346ee50eb8d5c8",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 5.364418029785156e-07,
+            "next_latent": 5.125999450683594e-06
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.7105,
+            0.9284300000000001,
+            1.1155789999999999
+          ],
+          "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7"
+        }
+      },
+      "random_encoder_29": {
+        "selected": {
+          "candidate": "random_encoder_29_cql_0.1",
+          "arm": "random_encoder",
+          "seed": 29,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": null,
+          "device_type": "cuda",
+          "representation": "raw_plus_frozen_entity",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.04218456521630287,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+          "wall_seconds": 468.5430899999337,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": -0.03675131872296333,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.08687091618776321,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3532,
+            1015,
+            877,
+            1024,
+            660,
+            704
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "random_encoder_29_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04218456521630287,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+            "wall_seconds": 468.5430899999337,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.08055397123098373,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09139144420623779,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3484,
+              995,
+              824,
+              1178,
+              651,
+              680
+            ]
+          },
+          {
+            "candidate": "random_encoder_29_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04218456521630287,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+            "wall_seconds": 468.5430899999337,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.03675131872296333,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08687091618776321,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3532,
+              1015,
+              877,
+              1024,
+              660,
+              704
+            ]
+          },
+          {
+            "candidate": "random_encoder_29_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04218456521630287,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+            "wall_seconds": 468.5430899999337,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.08468116819858551,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08138588815927505,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3213,
+              1070,
+              1016,
+              797,
+              813,
+              903
+            ]
+          },
+          {
+            "candidate": "random_encoder_29_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04218456521630287,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+            "wall_seconds": 468.5430899999337,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.10535619407892227,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.0825141966342926,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3109,
+              1082,
+              1019,
+              775,
+              893,
+              934
+            ]
+          },
+          {
+            "candidate": "random_encoder_29_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04218456521630287,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+            "wall_seconds": 468.5430899999337,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.1217222735285759,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08452519029378891,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "2b40f2359fd177924c1efa7c966ef5b53ba1eaac6452439be35bdcda06ce67d7",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 3.5762786865234375e-07,
+            "next_latent": 1.1920928955078125e-06
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.69065,
+            0.87075,
+            1.0835499999999998
+          ],
+          "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036"
+        }
+      },
+      "raw_state_29": {
+        "selected": {
+          "candidate": "raw_state_29_cql_0.1",
+          "arm": "raw_state",
+          "seed": 29,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": null,
+          "device_type": "cuda",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.0420529879629612,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+          "wall_seconds": 158.73976819997188,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": 0.03792383894324303,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.1007639542222023,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3216,
+            1040,
+            854,
+            1171,
+            751,
+            780
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "raw_state_29_cql_0.1",
+            "arm": "raw_state",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.0420529879629612,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+            "wall_seconds": 158.73976819997188,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.040392834693193436,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09873635321855545,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3099,
+              1008,
+              773,
+              1533,
+              676,
+              723
+            ]
+          },
+          {
+            "candidate": "raw_state_29_cql_0.1",
+            "arm": "raw_state",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.0420529879629612,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+            "wall_seconds": 158.73976819997188,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": 0.03792383894324303,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.1007639542222023,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3216,
+              1040,
+              854,
+              1171,
+              751,
+              780
+            ]
+          },
+          {
+            "candidate": "raw_state_29_cql_0.1",
+            "arm": "raw_state",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.0420529879629612,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+            "wall_seconds": 158.73976819997188,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.07076039165258408,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08874563872814178,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3102,
+              1078,
+              1017,
+              801,
+              882,
+              932
+            ]
+          },
+          {
+            "candidate": "raw_state_29_cql_0.1",
+            "arm": "raw_state",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.0420529879629612,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+            "wall_seconds": 158.73976819997188,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.11301764845848083,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08326268941164017,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3106,
+              1082,
+              1019,
+              772,
+              896,
+              937
+            ]
+          },
+          {
+            "candidate": "raw_state_29_cql_0.1",
+            "arm": "raw_state",
+            "seed": 29,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.0420529879629612,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+            "wall_seconds": 158.73976819997188,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "e1af4f8e6c0cb33d2556a473afe1ad99daf2959740dabdbe61566724f8748f14",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 2.384185791015625e-07,
+            "next_latent": 3.5762786865234375e-07
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.1299,
+            0.16851000000000002,
+            0.23584499999999967
+          ],
+          "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7"
+        }
+      },
+      "pretrained_47": {
+        "selected": {
+          "candidate": "pretrained_47_cql_0.1",
+          "arm": "pretrained",
+          "seed": 47,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+          "device_type": "cuda",
+          "representation": "raw_plus_frozen_entity",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.042445167899131775,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+          "wall_seconds": 468.94246360007674,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": -0.1109219565987587,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.09697151929140091,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            2993,
+            1607,
+            830,
+            872,
+            739,
+            771
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "pretrained_47_cql_0.1",
+            "arm": "pretrained",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042445167899131775,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+            "wall_seconds": 468.94246360007674,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.1395438015460968,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09714673459529877,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              2888,
+              1793,
+              780,
+              927,
+              708,
+              716
+            ]
+          },
+          {
+            "candidate": "pretrained_47_cql_0.1",
+            "arm": "pretrained",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042445167899131775,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+            "wall_seconds": 468.94246360007674,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.1109219565987587,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09697151929140091,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              2993,
+              1607,
+              830,
+              872,
+              739,
+              771
+            ]
+          },
+          {
+            "candidate": "pretrained_47_cql_0.1",
+            "arm": "pretrained",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042445167899131775,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+            "wall_seconds": 468.94246360007674,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.12377290427684784,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08567020297050476,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3100,
+              1114,
+              1015,
+              775,
+              885,
+              923
+            ]
+          },
+          {
+            "candidate": "pretrained_47_cql_0.1",
+            "arm": "pretrained",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042445167899131775,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+            "wall_seconds": 468.94246360007674,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          },
+          {
+            "candidate": "pretrained_47_cql_0.1",
+            "arm": "pretrained",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042445167899131775,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+            "wall_seconds": 468.94246360007674,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.1242014616727829,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08565263450145721,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1082,
+              1019,
+              771,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "bd45c2d78cd600d86c74d22d468bd336e13f3f6f4128faa4eb7a032c3d4fb771",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 6.556510925292969e-07,
+            "next_latent": 4.410743713378906e-06
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.71285,
+            0.8859450000000001,
+            1.020126
+          ],
+          "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed"
+        }
+      },
+      "random_encoder_47": {
+        "selected": {
+          "candidate": "random_encoder_47_cql_0.1",
+          "arm": "random_encoder",
+          "seed": 47,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": null,
+          "device_type": "cuda",
+          "representation": "raw_plus_frozen_entity",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.04240858182311058,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+          "wall_seconds": 467.8536890000105,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": -0.07993476092815399,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.08088722825050354,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3496,
+            947,
+            1120,
+            714,
+            731,
+            804
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "random_encoder_47_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04240858182311058,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+            "wall_seconds": 467.8536890000105,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.10420867800712585,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08111395686864853,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3578,
+              896,
+              1234,
+              672,
+              689,
+              743
+            ]
+          },
+          {
+            "candidate": "random_encoder_47_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04240858182311058,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+            "wall_seconds": 467.8536890000105,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.07993476092815399,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08088722825050354,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3496,
+              947,
+              1120,
+              714,
+              731,
+              804
+            ]
+          },
+          {
+            "candidate": "random_encoder_47_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04240858182311058,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+            "wall_seconds": 467.8536890000105,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.09008222073316574,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.081739142537117,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3147,
+              1066,
+              1019,
+              779,
+              889,
+              912
+            ]
+          },
+          {
+            "candidate": "random_encoder_47_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04240858182311058,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+            "wall_seconds": 467.8536890000105,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.10380453616380692,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08173773437738419,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3105,
+              1082,
+              1018,
+              776,
+              896,
+              935
+            ]
+          },
+          {
+            "candidate": "random_encoder_47_cql_0.1",
+            "arm": "random_encoder",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "representation": "raw_plus_frozen_entity",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.04240858182311058,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+            "wall_seconds": 467.8536890000105,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.11552678048610687,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08357813954353333,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3107,
+              1082,
+              1019,
+              772,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "04438ada06ab509e526b1cfebb83e58522ffa04add8e1e28a79196bce9c9c1aa",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 2.60770320892334e-07,
+            "next_latent": 1.1920928955078125e-06
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.6989,
+            0.899625,
+            1.043636
+          ],
+          "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158"
+        }
+      },
+      "raw_state_47": {
+        "selected": {
+          "candidate": "raw_state_47_cql_0.1",
+          "arm": "raw_state",
+          "seed": 47,
+          "epochs": 80,
+          "batch_size": 256,
+          "alpha_cql": 0.1,
+          "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+          "stage1_sha256": null,
+          "device_type": "cuda",
+          "paired_supervision": {
+            "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+            "layout_count": 28,
+            "weight": 0.15,
+            "batch_interval": 16
+          },
+          "step_discount": 0.97,
+          "n_step": 3,
+          "selection": "minimum validation TD loss",
+          "best_validation_td": 0.042390137910842896,
+          "counts": {
+            "train": 63000,
+            "validation": 7560
+          },
+          "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+          "wall_seconds": 158.9122196000535,
+          "device": "NVIDIA GeForce RTX 3060",
+          "peak_reserved_bytes": 3202351104,
+          "margin": 0.025,
+          "fqe_initial_value": -0.03599092736840248,
+          "validation_episodes": 252,
+          "fqe_initial_std": 0.09236770868301392,
+          "fqe_training_action_counts": [
+            22900,
+            8465,
+            8737,
+            7715,
+            7312,
+            7871
+          ],
+          "heldout_chosen_play_counts": [
+            3158,
+            1061,
+            1017,
+            1104,
+            726,
+            746
+          ]
+        },
+        "validation_sweep": [
+          {
+            "candidate": "raw_state_47_cql_0.1",
+            "arm": "raw_state",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042390137910842896,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+            "wall_seconds": 158.9122196000535,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.0,
+            "fqe_initial_value": -0.12301963567733765,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09125474095344543,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3066,
+              1073,
+              998,
+              1314,
+              669,
+              692
+            ]
+          },
+          {
+            "candidate": "raw_state_47_cql_0.1",
+            "arm": "raw_state",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042390137910842896,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+            "wall_seconds": 158.9122196000535,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.025,
+            "fqe_initial_value": -0.03599092736840248,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.09236770868301392,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3158,
+              1061,
+              1017,
+              1104,
+              726,
+              746
+            ]
+          },
+          {
+            "candidate": "raw_state_47_cql_0.1",
+            "arm": "raw_state",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042390137910842896,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+            "wall_seconds": 158.9122196000535,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.075,
+            "fqe_initial_value": -0.05162956193089485,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08025401085615158,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3126,
+              1065,
+              1022,
+              812,
+              885,
+              902
+            ]
+          },
+          {
+            "candidate": "raw_state_47_cql_0.1",
+            "arm": "raw_state",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042390137910842896,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+            "wall_seconds": 158.9122196000535,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.15,
+            "fqe_initial_value": -0.09417225420475006,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08228087425231934,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3108,
+              1078,
+              1017,
+              782,
+              896,
+              931
+            ]
+          },
+          {
+            "candidate": "raw_state_47_cql_0.1",
+            "arm": "raw_state",
+            "seed": 47,
+            "epochs": 80,
+            "batch_size": 256,
+            "alpha_cql": 0.1,
+            "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+            "stage1_sha256": null,
+            "device_type": "cuda",
+            "paired_supervision": {
+              "manifest_sha256": "09d9c18ec69e27bcf832eda545a87feb6b42393c9685dc53df7f89775f772dad",
+              "layout_count": 28,
+              "weight": 0.15,
+              "batch_interval": 16
+            },
+            "step_discount": 0.97,
+            "n_step": 3,
+            "selection": "minimum validation TD loss",
+            "best_validation_td": 0.042390137910842896,
+            "counts": {
+              "train": 63000,
+              "validation": 7560
+            },
+            "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+            "wall_seconds": 158.9122196000535,
+            "device": "NVIDIA GeForce RTX 3060",
+            "peak_reserved_bytes": 3202351104,
+            "margin": 0.3,
+            "fqe_initial_value": -0.10568579286336899,
+            "validation_episodes": 252,
+            "fqe_initial_std": 0.08277337998151779,
+            "fqe_training_action_counts": [
+              22900,
+              8465,
+              8737,
+              7715,
+              7312,
+              7871
+            ],
+            "heldout_chosen_play_counts": [
+              3103,
+              1082,
+              1019,
+              776,
+              896,
+              936
+            ]
+          }
+        ],
+        "export": {
+          "model_sha256": "fd623ff457da42630f9f7b53d3815f198e0b49df730f9e782aafe794e3a3627f",
+          "ort_dll_sha256": "697a94ab3b9ee5f62930f42e036345005f6a50119c83b2ffa491f76212d30e8a",
+          "onnx_opset": 17,
+          "inputs": {
+            "history": {
+              "shape": [
+                1,
+                16,
+                23,
+                26
+              ],
+              "dtype": "float32"
+            },
+            "valid": {
+              "shape": [
+                1,
+                23
+              ],
+              "dtype": "bool"
+            },
+            "legal_plays": {
+              "shape": [
+                1,
+                6
+              ],
+              "dtype": "bool"
+            }
+          },
+          "max_abs_pytorch_ort_error": {
+            "q_values": 2.682209014892578e-07,
+            "next_latent": 4.76837158203125e-07
+          },
+          "parity_pass": true,
+          "calls": 300,
+          "examples": 42,
+          "ort_threads": 1,
+          "standalone_q_ms_p50_p95_p99": [
+            0.1255,
+            0.18888000000000005,
+            0.30996299999999966
+          ],
+          "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37"
+        }
+      }
+    },
+    "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+    "gate_17b": {
+      "11": {
+        "random_encoder": {
+          "lower_td": false,
+          "higher_fqe": false
+        },
+        "raw_state": {
+          "lower_td": true,
+          "higher_fqe": false
+        }
+      },
+      "29": {
+        "random_encoder": {
+          "lower_td": false,
+          "higher_fqe": false
+        },
+        "raw_state": {
+          "lower_td": false,
+          "higher_fqe": false
+        }
+      },
+      "47": {
+        "random_encoder": {
+          "lower_td": false,
+          "higher_fqe": false
+        },
+        "raw_state": {
+          "lower_td": false,
+          "higher_fqe": false
+        }
+      }
+    },
+    "pass": false,
+    "fqe": {
+      "ridge": 0.02,
+      "step_discount": 0.97,
+      "iterations": 40,
+      "margins": [
+        0.0,
+        0.025,
+        0.075,
+        0.15,
+        0.3
+      ],
+      "selection": "Highest held-out FQE among nonzero CQL candidates; then lowest validation TD loss"
+    },
+    "comparison": "paired_replay_fixed_alpha",
+    "all_tick_fixed_alpha_controls": {
+      "pretrained_11": {
+        "candidate": "pretrained_11_cql_0.1",
+        "arm": "pretrained",
+        "seed": 11,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+        "device_type": "cuda",
+        "representation": "raw_plus_frozen_entity",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04195890948176384,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "3627f35a5c47928c65195ee2e5c668b9f2483590e1372d466c5e9e7948b04cd7",
+        "wall_seconds": 467.64196350006387,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3133145088,
+        "margin": 0.075,
+        "fqe_initial_value": -0.12173738330602646,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.0899486094713211,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3099,
+          1089,
+          1017,
+          772,
+          897,
+          938
+        ]
+      },
+      "random_encoder_11": {
+        "candidate": "random_encoder_11_cql_0.1",
+        "arm": "random_encoder",
+        "seed": 11,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": null,
+        "device_type": "cuda",
+        "representation": "raw_plus_frozen_entity",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.040504090487957,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "61bb035aa88d3f6b6868bd47fd50be0eaade2f6a285f74566cd6c6f438dc845b",
+        "wall_seconds": 458.7701154999668,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.025,
+        "fqe_initial_value": -0.06734213978052139,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.08298934996128082,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3478,
+          927,
+          1004,
+          791,
+          807,
+          805
+        ]
+      },
+      "raw_state_11": {
+        "candidate": "raw_state_11_cql_0.1",
+        "arm": "raw_state",
+        "seed": 11,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": null,
+        "device_type": "cuda",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04284508153796196,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "e67be31a2a50a83d3d31b4dc1230c8a9f094cacfd5bb1e3899bd16d16df5fa39",
+        "wall_seconds": 155.8275720999809,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.15,
+        "fqe_initial_value": -0.10225838422775269,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.08226729184389114,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3108,
+          1079,
+          1019,
+          770,
+          896,
+          940
+        ]
+      },
+      "pretrained_29": {
+        "candidate": "pretrained_29_cql_0.1",
+        "arm": "pretrained",
+        "seed": 29,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+        "device_type": "cuda",
+        "representation": "raw_plus_frozen_entity",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04235381633043289,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "68459799014abaa2e16d6af9c5d731fc2846f20d460f7d032c85932a9deb967a",
+        "wall_seconds": 458.8307817999739,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.025,
+        "fqe_initial_value": -0.045502595603466034,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.1103215292096138,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3105,
+          989,
+          829,
+          1274,
+          804,
+          811
+        ]
+      },
+      "random_encoder_29": {
+        "candidate": "random_encoder_29_cql_0.1",
+        "arm": "random_encoder",
+        "seed": 29,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": null,
+        "device_type": "cuda",
+        "representation": "raw_plus_frozen_entity",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04217115417122841,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "26d733de03dba48f7c1c30ab97a08acc174d117171a0633aaabfbec7ff40ed26",
+        "wall_seconds": 459.76272020000033,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.025,
+        "fqe_initial_value": -0.04691922664642334,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.08641435950994492,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3577,
+          983,
+          877,
+          1000,
+          660,
+          715
+        ]
+      },
+      "raw_state_29": {
+        "candidate": "raw_state_29_cql_0.1",
+        "arm": "raw_state",
+        "seed": 29,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": null,
+        "device_type": "cuda",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04198630526661873,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "2381a57afa5fea40325da34010a6b7ea17a9b6d27b4ec6d9a77a99d6e7797465",
+        "wall_seconds": 156.48264549998567,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.075,
+        "fqe_initial_value": -0.1126495748758316,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.08279658854007721,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3159,
+          1085,
+          1021,
+          738,
+          900,
+          909
+        ]
+      },
+      "pretrained_47": {
+        "candidate": "pretrained_47_cql_0.1",
+        "arm": "pretrained",
+        "seed": 47,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+        "device_type": "cuda",
+        "representation": "raw_plus_frozen_entity",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04243796318769455,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "84c978f06a9d6a6424f13db03b3d23e100bfce4733c4d50525af29081a4f8c94",
+        "wall_seconds": 459.5848449000623,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.025,
+        "fqe_initial_value": -0.11582734435796738,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.09948501735925674,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          2977,
+          1595,
+          838,
+          881,
+          754,
+          767
+        ]
+      },
+      "random_encoder_47": {
+        "candidate": "random_encoder_47_cql_0.1",
+        "arm": "random_encoder",
+        "seed": 47,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": null,
+        "device_type": "cuda",
+        "representation": "raw_plus_frozen_entity",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04243382066488266,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "4cd3b0f8340f3f89b82384b3ca6c63813e250d446f7da9449b8bde07f3c13848",
+        "wall_seconds": 458.8799615999451,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.025,
+        "fqe_initial_value": -0.08056832104921341,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.08077315986156464,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3514,
+          937,
+          1124,
+          714,
+          733,
+          790
+        ]
+      },
+      "raw_state_47": {
+        "candidate": "raw_state_47_cql_0.1",
+        "arm": "raw_state",
+        "seed": 47,
+        "epochs": 80,
+        "batch_size": 256,
+        "alpha_cql": 0.1,
+        "manifest_sha256": "8303920fc06485af8c4a24afcca7c2fae8dd0368f2a67bc75c6e806166c66125",
+        "stage1_sha256": null,
+        "device_type": "cuda",
+        "step_discount": 0.97,
+        "n_step": 3,
+        "selection": "minimum validation TD loss",
+        "best_validation_td": 0.04231288656592369,
+        "counts": {
+          "train": 63000,
+          "validation": 7560
+        },
+        "checkpoint_sha256": "ec761425d2e9be07d743e196a8f9b84353b06a12698fe66dba8cf6c55f9e95a4",
+        "wall_seconds": 156.3145912999753,
+        "device": "NVIDIA GeForce RTX 3060",
+        "peak_reserved_bytes": 3202351104,
+        "margin": 0.025,
+        "fqe_initial_value": -0.03049704246222973,
+        "validation_episodes": 252,
+        "fqe_initial_std": 0.0932263731956482,
+        "fqe_training_action_counts": [
+          22900,
+          8465,
+          8737,
+          7715,
+          7312,
+          7871
+        ],
+        "heldout_chosen_play_counts": [
+          3149,
+          1053,
+          1000,
+          1132,
+          738,
+          740
+        ]
+      }
+    },
+    "advantage_manifest": {
+      "schema": "paired-play-advantages-v1",
+      "split": "train",
+      "layout_seeds": [
+        710000,
+        710002,
+        710004,
+        710005,
+        710006,
+        710007,
+        710008,
+        710011,
+        710012,
+        710013,
+        710014,
+        710015,
+        711000,
+        711001,
+        711002,
+        711003,
+        711004,
+        711005,
+        711006,
+        711007,
+        711008,
+        711009,
+        711010,
+        711011,
+        711012,
+        711013,
+        711014,
+        711015
+      ],
+      "source_manifest_sha256": [
+        "d53b4873fe808ce9092f14a28348e16806b1af2ca212869eac0bbdaba1f50d1d",
+        "b0e551dbc6e3cc7e44f500df22eabd48be1de01564058e64e29bcacaa5c5bb0b"
+      ],
+      "repeatability_sha256": "bf360c3d80d24f82f2629a11292622946564ab60fd174d56283080cb0815ef03",
+      "sha256": "6e95931214c5717722a04ae07e5ec3c4b4240540e78a88d8088cd7d4377e0623"
+    },
+    "choice_audit": {
+      "pretrained_11": {
+        "checkpoint_sha256": "da5696e4a16e2963a526b8841976e4f4c2480f92689a77f49721c3ab839244e7",
+        "margin": 0.075,
+        "free_choices": 1836,
+        "overrides": 19,
+        "choice_sha256": "c0aa0076e336e7ac98196a6ed045c50a1e94609d6acd707d83e0346b2bdd836f"
+      },
+      "random_encoder_11": {
+        "checkpoint_sha256": "3e94d36ab4e0b00d32f1dbf35867f1f3c4a8fabab29f55612ecb76b77e87cff8",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 703,
+        "choice_sha256": "12e5fc8c30b71b8b17c723b32bf4e7256bd1f40bc9af86f34a1a5f16933aa823"
+      },
+      "raw_state_11": {
+        "checkpoint_sha256": "8ffac50ccd29c559a8971ae0a26bc0a508d26f53a2b8965e9b044f1f470bec7e",
+        "margin": 0.15,
+        "free_choices": 1836,
+        "overrides": 17,
+        "choice_sha256": "25a84621bd54a4d3fb7f8cb9dc3dcf387b7922177e10cf9c4005407b1a063aa7"
+      },
+      "pretrained_29": {
+        "checkpoint_sha256": "bffe681579529f602dd5352fd8fe36d14d9b6bffcd309616142c9c1e516f31b7",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 763,
+        "choice_sha256": "2d19c6b5f6ada680a35424c456549e4f74eb4f56d7c97ba7cd076dcb13ed4cf8"
+      },
+      "random_encoder_29": {
+        "checkpoint_sha256": "49ad846ba4aaa1c7682a0f5e757c8210187e820bb43fa8ce6e9b0e1d7453e036",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 924,
+        "choice_sha256": "c0b91e110f030486ad1bc3e7405a7b0634312961b2348b8a3091457bb425e0d3"
+      },
+      "raw_state_29": {
+        "checkpoint_sha256": "6b291d12311d2a7bf1cba46ca2e31f4708c902f561155f6cf38cd863ca8855e7",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 781,
+        "choice_sha256": "d4a65f17e346365d115a13623f2910006b890651c2899299a14794f8bfa99728"
+      },
+      "pretrained_47": {
+        "checkpoint_sha256": "ca326f7722f8b8479c3dda3956909bc866eb175201cc5630559ee0f67e9794ed",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 947,
+        "choice_sha256": "88fb749670f8ef4e430f80c92a8b8189e4c156970b861c0a145754def42b3f1c"
+      },
+      "random_encoder_47": {
+        "checkpoint_sha256": "2bded420a390b4ea2c17b0273bd3c957fe807cb3f525cbfd627ef9780baba158",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 680,
+        "choice_sha256": "5ff20509fc17553b2e5594e2c6419e4f773fc715d6b1baea327275067e8b3cd6"
+      },
+      "raw_state_47": {
+        "checkpoint_sha256": "16ccd0e8cafd0665b0fcd4122862bc877e53ec8118960d571c3c3bfe9a0f5e37",
+        "margin": 0.025,
+        "free_choices": 1836,
+        "overrides": 838,
+        "choice_sha256": "a6b17b5ac5e87d636685f6ccf4a1b905fc7db1f230dcc546c510307e63f4fda4"
+      }
+    },
+    "q_order_audit": {
+      "results_sha256": "71ba62d043d432a3eedbff522fd87cb9b1901f17edac887e7c83cd9fa3f9d187",
+      "minimum_absolute_return_delta": 0.01,
+      "informative_pairs": 89,
+      "outcomes": [
+        {
+          "layout_seed": 698010,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": -0.3774930201470852
+        },
+        {
+          "layout_seed": 698011,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": 5.19486665725708
+        },
+        {
+          "layout_seed": 698012,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": 0.27190670371055603
+        },
+        {
+          "layout_seed": 698013,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": 5.411566138267517
+        },
+        {
+          "layout_seed": 698014,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": -0.08324144780635834
+        },
+        {
+          "layout_seed": 698015,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": -0.02236926555633545
+        },
+        {
+          "layout_seed": 698016,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": -0.012626267969608307
+        },
+        {
+          "layout_seed": 698017,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": -0.0001403018832206726
+        },
+        {
+          "layout_seed": 698018,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": 0.002913445234298706
+        },
+        {
+          "layout_seed": 698019,
+          "division": "DIV_B",
+          "play": 1,
+          "return_delta": -0.40063484013080597
+        },
+        {
+          "layout_seed": 698020,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": 5.0484940484166145
+        },
+        {
+          "layout_seed": 698021,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": 0.4340551495552063
+        },
+        {
+          "layout_seed": 698022,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": 0.5005253106355667
+        },
+        {
+          "layout_seed": 698023,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": -0.03381819278001785
+        },
+        {
+          "layout_seed": 698024,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": 0.11272686719894409
+        },
+        {
+          "layout_seed": 698025,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": -1.8892969191074371
+        },
+        {
+          "layout_seed": 698026,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": -0.30100755393505096
+        },
+        {
+          "layout_seed": 698027,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": 0.11566855013370514
+        },
+        {
+          "layout_seed": 698028,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": -0.5765211284160614
+        },
+        {
+          "layout_seed": 698029,
+          "division": "DIV_B",
+          "play": 2,
+          "return_delta": -0.04834224283695221
+        },
+        {
+          "layout_seed": 698030,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": 0.224508598446846
+        },
+        {
+          "layout_seed": 698031,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": 5.011316299438477
+        },
+        {
+          "layout_seed": 698032,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": -5.44736647605896
+        },
+        {
+          "layout_seed": 698033,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": -0.22441956773400307
+        },
+        {
+          "layout_seed": 698034,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": -0.27059242129325867
+        },
+        {
+          "layout_seed": 698035,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": -0.09509485960006714
+        },
+        {
+          "layout_seed": 698036,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": 0.113631971180439
+        },
+        {
+          "layout_seed": 698037,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": -0.007258608937263489
+        },
+        {
+          "layout_seed": 698038,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": 0.308521568775177
+        },
+        {
+          "layout_seed": 698039,
+          "division": "DIV_B",
+          "play": 3,
+          "return_delta": -0.021696478128433228
+        },
+        {
+          "layout_seed": 698040,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": -0.09360922127962112
+        },
+        {
+          "layout_seed": 698041,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": 0.03586418926715851
+        },
+        {
+          "layout_seed": 698042,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": -0.00774383544921875
+        },
+        {
+          "layout_seed": 698043,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": 0.0
+        },
+        {
+          "layout_seed": 698044,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": 0.0
+        },
+        {
+          "layout_seed": 698045,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": -0.10298706591129303
+        },
+        {
+          "layout_seed": 698046,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": 0.7779579311609268
+        },
+        {
+          "layout_seed": 698047,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": 0.020438462495803833
+        },
+        {
+          "layout_seed": 698048,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": -0.04836822301149368
+        },
+        {
+          "layout_seed": 698049,
+          "division": "DIV_B",
+          "play": 4,
+          "return_delta": -0.00031626224517822266
+        },
+        {
+          "layout_seed": 698050,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.08257410675287247
+        },
+        {
+          "layout_seed": 698051,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": -0.15795519948005676
+        },
+        {
+          "layout_seed": 698052,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": -0.20648495852947235
+        },
+        {
+          "layout_seed": 698053,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": -0.05525593459606171
+        },
+        {
+          "layout_seed": 698054,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.42748314142227173
+        },
+        {
+          "layout_seed": 698055,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.20050248503684998
+        },
+        {
+          "layout_seed": 698056,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.08304005116224289
+        },
+        {
+          "layout_seed": 698057,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.5225102305412292
+        },
+        {
+          "layout_seed": 698058,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.3300001733005047
+        },
+        {
+          "layout_seed": 698059,
+          "division": "DIV_B",
+          "play": 5,
+          "return_delta": 0.6659905910491943
+        },
+        {
+          "layout_seed": 699010,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": 0.05469818785786629
+        },
+        {
+          "layout_seed": 699011,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": 0.009467646479606628
+        },
+        {
+          "layout_seed": 699012,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": -0.0646849274635315
+        },
+        {
+          "layout_seed": 699013,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": -0.6263423562049866
+        },
+        {
+          "layout_seed": 699014,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": -0.3104240372776985
+        },
+        {
+          "layout_seed": 699015,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": 0.03407496213912964
+        },
+        {
+          "layout_seed": 699016,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": 0.21255181729793549
+        },
+        {
+          "layout_seed": 699017,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": -0.49841246753931046
+        },
+        {
+          "layout_seed": 699018,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": -0.3414391502737999
+        },
+        {
+          "layout_seed": 699019,
+          "division": "DIV_A",
+          "play": 1,
+          "return_delta": 0.701171800494194
+        },
+        {
+          "layout_seed": 699020,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.25186581164598465
+        },
+        {
+          "layout_seed": 699021,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.07482460141181946
+        },
+        {
+          "layout_seed": 699022,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": -0.6045895591378212
+        },
+        {
+          "layout_seed": 699023,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.013060033321380615
+        },
+        {
+          "layout_seed": 699024,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.0019192397594451904
+        },
+        {
+          "layout_seed": 699025,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.23525580763816833
+        },
+        {
+          "layout_seed": 699026,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.23053959012031555
+        },
+        {
+          "layout_seed": 699027,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": 0.03546959161758423
+        },
+        {
+          "layout_seed": 699028,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": -0.2629677951335907
+        },
+        {
+          "layout_seed": 699029,
+          "division": "DIV_A",
+          "play": 2,
+          "return_delta": -0.028195038437843323
+        },
+        {
+          "layout_seed": 699030,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": -0.05586354434490204
+        },
+        {
+          "layout_seed": 699031,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": 0.530538659542799
+        },
+        {
+          "layout_seed": 699032,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": -0.12203826010227203
+        },
+        {
+          "layout_seed": 699033,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": -0.03656604886054993
+        },
+        {
+          "layout_seed": 699034,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": 0.0
+        },
+        {
+          "layout_seed": 699035,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": 0.010650411248207092
+        },
+        {
+          "layout_seed": 699036,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": 0.5747153162956238
+        },
+        {
+          "layout_seed": 699037,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": -0.08855795115232468
+        },
+        {
+          "layout_seed": 699038,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": 0.4127812534570694
+        },
+        {
+          "layout_seed": 699039,
+          "division": "DIV_A",
+          "play": 3,
+          "return_delta": 0.42356158792972565
+        },
+        {
+          "layout_seed": 699040,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": 0.2738981321454048
+        },
+        {
+          "layout_seed": 699041,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": -0.06411638855934143
+        },
+        {
+          "layout_seed": 699042,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": 0.01187349483370781
+        },
+        {
+          "layout_seed": 699043,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": -0.0030593276023864746
+        },
+        {
+          "layout_seed": 699044,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": -0.16855156421661377
+        },
+        {
+          "layout_seed": 699045,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": -0.0518515408039093
+        },
+        {
+          "layout_seed": 699046,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": -0.31531301885843277
+        },
+        {
+          "layout_seed": 699047,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": 0.038353513926267624
+        },
+        {
+          "layout_seed": 699048,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": 0.4051172286272049
+        },
+        {
+          "layout_seed": 699049,
+          "division": "DIV_A",
+          "play": 4,
+          "return_delta": -0.010088607668876648
+        },
+        {
+          "layout_seed": 699050,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": -0.05506354570388794
+        },
+        {
+          "layout_seed": 699051,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": 0.6001994386315346
+        },
+        {
+          "layout_seed": 699052,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": -0.202670406550169
+        },
+        {
+          "layout_seed": 699053,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": -0.1820264793932438
+        },
+        {
+          "layout_seed": 699054,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": -0.1058199405670166
+        },
+        {
+          "layout_seed": 699055,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": 0.06589683890342712
+        },
+        {
+          "layout_seed": 699056,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": -0.33562782406806946
+        },
+        {
+          "layout_seed": 699057,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": 0.453751876950264
+        },
+        {
+          "layout_seed": 699058,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": 0.48938149958848953
+        },
+        {
+          "layout_seed": 699059,
+          "division": "DIV_A",
+          "play": 5,
+          "return_delta": 0.16597191244363785
+        }
+      ],
+      "models": {
+        "pretrained_11": {
+          "onnx_sha256": "8f8dcd83a5b670bd81638a587e241ac86d54cf61adf4e57a0c2ea04a51e58f3b",
+          "q_differences": [
+            0.015623991377651691,
+            -0.013263549655675888,
+            -0.004200436174869537,
+            0.009791761636734009,
+            0.025385115295648575,
+            0.002795252948999405,
+            -0.00030279718339443207,
+            0.014997482299804688,
+            -0.0035372748970985413,
+            0.0014107376337051392,
+            0.005020052194595337,
+            -0.0020529180765151978,
+            -0.0074365511536598206,
+            -0.024162856861948967,
+            -0.00603989465162158,
+            -0.006462831981480122,
+            -0.028460418805480003,
+            0.011329658329486847,
+            -0.010373666882514954,
+            0.0050634294748306274,
+            -0.00927676260471344,
+            -0.03820084035396576,
+            -0.031520795077085495,
+            0.048988498747348785,
+            -0.012306991964578629,
+            0.03705484792590141,
+            -0.007978416979312897,
+            -0.003043532371520996,
+            -0.01818487048149109,
+            0.03288593143224716,
+            -0.029328547418117523,
+            -0.04480329528450966,
+            -0.0030368827283382416,
+            -0.005921415984630585,
+            -0.014127148315310478,
+            -0.022563479840755463,
+            0.015485124662518501,
+            -0.005434799939393997,
+            0.015888310968875885,
+            -0.00020850170403718948,
+            -0.017227455973625183,
+            0.03435931354761124,
+            0.008259745314717293,
+            -0.0018280372023582458,
+            0.001672312617301941,
+            0.02291017770767212,
+            0.035273026674985886,
+            0.0054474323987960815,
+            0.012266740202903748,
+            0.04046529531478882,
+            0.023727942258119583,
+            0.022373098880052567,
+            -0.03016660362482071,
+            0.009492345154285431,
+            0.015404291450977325,
+            0.018404269590973854,
+            0.015758398920297623,
+            0.015508348122239113,
+            0.020406905561685562,
+            0.007150373421609402,
+            0.00764237716794014,
+            -0.015851959586143494,
+            -0.012855778448283672,
+            -0.008626826107501984,
+            0.025648877024650574,
+            0.012870727106928825,
+            -0.004323471337556839,
+            -0.019025959074497223,
+            -0.008698932826519012,
+            0.010166831314563751,
+            0.028803322464227676,
+            0.0276266448199749,
+            0.025868117809295654,
+            0.0035957619547843933,
+            -0.020418986678123474,
+            0.011496557854115963,
+            0.015019208192825317,
+            0.027256358414888382,
+            0.030719513073563576,
+            0.0006892085075378418,
+            -0.018702270463109016,
+            -0.016185497865080833,
+            -0.030674688518047333,
+            -0.02949659526348114,
+            -0.01567218452692032,
+            -0.030514389276504517,
+            0.010946966707706451,
+            -0.01885385252535343,
+            -0.023599868640303612,
+            -0.001717153936624527,
+            0.00272932555526495,
+            0.018800821155309677,
+            -0.03419581428170204,
+            0.015446607023477554,
+            0.032946549355983734,
+            0.004643246531486511,
+            -0.0039945002645254135,
+            0.006778813898563385,
+            -0.024404799565672874,
+            -0.0234895721077919
+          ],
+          "direction_agreement": 0.48314606741573035
+        },
+        "random_encoder_11": {
+          "onnx_sha256": "a848b11f9d64989eb4945a18b92e7d3116afb4385bbd92411cf00c95e3887810",
+          "q_differences": [
+            -0.014368079602718353,
+            0.02180364355444908,
+            0.0014509335160255432,
+            0.029670577496290207,
+            -0.009466946125030518,
+            0.0471222959458828,
+            0.00010136514902114868,
+            -0.007970288395881653,
+            0.043689288198947906,
+            0.04470766708254814,
+            0.008323371410369873,
+            -0.0021264776587486267,
+            -0.0077469199895858765,
+            -0.02477090060710907,
+            0.00650942325592041,
+            0.01429411768913269,
+            0.016008451581001282,
+            0.009189445525407791,
+            0.013690886087715626,
+            0.0047314828261733055,
+            0.011150557547807693,
+            -0.012051675468683243,
+            0.0022395700216293335,
+            -0.0021351128816604614,
+            0.002751905471086502,
+            0.03485546261072159,
+            0.009297594428062439,
+            0.012666430324316025,
+            0.0008448362350463867,
+            -0.0002736896276473999,
+            0.0045287758111953735,
+            0.0068597495555877686,
+            -0.004603985697031021,
+            -0.00494893454015255,
+            -0.017651334404945374,
+            5.0671398639678955e-05,
+            -0.030954349786043167,
+            -0.03131597116589546,
+            -0.011199072003364563,
+            -0.029492557048797607,
+            0.032792866230010986,
+            -0.023684129118919373,
+            0.011080153286457062,
+            0.013079524040222168,
+            0.01111368928104639,
+            0.00498981773853302,
+            0.012753639370203018,
+            0.01893385499715805,
+            0.01669340580701828,
+            -0.01901812106370926,
+            0.004810776561498642,
+            -0.025605343282222748,
+            -0.01247052475810051,
+            0.006894037127494812,
+            -0.0030005797743797302,
+            0.005679361522197723,
+            -0.020507648587226868,
+            -0.015846677124500275,
+            -0.0018352530896663666,
+            -0.028873272240161896,
+            0.004139982163906097,
+            0.004569869488477707,
+            -0.0024010837078094482,
+            -0.004767261445522308,
+            -0.009606690146028996,
+            -0.014598735608160496,
+            -0.014054592698812485,
+            0.0013469234108924866,
+            -0.00931013748049736,
+            -0.0031257346272468567,
+            -0.007291790097951889,
+            -0.009664993733167648,
+            0.002034686505794525,
+            0.002806832082569599,
+            -0.016454853117465973,
+            0.010015364736318588,
+            0.013682468794286251,
+            -0.019619792699813843,
+            -0.000621892511844635,
+            0.009295646101236343,
+            -0.017142698168754578,
+            -0.012293770909309387,
+            -0.03457595780491829,
+            -0.02713381126523018,
+            -0.033445823937654495,
+            -0.02006107196211815,
+            -0.013892737217247486,
+            -0.015015598386526108,
+            -0.020700398832559586,
+            -0.016639038920402527,
+            -0.005626864731311798,
+            0.019608117640018463,
+            0.027071554213762283,
+            -0.005766049027442932,
+            -0.03278791159391403,
+            -0.018286440521478653,
+            2.0995736122131348e-05,
+            -0.018388919532299042,
+            -0.007109642028808594,
+            -0.011324122548103333
+          ],
+          "direction_agreement": 0.550561797752809
+        },
+        "raw_state_11": {
+          "onnx_sha256": "f5eecef89117ab2a0e3387c922fc68045937646198b905ce378f7876ee06069f",
+          "q_differences": [
+            0.03730157017707825,
+            0.03909854590892792,
+            0.030741795897483826,
+            0.06935036182403564,
+            -0.040270909667015076,
+            0.055334463715553284,
+            -0.01830171048641205,
+            -0.0008570104837417603,
+            0.08364903926849365,
+            0.03965619206428528,
+            0.004777193069458008,
+            -0.017672628164291382,
+            -0.016526401042938232,
+            -0.015033185482025146,
+            -0.020280763506889343,
+            0.0032937973737716675,
+            -0.022374942898750305,
+            -0.01714932918548584,
+            0.04005320742726326,
+            0.019162535667419434,
+            -0.025372326374053955,
+            0.011942252516746521,
+            -0.022597849369049072,
+            -0.03488348424434662,
+            0.0013775452971458435,
+            0.02602238953113556,
+            -0.006250761449337006,
+            0.008622691035270691,
+            -0.01935221254825592,
+            -0.045474350452423096,
+            0.06551368534564972,
+            0.014956489205360413,
+            0.001309707760810852,
+            -0.05606161803007126,
+            -0.023125305771827698,
+            -0.03569963574409485,
+            -0.05279964208602905,
+            -0.05212590843439102,
+            0.0033733993768692017,
+            -0.01788945496082306,
+            0.039472442120313644,
+            -0.03598690778017044,
+            0.014688864350318909,
+            0.058376818895339966,
+            0.028982438147068024,
+            0.031172633171081543,
+            0.0024074167013168335,
+            0.06259332597255707,
+            0.1124073714017868,
+            -0.005839906632900238,
+            -0.009063318371772766,
+            -0.043120115995407104,
+            -0.03712703287601471,
+            0.013226434588432312,
+            -0.0034113526344299316,
+            0.01760457456111908,
+            -0.03766900300979614,
+            -0.05334097892045975,
+            0.004520222544670105,
+            -0.023941725492477417,
+            -0.003802359104156494,
+            0.0329030305147171,
+            -0.03766822814941406,
+            -0.005910441279411316,
+            -0.023775234818458557,
+            -0.04655754566192627,
+            -0.04794589430093765,
+            0.009264402091503143,
+            0.01606665551662445,
+            -0.011819630861282349,
+            -0.03496237099170685,
+            -0.07034552842378616,
+            7.874518632888794e-05,
+            0.004867725074291229,
+            0.011774301528930664,
+            -0.025025591254234314,
+            -0.007046028971672058,
+            -0.04982665181159973,
+            -0.010688938200473785,
+            0.003011941909790039,
+            -0.026906505227088928,
+            -0.057416170835494995,
+            -0.0784827172756195,
+            -0.07235212624073029,
+            -0.05534923076629639,
+            -0.034867823123931885,
+            -0.050911933183670044,
+            -0.0232200026512146,
+            -0.07622064650058746,
+            -0.03384910523891449,
+            0.007405698299407959,
+            0.018102571368217468,
+            0.0894203782081604,
+            -0.022892378270626068,
+            -0.02274543046951294,
+            -0.026948660612106323,
+            0.011283934116363525,
+            -0.03938443213701248,
+            0.020171910524368286,
+            0.02582325041294098
+          ],
+          "direction_agreement": 0.47191011235955055
+        },
+        "pretrained_29": {
+          "onnx_sha256": "efb3f80e240170bb134d989f8573139bd03e8d1ff9a33ffe09346ee50eb8d5c8",
+          "q_differences": [
+            -0.006000049412250519,
+            -0.0002773851156234741,
+            0.006192207336425781,
+            0.006779715418815613,
+            0.008836492896080017,
+            0.021658435463905334,
+            -0.008791044354438782,
+            0.022442400455474854,
+            0.02108405902981758,
+            -0.002705499529838562,
+            -0.006905794143676758,
+            -0.026507005095481873,
+            0.0007568597793579102,
+            -0.030908584594726562,
+            -0.00537480041384697,
+            -0.02003246545791626,
+            0.016378551721572876,
+            -0.0023024380207061768,
+            0.0011800974607467651,
+            0.007784247398376465,
+            0.014278486371040344,
+            0.0008131563663482666,
+            0.034119442105293274,
+            0.01172943040728569,
+            0.02054154872894287,
+            0.044714316725730896,
+            0.018934622406959534,
+            0.0030087418854236603,
+            -0.0005275309085845947,
+            0.03736305236816406,
+            0.015301108360290527,
+            0.010118082165718079,
+            -0.007968828082084656,
+            -0.009437978267669678,
+            -4.410743713378906e-05,
+            0.001609794795513153,
+            -0.009429439902305603,
+            0.007705181837081909,
+            2.1457672119140625e-06,
+            0.0043251365423202515,
+            0.006201848387718201,
+            -0.02269361913204193,
+            -0.015698790550231934,
+            0.010088682174682617,
+            0.0008697435259819031,
+            0.0165371373295784,
+            -0.017701007425785065,
+            0.013975560665130615,
+            0.013623654842376709,
+            0.033973775804042816,
+            -0.01091214269399643,
+            -0.022547341883182526,
+            -0.026403041556477547,
+            -0.02954341098666191,
+            -0.012563973665237427,
+            -0.018744437023997307,
+            0.0030669867992401123,
+            -0.027485335245728493,
+            -0.008212719112634659,
+            -0.018102124333381653,
+            -0.01969006657600403,
+            -0.04085615277290344,
+            -0.03732854127883911,
+            -0.03524293005466461,
+            -0.04138188064098358,
+            -0.028709731996059418,
+            -0.03890474885702133,
+            -0.03607338294386864,
+            -0.037664785981178284,
+            -0.020687229931354523,
+            -0.005374185740947723,
+            -0.018527604639530182,
+            -0.032362595200538635,
+            -0.011532343924045563,
+            -0.02176031470298767,
+            0.0006813108921051025,
+            0.02404969558119774,
+            0.03785862401127815,
+            0.0044135600328445435,
+            0.00907832756638527,
+            0.004721043631434441,
+            -0.016440369188785553,
+            -0.03002084791660309,
+            -0.02502630650997162,
+            -0.0188884437084198,
+            -0.011198669672012329,
+            -0.0008370727300643921,
+            -0.007256150245666504,
+            -0.015372700989246368,
+            0.01653338223695755,
+            -0.021158376708626747,
+            -0.008162030950188637,
+            -0.05107954144477844,
+            -0.009460628032684326,
+            -0.049219436943531036,
+            -0.027454784139990807,
+            -0.019779305905103683,
+            -0.010564291849732399,
+            -0.02040756866335869,
+            -0.027681447565555573
+          ],
+          "direction_agreement": 0.5280898876404494
+        },
+        "random_encoder_29": {
+          "onnx_sha256": "2b40f2359fd177924c1efa7c966ef5b53ba1eaac6452439be35bdcda06ce67d7",
+          "q_differences": [
+            0.015971504151821136,
+            0.03775200992822647,
+            0.020933374762535095,
+            0.021661553531885147,
+            0.005488663911819458,
+            0.04196716845035553,
+            -0.005630865693092346,
+            0.0031428933143615723,
+            0.03940042853355408,
+            0.049162957817316055,
+            0.01272478699684143,
+            -0.027638718485832214,
+            -0.027779504656791687,
+            -0.053353503346443176,
+            -0.014409877359867096,
+            0.026527252048254013,
+            -0.009180031716823578,
+            0.01235826313495636,
+            0.00040549784898757935,
+            -0.006560109555721283,
+            0.006615079939365387,
+            -0.014201849699020386,
+            -0.007229447364807129,
+            0.003325439989566803,
+            -0.006592165678739548,
+            0.03757847845554352,
+            -0.0054144784808158875,
+            0.0042286887764930725,
+            -0.031603097915649414,
+            -0.012379288673400879,
+            0.008937545120716095,
+            -0.0014871805906295776,
+            -0.019297190010547638,
+            -0.03467053174972534,
+            -0.017719820141792297,
+            -0.04030853509902954,
+            -0.0283430814743042,
+            -0.06725315749645233,
+            -0.016822174191474915,
+            -0.06030736863613129,
+            -0.0025882944464683533,
+            -0.04732111841440201,
+            -0.0072670578956604,
+            0.006410174071788788,
+            0.00430627167224884,
+            0.03471437096595764,
+            -0.022536635398864746,
+            0.027646444737911224,
+            -0.001070752739906311,
+            -0.015536464750766754,
+            -0.005644544959068298,
+            -0.04133228957653046,
+            -0.014504477381706238,
+            -0.0025986656546592712,
+            -0.01055249571800232,
+            -0.01360398530960083,
+            -0.04026728868484497,
+            -0.014487221837043762,
+            -0.029282987117767334,
+            -0.04197556525468826,
+            -0.020227134227752686,
+            -0.02557411789894104,
+            -0.06758413463830948,
+            -0.027740538120269775,
+            -0.04707896709442139,
+            -0.06952634453773499,
+            -0.07015005499124527,
+            -0.0384027436375618,
+            -0.04055264592170715,
+            -0.022184312343597412,
+            -0.0073264241218566895,
+            -0.04203800484538078,
+            -0.01026565209031105,
+            -0.004828345030546188,
+            -0.03769312798976898,
+            -0.005636841058731079,
+            -0.007051022723317146,
+            -0.022250168025493622,
+            -0.019071899354457855,
+            -0.006461452692747116,
+            -0.07005846500396729,
+            -0.062105923891067505,
+            -0.10427334159612656,
+            -0.0775928944349289,
+            -0.0833817571401596,
+            -0.06764788925647736,
+            -0.06320731341838837,
+            -0.06291273981332779,
+            -0.0742863267660141,
+            -0.07564844191074371,
+            -0.0330163836479187,
+            -0.029730215668678284,
+            -0.02929466962814331,
+            -0.04247969388961792,
+            -0.03209693729877472,
+            -0.04158918559551239,
+            -0.024463996291160583,
+            -0.045933738350868225,
+            -0.013897225260734558,
+            -0.04159829765558243
+          ],
+          "direction_agreement": 0.47191011235955055
+        },
+        "raw_state_29": {
+          "onnx_sha256": "e1af4f8e6c0cb33d2556a473afe1ad99daf2959740dabdbe61566724f8748f14",
+          "q_differences": [
+            -0.003185063600540161,
+            0.015488117933273315,
+            0.028967946767807007,
+            0.01898007094860077,
+            -0.02177278697490692,
+            0.037352338433265686,
+            -0.011088371276855469,
+            0.014184914529323578,
+            0.04723384976387024,
+            0.02956274151802063,
+            0.026300951838493347,
+            -0.026869505643844604,
+            -0.0040766894817352295,
+            -0.03658279776573181,
+            -0.0037049800157546997,
+            0.008493363857269287,
+            -0.017867743968963623,
+            0.015550166368484497,
+            0.0027866289019584656,
+            0.021977201104164124,
+            0.05310007929801941,
+            0.02128949761390686,
+            0.010141491889953613,
+            0.02908770740032196,
+            0.014627009630203247,
+            0.07734043896198273,
+            0.007948428392410278,
+            0.035070642828941345,
+            -0.010222464799880981,
+            0.024514004588127136,
+            0.019668743014335632,
+            0.025336861610412598,
+            0.008576616644859314,
+            -0.007561251521110535,
+            -0.018942072987556458,
+            0.0014312416315078735,
+            -0.042994424700737,
+            -0.055758439004421234,
+            -0.01450154185295105,
+            -0.021207451820373535,
+            0.013066761195659637,
+            -0.028968796133995056,
+            -0.0012893974781036377,
+            0.0070954859256744385,
+            -0.01310594379901886,
+            0.03265596926212311,
+            -0.00793156772851944,
+            0.022760257124900818,
+            0.020501479506492615,
+            0.009776167571544647,
+            0.010857909917831421,
+            -0.016260772943496704,
+            -0.008276686072349548,
+            0.019911110401153564,
+            0.013193830847740173,
+            0.009115979075431824,
+            -0.016538098454475403,
+            0.0006335824728012085,
+            -0.0009761154651641846,
+            -0.012241296470165253,
+            -0.009154662489891052,
+            0.007834777235984802,
+            -0.025936946272850037,
+            -0.002394929528236389,
+            -0.01809626817703247,
+            -0.038036443293094635,
+            -0.02381083369255066,
+            0.004250377416610718,
+            0.007196575403213501,
+            0.009682446718215942,
+            -0.013062536716461182,
+            -0.009379521012306213,
+            0.002155214548110962,
+            0.005142569541931152,
+            0.008584201335906982,
+            -0.0032651424407958984,
+            -0.0025904253125190735,
+            -0.010194994509220123,
+            -0.0029942020773887634,
+            0.0024122893810272217,
+            -0.0050593167543411255,
+            0.001325368881225586,
+            -0.03270520269870758,
+            -0.018164515495300293,
+            -0.006537511944770813,
+            -0.00738091766834259,
+            -0.011123314499855042,
+            -0.006685167551040649,
+            -0.021791815757751465,
+            -0.01487964391708374,
+            -0.005480095744132996,
+            -0.003439992666244507,
+            0.041887179017066956,
+            -0.025310784578323364,
+            0.0044688880443573,
+            -0.046450480818748474,
+            -0.008622035384178162,
+            -0.023615911602973938,
+            0.02121235430240631,
+            0.010752364993095398
+          ],
+          "direction_agreement": 0.4606741573033708
+        },
+        "pretrained_47": {
+          "onnx_sha256": "bd45c2d78cd600d86c74d22d468bd336e13f3f6f4128faa4eb7a032c3d4fb771",
+          "q_differences": [
+            0.03100840374827385,
+            0.02752044051885605,
+            0.028919540345668793,
+            0.039139363914728165,
+            0.019063077867031097,
+            0.030329931527376175,
+            0.012718170881271362,
+            0.03024224564433098,
+            0.04292725771665573,
+            0.03817451372742653,
+            -0.00817590206861496,
+            -0.009071342647075653,
+            -0.016099315136671066,
+            -0.05024518817663193,
+            0.01667042076587677,
+            -0.027190499007701874,
+            0.028180662542581558,
+            -0.011707775294780731,
+            -0.014535884372889996,
+            -0.0037104785442352295,
+            0.0032844580709934235,
+            0.009740814566612244,
+            -0.0030633658170700073,
+            0.008873667567968369,
+            0.04563519358634949,
+            0.0760766863822937,
+            0.020340323448181152,
+            0.023585330694913864,
+            0.02004782110452652,
+            0.036275677382946014,
+            -0.004393167793750763,
+            0.022882714867591858,
+            0.007452316582202911,
+            -0.0404176265001297,
+            0.0010548233985900879,
+            0.015555009245872498,
+            -0.005799315869808197,
+            0.015076711773872375,
+            0.010593131184577942,
+            0.004215572029352188,
+            0.02076558768749237,
+            0.03352078050374985,
+            0.0015669353306293488,
+            0.02189955860376358,
+            0.02084863930940628,
+            0.04200125113129616,
+            0.025919370353221893,
+            0.029102519154548645,
+            0.031269416213035583,
+            0.021618306636810303,
+            -0.008696794509887695,
+            0.009359441697597504,
+            -0.012314267456531525,
+            -0.006689081899821758,
+            0.007981836795806885,
+            0.01770208403468132,
+            -0.010116539895534515,
+            -0.034981779754161835,
+            0.033140163868665695,
+            0.016467764973640442,
+            -0.03027281165122986,
+            -0.033753156661987305,
+            -0.030671481043100357,
+            -0.026234440505504608,
+            -0.016475748270750046,
+            -0.004903919994831085,
+            -0.014319743029773235,
+            -0.013283047825098038,
+            -0.014639776200056076,
+            0.00017441436648368835,
+            -0.02732853591442108,
+            -0.009440425783395767,
+            -0.04608328267931938,
+            0.0033632293343544006,
+            0.013692352920770645,
+            0.031859684735536575,
+            0.01322903111577034,
+            0.025046879425644875,
+            0.018943659961223602,
+            0.01436719298362732,
+            -0.02848963439464569,
+            -0.019147757440805435,
+            0.009023502469062805,
+            -0.011244839057326317,
+            -0.02102922648191452,
+            -0.044588085263967514,
+            -0.010655306279659271,
+            -0.0217081680893898,
+            0.014654126018285751,
+            0.0015484020113945007,
+            -0.01833990216255188,
+            0.002169948071241379,
+            -0.01602105051279068,
+            0.014623528346419334,
+            -0.03589716553688049,
+            -0.02221795544028282,
+            0.0020608119666576385,
+            0.008456818759441376,
+            0.01114564947783947,
+            -0.018924832344055176
+          ],
+          "direction_agreement": 0.5393258426966292
+        },
+        "random_encoder_47": {
+          "onnx_sha256": "04438ada06ab509e526b1cfebb83e58522ffa04add8e1e28a79196bce9c9c1aa",
+          "q_differences": [
+            -0.0002584308385848999,
+            0.009523853659629822,
+            0.00152549147605896,
+            -0.007608778774738312,
+            -0.015879489481449127,
+            -0.015380218625068665,
+            -0.013569176197052002,
+            -0.01515798270702362,
+            -0.020005427300930023,
+            0.01146303117275238,
+            -0.021083466708660126,
+            -0.0350908488035202,
+            -0.00011461973190307617,
+            -0.03237763047218323,
+            -0.00010082125663757324,
+            -0.004758626222610474,
+            0.012229278683662415,
+            -0.0101613849401474,
+            -0.025698989629745483,
+            0.01942671835422516,
+            -0.011320076882839203,
+            -0.031493812799453735,
+            -0.02333959937095642,
+            -0.00855894386768341,
+            -0.027357444167137146,
+            0.0016384869813919067,
+            -0.03497709333896637,
+            -0.007941275835037231,
+            -0.014383435249328613,
+            -0.013981834053993225,
+            -0.024304509162902832,
+            -0.027206629514694214,
+            -0.041921861469745636,
+            -0.03956187516450882,
+            -0.028465136885643005,
+            -0.06619004905223846,
+            -0.035193175077438354,
+            -0.025362908840179443,
+            -0.002363055944442749,
+            -0.04436558485031128,
+            0.007186286151409149,
+            -0.024542003870010376,
+            -0.014170445501804352,
+            -0.008743882179260254,
+            -0.008836597204208374,
+            -0.005870044231414795,
+            -0.005105145275592804,
+            0.006875470280647278,
+            0.01412859559059143,
+            -0.026874586939811707,
+            -0.01883070170879364,
+            -0.03173685073852539,
+            -0.018206603825092316,
+            -0.007824726402759552,
+            -0.017303451895713806,
+            -0.003378748893737793,
+            -0.03684678673744202,
+            -0.04341030865907669,
+            -0.01836666464805603,
+            -0.03702504187822342,
+            -0.024045206606388092,
+            -0.010958433151245117,
+            -0.0013460367918014526,
+            -0.0124274343252182,
+            -0.005185436457395554,
+            -0.013766027987003326,
+            -0.0039242953062057495,
+            -0.011990830302238464,
+            -0.012839071452617645,
+            -0.009316779673099518,
+            -0.026403702795505524,
+            -0.030673444271087646,
+            -0.03219856321811676,
+            -0.019067414104938507,
+            -0.017311543226242065,
+            -0.01941084861755371,
+            -0.012907363474369049,
+            -0.03364463150501251,
+            -0.0450514554977417,
+            -0.01672516018152237,
+            -0.023863576352596283,
+            -0.03669286519289017,
+            -0.04374714195728302,
+            -0.032204605638980865,
+            -0.029622122645378113,
+            -0.016072064638137817,
+            -0.03592599555850029,
+            -0.02475757896900177,
+            -0.042406752705574036,
+            -0.04065413773059845,
+            -0.01675814390182495,
+            -0.010966956615447998,
+            0.009711980819702148,
+            -0.032836124300956726,
+            -0.01986304670572281,
+            -0.04793022945523262,
+            -0.009318873286247253,
+            -0.042887330055236816,
+            -0.016444407403469086,
+            -0.0296669602394104
+          ],
+          "direction_agreement": 0.48314606741573035
+        },
+        "raw_state_47": {
+          "onnx_sha256": "fd623ff457da42630f9f7b53d3815f198e0b49df730f9e782aafe794e3a3627f",
+          "q_differences": [
+            0.00021348148584365845,
+            0.019137240946292877,
+            0.021212629973888397,
+            0.06422750651836395,
+            0.011610031127929688,
+            0.0302489772439003,
+            -0.0012651756405830383,
+            0.03497428447008133,
+            0.04934421181678772,
+            0.06461431086063385,
+            0.01348714530467987,
+            -0.03931194543838501,
+            0.0010366067290306091,
+            -0.018852733075618744,
+            -0.01422165334224701,
+            0.0017336159944534302,
+            0.033714428544044495,
+            0.009775415062904358,
+            0.014865629374980927,
+            0.039542704820632935,
+            0.051292531192302704,
+            -0.010385826230049133,
+            0.0025949403643608093,
+            0.019541777670383453,
+            -0.0012922435998916626,
+            0.05712386220693588,
+            -0.006455563008785248,
+            0.015047997236251831,
+            0.04066580533981323,
+            0.013580754399299622,
+            0.05391580983996391,
+            0.041782550513744354,
+            0.033007487654685974,
+            0.010509833693504333,
+            -0.004724487662315369,
+            -0.0054475367069244385,
+            -0.03698001801967621,
+            -0.015841729938983917,
+            0.021226346492767334,
+            -0.010109968483448029,
+            -0.0023067519068717957,
+            -0.01724926382303238,
+            -0.0037654340267181396,
+            0.03874282166361809,
+            0.029974956065416336,
+            0.004599258303642273,
+            -0.005198866128921509,
+            0.05914149805903435,
+            0.0644344761967659,
+            -0.011685416102409363,
+            0.006711408495903015,
+            -0.016613975167274475,
+            -0.002907693386077881,
+            0.025032833218574524,
+            -0.004981227219104767,
+            0.00860922783613205,
+            -0.006358474493026733,
+            -0.025598138570785522,
+            0.018083535134792328,
+            0.0030510500073432922,
+            -0.001341305673122406,
+            -0.0012338533997535706,
+            -0.012033097445964813,
+            -0.0012111291289329529,
+            0.011053800582885742,
+            -0.01441233605146408,
+            -0.028414428234100342,
+            -0.009576663374900818,
+            -0.004737719893455505,
+            -0.008547857403755188,
+            -0.018404841423034668,
+            -0.029033787548542023,
+            0.007539436221122742,
+            0.02761004865169525,
+            0.015047430992126465,
+            0.02240067720413208,
+            0.02287954092025757,
+            -0.007090456783771515,
+            -0.011169247329235077,
+            0.012354746460914612,
+            -0.006818816065788269,
+            -0.012820929288864136,
+            -0.04451450705528259,
+            -0.039075180888175964,
+            -0.0212736576795578,
+            0.0067842453718185425,
+            -0.019036009907722473,
+            4.851818084716797e-05,
+            -0.03730060160160065,
+            -0.021962814033031464,
+            -0.018066681921482086,
+            -0.02498311549425125,
+            -0.0071237534284591675,
+            -0.036538973450660706,
+            -0.012432724237442017,
+            -0.04618164896965027,
+            0.0020050033926963806,
+            -0.05245765298604965,
+            -9.540468454360962e-05,
+            -0.008682623505592346
+          ],
+          "direction_agreement": 0.47191011235955055
+        }
+      }
+    }
+  },
   "full_slate_pilot": {
     "manifest": {
       "schema": "play-replay-slates-v1",

@@ -628,22 +628,29 @@ def report(data):
     paired = data.get("paired_replay_ablation")
     if paired:
         protocol = next(iter(paired["members"].values()))["selected"]["paired_supervision"]
+        choices = paired.get("choice_audit", {})
+        ordering = paired.get("q_order_audit", {}).get("models", {})
+        hours = sum(member["selected"]["wall_seconds"] for member in paired["members"].values()) / 3600
         lines.extend(["", "## Training with paired play advantages", "",
                       f"The auxiliary objective used {protocol['layout_count']} state-matched training layouts. "
                       "Each alternative's label was its discounted return relative to the mean native return, "
                       "averaged over the original and repeated slates. The labels measure a short intervention "
                       "followed by native control. A Huber loss on Q differences had weight "
                       f"{protocol['weight']:.2f} on every {protocol['batch_interval']}th training batch. "
-                      "The base TD objective, frozen-encoder comparison, and evaluation protocol stayed fixed.", "",
+                      "The base TD objective, frozen-encoder comparison, and evaluation protocol stayed fixed. "
+                      f"Training took {hours:.2f} hours on the RTX 3060.", "",
                       f"The three-seed comparison **{status(paired['pass'])}** the Gate 17B inequalities.", "",
-                      "| Arm | TD | TD change | FQE | FQE change |",
-                      "|---|---:|---:|---:|---:|"])
+                      "| Arm | TD | TD change | FQE | FQE change | Validation overrides | Replay-order agreement |",
+                      "|---|---:|---:|---:|---:|---:|---:|"])
         for arm, member in paired["members"].items():
             selected = member["selected"]
             control = paired["all_tick_fixed_alpha_controls"][arm]
             td, fqe = selected["best_validation_td"], selected["fqe_initial_value"]
+            overrides = choices.get(arm, {}).get("overrides", "Unavailable")
+            agreement = ordering.get(arm, {}).get("direction_agreement")
+            value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
             lines.append(f"| {arm} | {td:.5f} | {td - control['best_validation_td']:+.5f} | "
-                         f"{fqe:.5f} | {fqe - control['fqe_initial_value']:+.5f} |")
+                         f"{fqe:.5f} | {fqe - control['fqe_initial_value']:+.5f} | {overrides} | {value} |")
     if data["ort_input_caching_ablation"]:
         ablation = data["ort_input_caching_ablation"]
         original = ablation["original"]["latency_ms_p50_p95_p99"][2]

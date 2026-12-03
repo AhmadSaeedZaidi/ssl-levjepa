@@ -135,6 +135,24 @@ The matched fixed-alpha comparison **failed** the Gate 17B inequalities. These c
 An always-native ordering would agree on 43/89 informative replay pairs. Each pair still compares one realized rollout per action.
 
 
+## Training with paired play advantages
+
+The auxiliary objective used 28 state-matched training layouts. Each alternative's label was its discounted return relative to the mean native return, averaged over the original and repeated slates. The labels measure a short intervention followed by native control. A Huber loss on Q differences had weight 0.15 on every 16th training batch. The base TD objective, frozen-encoder comparison, and evaluation protocol stayed fixed. Training took 0.91 hours on the RTX 3060.
+
+The three-seed comparison **failed** the Gate 17B inequalities.
+
+| Arm | TD | TD change | FQE | FQE change | Validation overrides | Replay-order agreement |
+|---|---:|---:|---:|---:|---:|---:|
+| pretrained_11 | 0.04200 | +0.00004 | -0.11762 | +0.00412 | 19 | 48.3% |
+| random_encoder_11 | 0.04056 | +0.00005 | -0.06249 | +0.00485 | 703 | 55.1% |
+| raw_state_11 | 0.04294 | +0.00009 | -0.10633 | -0.00408 | 17 | 47.2% |
+| pretrained_29 | 0.04232 | -0.00003 | -0.04098 | +0.00452 | 763 | 52.8% |
+| random_encoder_29 | 0.04218 | +0.00001 | -0.03675 | +0.01017 | 924 | 47.2% |
+| raw_state_29 | 0.04205 | +0.00007 | 0.03792 | +0.15057 | 781 | 46.1% |
+| pretrained_47 | 0.04245 | +0.00001 | -0.11092 | +0.00491 | 947 | 53.9% |
+| random_encoder_47 | 0.04241 | -0.00003 | -0.07993 | +0.00063 | 680 | 48.3% |
+| raw_state_47 | 0.04239 | +0.00008 | -0.03599 | -0.00549 | 838 | 47.2% |
+
 In the preliminary 11v11 timing trial, p99 was 3.23 ms with the existing scorer and 3.68 ms with reused ONNX input buffers. The same graph and layout seeds were used in both runs while the GPU sweep continued. The formal trial uses the existing scorer.
 
 
@@ -275,5 +293,7 @@ Run `conservative_slate collect` on the repeatable warm-up build into `complete_
 Run `conservative_slate supplement-probe` with the same data and checkpoints to write `complete_slates/supplement_probe.json`.
 
 Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 checkpoints and packed Round-3 corpus under `fit_raw_skip`.
+
+Pack the matched training targets with `conservative_slate pack-advantages`. Then repeat the raw-state sweep with `--paired-supervision` pointing to that data. Save the result under `fit_paired_replay`.
 
 Use `conservative_slate collect --repeat-training` to capture the same training layouts in a new directory. Run `conservative_slate measure-repeatability` with both datasets.

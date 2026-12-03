@@ -667,17 +667,22 @@ def report(data):
         rows = frozen["qualified"]
         total = sum(len(session["layouts"]) for session in slate["manifest"]["sessions"])
         train, val, test = (sum(row["split"] == split for row in rows) for split in ("train", "validation", "test"))
-        noise = np.median([abs(row["native_repeat_delta"]) for row in rows])
+        outcomes = [outcome for session in slate["manifest"]["sessions"] for layout in session["layouts"]
+                    for outcome in layout["outcomes"].values()]
+        shots, goals = (sum(outcome[metric] for outcome in outcomes) for metric in ("shots", "goals"))
+        median, p95 = np.quantile([abs(row["native_repeat_delta"]) for row in rows], [.5, .95])
+        test_sessions = sum(session["split"] == "test" for session in slate["manifest"]["sessions"])
         lines.extend(["## Full-slate outcome probe", "",
                       "Each layout supplied all six plays and an extra native run after one recorded warm-up. "
                       "Each non-native play lasted up to two seconds and native control continued until 12 seconds. "
                       f"{len(rows)}/{total} layouts matched on the logged predecision state and action delivery. "
                       f"The qualified train, validation and test splits contained {train}, {val} and {test} layouts "
                       "from separate simulator sessions.", "",
-                      f"The absolute difference between the two native discounted returns had median {noise:.3f}. "
+                      f"The {len(outcomes)} segments produced {shots} shots and {goals} official goals. The absolute "
+                      f"difference between the two native discounted returns had median {median:.3f} and p95 {p95:.3f}. "
                       "The target subtracts the mean of those two returns from each alternative's single rollout. "
-                      "Ridge fits and normalization used the training layouts only. The small test set makes the "
-                      "ordering estimates exploratory.", "",
+                      f"Ridge fits and normalization used the training layouts only. The {test_sessions} independent "
+                      "test sessions make the ordering estimates exploratory.", "",
                       "| Input | Test RMSE | Play-order agreement |",
                       "|---|---:|---:|"])
         for name, model in frozen["models"].items():

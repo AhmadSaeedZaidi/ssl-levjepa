@@ -198,6 +198,23 @@ The original ONNX models also ranked native against the assigned alternative. Of
 
 This outcome pilot measures short interventions. The learned policies and Gate 17B are evaluated in the conservative TD sweep above.
 
+## Full-slate outcome probe
+
+Each layout supplied all six plays and an extra native run after one recorded warm-up. Each non-native play lasted up to two seconds and native control continued until 12 seconds. 48/48 layouts matched on the logged predecision state and action delivery. The qualified train, validation and test splits contained 32, 8 and 8 layouts from separate simulator sessions.
+
+The 336 segments produced 89 shots and 7 official goals. The absolute difference between the two native discounted returns had median 0.034 and p95 3.238. The target subtracts the mean of those two returns from each alternative's single rollout. Ridge fits and normalization used the training layouts only. The 2 independent test sessions make the ordering estimates exploratory.
+
+| Input | Test RMSE | Play-order agreement |
+|---|---:|---:|
+| play_mean | 1.185 | 43.5% |
+| raw_state | 1.147 | 57.4% |
+| random_encoder_11 | 1.492 | 57.4% |
+| pretrained_11 | 1.774 | 42.6% |
+| random_encoder_29 | 1.469 | 50.4% |
+| pretrained_29 | 1.489 | 47.0% |
+| random_encoder_47 | 1.476 | 54.8% |
+| pretrained_47 | 1.378 | 49.6% |
+
 ## Reproduction
 
 Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. Record round 1, train Stage 1, fit the first behavior policy, record and fit round 2, record round 3, run the final sweep, qualify isolated inference, and run the paired live comparison. Fixed-play selection uses a separate validation schedule and can run during Stage 1. Pass the archived issue #15 live directory to `conservative_report --prior-live` to reproduce the switch comparison.
@@ -207,3 +224,5 @@ For the recorded warm-up qualification, build with `play_rollout build --reprodu
 Use `conservative_replay --follow-up` for the longer observation schedule and save it under `warmup_replay/follow_up`. Use `--sweep` with the original final sweep to reproduce the Q ordering audit.
 
 Use `conservative_sweep --phase final --epochs 80 --decision-boundary` with the expanded Stage-1 checkpoints and packed Round-3 corpus. Save the run under `fit_decision_boundary`.
+
+Run `conservative_slate collect` on the repeatable warm-up build into `complete_slates`. Use `conservative_slate probe` with the expanded Stage-1 checkpoints and write `complete_slates/frozen_probe.json`.

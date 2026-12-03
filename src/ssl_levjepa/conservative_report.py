@@ -244,6 +244,19 @@ def audit_full_slates(root, expanded):
                     != expanded["seeds"][str(seed)]["checkpoint_sha256"]):
                 raise ValueError("Feature supplement audit uses a different expanded encoder checkpoint")
         record["supplement_probe"] = supplement
+    repeat = root.parent / "repeated_training_slates"
+    repeat_path = repeat / "rank_repeatability.json"
+    if repeat_path.exists():
+        repeat_manifest = repeat / "manifest.json"
+        scores = read(repeat_path)
+        repeated = read(repeat_manifest)
+        training = [row["layout_seed"] for session in manifest["sessions"] if session["split"] == "train"
+                    for row in session["layouts"]]
+        if (scores["manifest_sha256"] != [record["manifest_sha256"], checksum(repeat_manifest)]
+                or not repeated["repeated_training"] or any(session["split"] != "train" for session in repeated["sessions"])
+                or [row["layout_seed"] for row in scores["layouts"]] != training):
+            raise ValueError("Repeated slates differ from the registered training layouts")
+        record["repeatability"] = scores
     return record
 
 
@@ -769,6 +782,23 @@ def report(data):
             value = f"{agreement:.1%}" if agreement is not None else "Unavailable"
             lines.append(f"| {name} | {metric['rmse']:.3f} | {value} |")
         lines.append("")
+    if slate and slate.get("repeatability"):
+        repeated = slate["repeatability"]
+        layouts = repeated["layouts"]
+        matched = sum(all(row["parity"].values()) for row in layouts)
+        lines.extend(["## Repeatability of play outcomes", "",
+                      f"Each full training slate ran again in a fresh simulator session. "
+                      f"{matched}/{len(layouts)} layouts matched on the recorded decision state and action delivery "
+                      "within and across sessions. The table uses those matched layouts. Play pairs tied in both "
+                      "runs were excluded, and an asymmetric tie contributed half credit. The intervals resample "
+                      "sessions within arena.", "",
+                      "| Outcome | Informative play pairs | Direction agreement | 95% interval |",
+                      "|---|---:|---:|---:|"])
+        for field, row in repeated["outcomes"].items():
+            rate = "Unavailable" if row["agreement"] is None else f"{row['agreement']:.1%}"
+            interval = "Unavailable" if row["ci95"] is None else f"[{row['ci95'][0]:.1%}, {row['ci95'][1]:.1%}]"
+            lines.append(f"| {field} | {row['informative_pairs']} | {rate} | {interval} |")
+        lines.append("")
     lines.extend(["## Reproduction", "",
                   "Use the play_rollout build, conservative_campaign, multi_arena_stage1, train_play pack, "
                   "conservative_sweep, conservative_live, and conservative_report entry points in ssl_levjepa. "
@@ -798,6 +828,9 @@ def report(data):
     if raw_skip:
         lines.extend(["Run `conservative_sweep --phase final --epochs 80 --raw-skip` with the expanded Stage-1 "
                       "checkpoints and packed Round-3 corpus under `fit_raw_skip`.", ""])
+    if slate and slate.get("repeatability"):
+        lines.extend(["Use `conservative_slate collect --repeat-training` to capture the same training layouts "
+                      "in a new directory. Run `conservative_slate measure-repeatability` with both datasets.", ""])
     return "\n".join(lines)
 
 

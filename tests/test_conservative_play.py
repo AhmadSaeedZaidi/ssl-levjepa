@@ -9,7 +9,8 @@ import torch
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
-from ssl_levjepa.conservative_slate import LAYOUTS_PER_SESSION, ridge_predictions, schedule as slate_schedule, summarize_slate
+from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, outcome_rank_credit, ridge_predictions,
+                                            schedule as slate_schedule, summarize_slate)
 from ssl_levjepa.experiment import write_json
 from ssl_levjepa.play_campaign import EVALUATION_FIELDS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, scoreboard_deltas, verify_hold
@@ -21,6 +22,14 @@ from ssl_levjepa.train_play import batch, decision_boundary_rows
 
 
 class ConservativePlayTest(unittest.TestCase):
+    def test_repeat_ordering_treats_asymmetric_ties_as_half_agreement(self):
+        signal = [0, 1, 0, 0, 0, 0]
+        tied = [0] * 6
+        self.assertEqual(outcome_rank_credit(signal, signal, .01), (5, 5))
+        self.assertEqual(outcome_rank_credit(signal, tied, .01), (2.5, 5))
+        self.assertEqual(outcome_rank_credit(signal, [0, -1, 0, 0, 0, 0], .01), (0, 5))
+        self.assertEqual(outcome_rank_credit(tied, tied, .01), (0, 0))
+
     def test_raw_skip_keeps_the_encoder_frozen_and_round_trips_its_value_path(self):
         model = PlayLearner("random_encoder", 11, raw_skip=True)
         self.assertTrue(all(not parameter.requires_grad for parameter in model.online.backbone.parameters()))

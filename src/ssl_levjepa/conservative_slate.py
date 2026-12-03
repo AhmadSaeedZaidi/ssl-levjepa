@@ -1,5 +1,6 @@
 """Collect session-separated outcomes for all six plays from each recorded native warm-up."""
 from argparse import ArgumentParser
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -22,6 +23,8 @@ SPLITS = ("train", "train", "train", "train", "validation", "test")
 RIDGE = .1
 RETURN_TIE = .01
 SUPPLEMENT_WEIGHT = .25
+REPEAT_THRESHOLDS = {"discounted_return": RETURN_TIE, "same_possession_xg": .001,
+                     "shots": 0, "goals": 0, "turnovers": 0}
 
 
 def schedule():
@@ -68,14 +71,15 @@ def summarize_slate(episodes, layout):
     return {"layout_seed": layout, "outcomes": outcomes}, inputs
 
 
-def collect(output, classes, java, controller, port, workers):
+def collect(output, classes, java, controller, port, workers, repeat_training=False):
     output.mkdir(parents=True, exist_ok=True)
     build_hash, controller_hash = checksum(classes.parent / "build.json"), checksum(controller)
 
     def run(job):
         index, (division, size, base, split) = job
         folder = output / f"{division}_{split}_{base}"
-        first = 712_000 + index * 100
+        first_episode = 714_000 if repeat_training else 712_000
+        first = first_episode + index * 100
         episodes = LAYOUTS_PER_SESSION * REPLAY_SLATE_SIZE
         capture_with_retry(folder, classes, java, controller, port=port + index * 10, division=division,
                            roster=[size, size], first=first, layout_first=base, episodes=episodes,
@@ -107,11 +111,13 @@ def collect(output, classes, java, controller, port, workers):
                 "trace_sha256": checksum(folder / "episodes.jsonl"), "protocol_sha256": checksum(protocol_path),
                 "selector_inputs_sha256": checksum(features)}
 
+    jobs = (job for job in schedule() if not repeat_training or job[-1] == "train")
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        sessions = list(pool.map(run, enumerate(schedule())))
+        sessions = list(pool.map(run, enumerate(jobs)))
     write_json(output / "manifest.json", {
         "schema": "play-replay-slates-v1", "duration_s": SECONDS, "return_discount": GAMMA,
         "build_sha256": build_hash, "controller_sha256": controller_hash, "sessions": sessions,
+        "repeated_training": repeat_training,
     })
 
 
@@ -272,6 +278,92 @@ def supplement_probe(data, stage1, output):
                         "models": results})
 
 
+def anchor_records(root, session):
+    folder = root / session["capture"]
+    if checksum(folder / "episodes.jsonl") != session["trace_sha256"]:
+        raise ValueError(f"Changed source trace at {folder}")
+    return {row["layout_seed"]: row for row in source_episodes(folder) if row["branch_slot"] == 0}
+
+
+def slate_parity(left, right, a, b):
+    within_checks = ("exact_reset", "exact_history", "same_decision_state", "intended_first_play")
+    within = all(all(value[key] for key in within_checks) for slate in (left, right) for value in slate.values())
+    a_frames, b_frames = a["frames"][:16], b["frames"][:16]
+    return {
+        "within_both": within,
+        "exact_reset": kinematics(a["initial_state"]) == kinematics(b["initial_state"]),
+        "exact_history": len(a_frames) == len(b_frames) == 16
+        and all(kinematics(x) == kinematics(y) for x, y in zip(a_frames, b_frames, strict=True)),
+        "same_decision_state": a["pre_decision"] == b["pre_decision"],
+    }
+
+
+def outcome_rank_credit(first, second, threshold):
+    """Score repeat agreement on unordered play pairs, with half credit for an asymmetric tie."""
+    left, right = np.triu_indices(len(PLAYS), k=1)
+    values = np.asarray([first, second])
+    differences = values[:, left] - values[:, right]
+    a, b = np.where(np.abs(differences) > threshold, np.sign(differences), 0)
+    both_tie = (a == 0) & (b == 0)
+    half = (a == 0) ^ (b == 0)
+    credit = ((a == b) & ~both_tie).sum() + .5 * half.sum()
+    return float(credit), int((~both_tie).sum())
+
+
+def summarize_repeatability(by_arena):
+    rng = np.random.default_rng(171232)
+    summary = {}
+    for field in REPEAT_THRESHOLDS:
+        observed = np.zeros(2)
+        bootstrap = np.zeros((8_000, 2))
+        for sessions in by_arena.values():
+            values = np.asarray([session[field] for session in sessions])
+            observed += values.sum(axis=0)
+            bootstrap += values[rng.integers(len(values), size=(len(bootstrap), len(values)))].sum(axis=1)
+        nonempty = bootstrap[:, 1] > 0
+        interval = np.quantile(bootstrap[nonempty, 0] / bootstrap[nonempty, 1], [.025, .975]) if nonempty.any() else None
+        summary[field] = {"informative_pairs": int(observed[1]),
+                          "agreement": float(observed[0] / observed[1]) if observed[1] else None,
+                          "ci95": interval.tolist() if interval is not None else None}
+    return summary
+
+
+def measure_repeatability(data, repeat, output):
+    paths = [root / "manifest.json" for root in (data, repeat)]
+    first, second = (json.loads(path.read_text(encoding="utf-8")) for path in paths)
+    if (first.get("repeated_training") or not second.get("repeated_training")
+            or any(first[key] != second[key] for key in ("schema", "duration_s", "return_discount",
+                                                         "build_sha256", "controller_sha256"))):
+        raise ValueError("Slate repetitions need the original overlay and registered training protocol")
+    originals = [session for session in first["sessions"] if session["split"] == "train"]
+    by_arena = defaultdict(list)
+    rows = []
+    jobs = (job for job in schedule() if job[-1] == "train")
+    for (division, _, base, _), a_session, b_session in zip(jobs, originals, second["sessions"], strict=True):
+        name = f"{division}_train_{base}"
+        if any(session["capture"] != name or session["division"] != division or session["split"] != "train"
+               for session in (a_session, b_session)):
+            raise ValueError("The repeated slate schedule must contain training sessions only")
+        anchors = anchor_records(data, a_session), anchor_records(repeat, b_session)
+        tally = {field: np.zeros(2) for field in REPEAT_THRESHOLDS}
+        for offset, (a, b) in enumerate(zip(a_session["layouts"], b_session["layouts"], strict=True)):
+            seed = base + offset
+            if a["layout_seed"] != seed or b["layout_seed"] != seed:
+                raise ValueError("A repeat changed the registered layout")
+            left, right = a["outcomes"], b["outcomes"]
+            checks = slate_parity(left, right, anchors[0][seed], anchors[1][seed])
+            values = {field: [[slate[play][field] for play in PLAYS] for slate in (left, right)]
+                      for field in REPEAT_THRESHOLDS}
+            if all(checks.values()):
+                for field, pair in values.items():
+                    tally[field] += outcome_rank_credit(*pair, REPEAT_THRESHOLDS[field])
+            rows.append({"layout_seed": seed, "division": division, "session": name,
+                         "parity": checks, "values": values})
+        by_arena[division].append(tally)
+    write_json(output, {"manifest_sha256": [checksum(path) for path in paths], "thresholds": REPEAT_THRESHOLDS,
+                        "layouts": rows, "outcomes": summarize_repeatability(by_arena)})
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -280,13 +372,19 @@ def main():
         collector.add_argument(f"--{name}", type=Path, required=True)
     collector.add_argument("--port", type=int, default=25_500)
     collector.add_argument("--workers", type=int, default=3)
+    collector.add_argument("--repeat-training", action="store_true",
+                           help="Run the registered training layouts again in fresh processes with new episode IDs")
     for name in ("probe", "supplement-probe"):
         probes = commands.add_parser(name)
         for arg in ("data", "stage1", "output"):
             probes.add_argument(f"--{arg}", type=Path, required=True)
+    repeated = commands.add_parser("measure-repeatability")
+    for arg in ("data", "repeat", "output"):
+        repeated.add_argument(f"--{arg}", type=Path, required=True)
     args = vars(parser.parse_args())
     command = args.pop("command")
-    {"collect": collect, "probe": probe, "supplement-probe": supplement_probe}[command](**args)
+    {"collect": collect, "probe": probe, "supplement-probe": supplement_probe,
+     "measure-repeatability": measure_repeatability}[command](**args)
 
 
 if __name__ == "__main__":

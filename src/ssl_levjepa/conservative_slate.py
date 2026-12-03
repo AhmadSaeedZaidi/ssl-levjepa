@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -141,7 +142,17 @@ def read_qualified_slates(root, *, splits=None):
             raise ValueError("Full-slate dataset split changed")
         if splits is not None and split not in splits:
             continue
-        source = root / entry["capture"] / "selector_inputs.npz"
+        capture = root / entry["capture"]
+        if cohort == "coverage":
+            if entry["capture"] != f"{division}_{split}_{base}":
+                raise ValueError("Unexpected capture for the registered coverage session")
+            runtime = json.loads((capture / "runtime.json").read_text(encoding="utf-8"))
+            if (runtime["status"] != "completed"
+                    or runtime["source_sha256"] != entry["trace_sha256"]
+                    or checksum(capture / "episodes.jsonl") != entry["trace_sha256"]
+                    or checksum(capture / "protocol.json") != entry["protocol_sha256"]):
+                raise ValueError(f"Coverage capture provenance changed at {capture}")
+        source = capture / "selector_inputs.npz"
         if checksum(source) != entry["selector_inputs_sha256"]:
             raise ValueError("Full-slate feature shard changed")
         with np.load(source, allow_pickle=False) as shard:
@@ -163,7 +174,8 @@ def read_qualified_slates(root, *, splits=None):
                 qualified.append({"layout_seed": layouts[index], "division": division, "split": split,
                                   "session": entry["capture"],
                                   "native_repeat_delta": native - anchor, "target": target,
-                                  **{key: shard[key][index] for key in ("history", "valid", "legal")}})
+                                  **{key: shard[key][index] for key in ("history", "valid", "legal")},
+                                  "intervention_ticks": [outcomes[play]["intervention_ticks"] for play in PLAYS[1:]]})
     return qualified
 
 
@@ -288,6 +300,25 @@ def coverage_interval(delta, rows, mask):
     return {"mean": float(delta[mask].mean()), "session_bootstrap_95": np.quantile(total / count, [.025, .975]).tolist()}
 
 
+def audit_coverage_inputs(rows):
+    inputs = {}
+    counts = defaultdict(lambda: {"layouts": 0, "sessions": set(), "intervention_ticks": [0] * (len(PLAYS) - 1)})
+    for row in rows:
+        digest = sha256()
+        for key in ("history", "valid", "legal"):
+            digest.update(row[key].tobytes())
+        before = inputs.setdefault(digest.hexdigest(), row["split"])
+        if before != row["split"]:
+            raise ValueError("An exact selector input appears in multiple coverage splits")
+        key = f"{row['split']}/{row['division']}"
+        entry = counts[key]
+        entry["layouts"] += 1
+        entry["sessions"].add(row["session"])
+        entry["intervention_ticks"] = [a + b for a, b in zip(entry["intervention_ticks"], row["intervention_ticks"], strict=True)]
+    return {"unique_selector_inputs": len(inputs), "strata": {
+        key: {**entry, "sessions": len(entry["sessions"])} for key, entry in sorted(counts.items())}}
+
+
 @torch.inference_mode()
 def coverage_probe(data, stage1, output):
     """Measure label coverage with fixed starts, frozen features, and downstream capacity."""
@@ -296,6 +327,7 @@ def coverage_probe(data, stage1, output):
     if json.loads(manifest.read_text(encoding="utf-8")).get("cohort") != "coverage":
         raise ValueError("The coverage probe requires the independently collected coverage cohort")
     rows = read_qualified_slates(data)
+    audit = audit_coverage_inputs(rows)
     masks = {split: np.asarray([row["split"] == split for row in rows]) for split in sorted(set(SPLITS))}
     for split, mask in masks.items():
         for division in ("DIV_A", "DIV_B"):
@@ -344,7 +376,7 @@ def coverage_probe(data, stage1, output):
             comparison: {split: coverage_interval(delta, rows, masks[split]) for split in ("validation", "test")}
             for comparison, delta in contrasts.items()
         }
-    write_json(output, {"manifest_sha256": checksum(manifest), "ridge": RIDGE, "runs": runs,
+    write_json(output, {"manifest_sha256": checksum(manifest), "input_audit": audit, "ridge": RIDGE, "runs": runs,
                         "plays": list(PLAYS[1:]), "layouts": [
                             {key: row[key] for key in ("layout_seed", "division", "split", "session", "target",
                                                       "native_repeat_delta")} for row in rows]})

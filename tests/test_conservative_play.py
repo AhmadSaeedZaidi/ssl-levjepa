@@ -10,7 +10,8 @@ import torch
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.conservative_live import fixed_schedule, live_schedule
 from ssl_levjepa.conservative_replay import CHECKS, compare_pairs, schedule
-from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, coverage_masks, outcome_rank_credit, ridge_predictions,
+from ssl_levjepa.conservative_slate import (LAYOUTS_PER_SESSION, audit_coverage_inputs, coverage_masks,
+                                            outcome_rank_credit, ridge_predictions,
                                             schedule as slate_schedule, summarize_slate)
 from ssl_levjepa.conservative_value_audit import boundary_validation_value, first_horizon
 from ssl_levjepa.experiment import write_json
@@ -48,6 +49,13 @@ class ConservativePlayTest(unittest.TestCase):
                                                         observed=sparse), prediction)
         np.testing.assert_allclose(ridge_predictions(features, target, train, observed=broad),
                                    ridge_predictions(features, target, train))
+
+        state = {"history": np.ones((16, 2, 26)), "valid": np.ones(2), "legal": np.ones(6),
+                 "division": "DIV_A", "session": "train1", "split": "train", "intervention_ticks": [4] * 5}
+        audit = audit_coverage_inputs([state])
+        self.assertEqual(audit["strata"]["train/DIV_A"]["intervention_ticks"], [4] * 5)
+        with self.assertRaisesRegex(ValueError, "multiple coverage splits"):
+            audit_coverage_inputs([state, {**state, "split": "test", "session": "test1"}])
 
     def test_hysteresis_bootstrap_uses_the_reference_below_the_margin(self):
         learner = PlayLearner("raw_state", 11)

@@ -74,9 +74,7 @@ def main():
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
     saved = torch.load(args.checkpoint, map_location="cpu", weights_only=True) if args.checkpoint else None
-    model = PlayValue(raw=saved is not None and saved["arm"] == "raw_state")
-    if saved is not None:
-        model.load_state_dict(saved["online"], strict=True)
+    model = PlayValue.from_checkpoint(saved) if saved is not None else PlayValue()
     result = export(model, examples_from(args.sources), args.output)
     print(result)
     raise SystemExit(0 if result["parity_pass"] else 1)

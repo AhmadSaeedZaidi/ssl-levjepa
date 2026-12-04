@@ -9,6 +9,10 @@ import subprocess
 from .experiment import checksum, write_json
 
 
+class ControllerExited(RuntimeError):
+    """The owned referee exited before its simulator capture ended."""
+
+
 def configure(output, distribution, binary, base_port):
     if not 1024 <= base_port <= 65530 or not binary.is_file():
         raise ValueError("Choose six consecutive private ports and a pinned game-controller binary")
@@ -61,7 +65,7 @@ def running(runtime, command, logfile):
         try:
             yield process
             if process.poll() is not None:
-                raise RuntimeError(f"Private SSL Game Controller exited with status {process.returncode}")
+                raise ControllerExited(f"Private SSL Game Controller exited with status {process.returncode}")
         finally:
             if process.poll() is None:
                 process.terminate()

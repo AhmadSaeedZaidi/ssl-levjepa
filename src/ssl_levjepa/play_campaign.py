@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -9,21 +10,24 @@ import numpy as np
 
 from .experiment import checksum, write_json
 from .layout import ROOT
-from .play_data import source_episodes, transitions
+from .play_data import source_episodes, transitions, verify_hold
 from .play_rollout import capture
 
 
 ROSTERS = (("DIV_B", (6, 6)), ("DIV_B", (6, 5)), ("DIV_B", (5, 6)), ("DIV_A", (8, 8)),
            ("DIV_A", (11, 11)), ("DIV_A", (10, 11)), ("DIV_A", (11, 10)))
 EVALUATION_FIELDS = ("shots", "opponent_shots", "same_possession_xg", "turnovers", "possession_share", "open_play_share", "goals",
-                     "opponent_goals", "team_path_m", "team_width_m", "team_lateral_centroid_m", "ball_path_m")
+                     "opponent_goals", "team_path_m", "team_width_m", "team_lateral_centroid_m", "ball_path_m",
+                     "open_play_switches", "non_native_switches", "non_native_switch_fraction")
 
 
-def summarize_smoke(sources):
+def summarize_smoke(sources, *, reward_weights=None, verify_sticky=False):
     runs, strata, timed = [], defaultdict(list), []
     for directory in sources:
         for episode in source_episodes(directory):
-            data, metrics = transitions(episode)
+            if verify_sticky:
+                verify_hold(episode, uniform=False)
+            data, metrics = transitions(episode, reward_weights=reward_weights)
             division = "DIV_A" if episode["field_size_m"] == [12., 9.] else "DIV_B"
             play = episode["fixed_play"]
             inference = [decision for decision in episode["decisions"] if "latency_ms" in decision]
@@ -34,6 +38,12 @@ def summarize_smoke(sources):
             if inference:
                 row["inference_ms"] = [decision["latency_ms"] for decision in inference]
                 row["fallbacks"] = sum(bool(decision["fallback"]) for decision in inference)
+            if "initial_state" in episode:
+                initial = episode["initial_state"]
+                robots = sorted(initial["robots"], key=lambda robot: (robot["team"], robot["id"]))
+                row["layout_seed"] = episode["layout_seed"]
+                row["initial_kinematics_sha256"] = sha256(json.dumps(
+                    [initial["ball"], robots], sort_keys=True).encode()).hexdigest()
             runs.append(row)
             strata[division, play].append(row)
             timed.extend(inference)

@@ -32,6 +32,7 @@ public final class PlaySelector {
 
         synchronized void update(BaseAiFrame frame) {
             long now = frame.getWorldFrame().getTimestamp();
+            if (!frame.getGameState().isRunning()) chosen = Play.NATIVE_AUTO;
             if (now < nextDecision) return;
             nextDecision += ((now - nextDecision) / PERIOD_NS + 1) * PERIOD_NS;
             Play proposed = policy.choose(frame);

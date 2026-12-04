@@ -1,6 +1,7 @@
 package ssl.levjepa;
 
 import java.nio.file.Path;
+import java.util.SplittableRandom;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
@@ -15,7 +16,9 @@ public final class PlayInference implements AutoCloseable {
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
             new SynchronousQueue<>(), task -> new Thread(task, "play-selector-onnx"));
 
-    public record Result(int play, double latencyMs, String fallback) { }
+    public record Result(int play, double latencyMs, String fallback, double propensity) {
+        public Result(int play, double latencyMs, String fallback) { this(play, latencyMs, fallback, 1); }
+    }
 
     public PlayInference(Path graph, Path library) {
         scorer = new NativeOnnxScorer(graph, library, 1);
@@ -33,6 +36,11 @@ public final class PlayInference implements AutoCloseable {
     }
 
     public Result choose(SupportFeatures.PlayHistory input, byte[] legal, long started) {
+        return choose(input, legal, started, 0, 0, 0, null);
+    }
+
+    public Result choose(SupportFeatures.PlayHistory input, byte[] legal, long started, int current,
+                         double margin, double temperature, SplittableRandom random) {
         try {
             long left = DEADLINE_NS - (System.nanoTime() - started);
             if (left <= 0) return result(0, started, "feature_deadline");
@@ -40,11 +48,11 @@ public final class PlayInference implements AutoCloseable {
             try {
                 var scores = task.get(Math.max(1, DEADLINE_NS - (System.nanoTime() - started)), TimeUnit.NANOSECONDS);
                 if (System.nanoTime() - started >= DEADLINE_NS) return result(0, started, "deadline");
-                int best = 0;
-                for (int play = 1; play < scores.length; play++) {
-                    if (legal[play] == 1 && scores[play] > scores[best]) best = play;
+                if (temperature > 0) {
+                    var choice = StickyPlay.boltzmann(scores, legal, temperature, random);
+                    return new Result(choice.play(), (System.nanoTime() - started) / 1e6, "", choice.probability());
                 }
-                return result(best, started, "");
+                return result(StickyPlay.gated(scores, legal, current, margin), started, "");
             } catch (TimeoutException error) {
                 task.cancel(false);
                 return result(0, started, "deadline");

@@ -1,0 +1,138 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import torch
+
+from ssl_levjepa.experiment import checksum, write_json
+from ssl_levjepa.export_play import export
+from ssl_levjepa.play_campaign import ROSTERS
+from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_REWARD_WEIGHTS
+from ssl_levjepa.play_learning import PlayLearner, PlayValue
+from ssl_levjepa.train_play import load
+
+
+def synthetic_inputs(batch=2, entities=23, seed=11):
+    rng = torch.Generator().manual_seed(seed)
+    history = torch.randn(batch, 16, entities, 26, generator=rng) * .25
+    history[..., 18:21] = 0.
+    history[:, :, 0, 18] = 1.
+    history[:, :, 1:7, 19] = 1.
+    history[:, :, 7:13, 20] = 1.
+    valid = torch.zeros(batch, entities, dtype=torch.bool)
+    valid[:, :13] = True
+    legal = torch.ones(batch, 6, dtype=torch.bool)
+    return history, valid, legal
+
+
+class StructuredPlayTest(unittest.TestCase):
+    def test_structured_pool_is_entity_permutation_invariant(self):
+        torch.manual_seed(11)
+        model = PlayValue(structured_pool=True, decoupled_heads=True, dropout=.15).eval()
+        history, valid, legal = synthetic_inputs(batch=3)
+        q_ref, latent_ref = model(history, valid, legal)
+        permutation = torch.tensor([0, 4, 2, 6, 1, 5, 3, 10, 8, 12, 7, 11, 9, *range(13, 23)])
+        q_perm, latent_perm = model(history[:, :, permutation], valid[:, permutation], legal)
+        torch.testing.assert_close(q_perm, q_ref, atol=1e-6, rtol=1e-6)
+        torch.testing.assert_close(latent_perm, latent_ref, atol=1e-6, rtol=1e-6)
+
+    def test_decoupled_heads_isolates_q_gradients_from_future_loss(self):
+        torch.manual_seed(29)
+        model = PlayValue(structured_pool=True, decoupled_heads=True, dropout=.15).train()
+        history, valid, legal = synthetic_inputs(batch=2)
+        _, next_latent = model(history, valid, legal)
+        next_latent.square().mean().backward()
+        for module in (model.entity_readout, model.fuse, model.q):
+            for parameter in module.parameters():
+                self.assertIsNone(parameter.grad)
+        for parameter in model.future_fuse.parameters():
+            self.assertIsNotNone(parameter.grad)
+            self.assertGreater(parameter.grad.abs().sum().item(), 0.)
+
+    def test_zero_latent_and_reg_weights_produce_pure_td_cql_loss(self):
+        learner = PlayLearner("random_encoder", 11, structured_pool=True, decoupled_heads=True, dropout=.1)
+        history, valid, legal = synthetic_inputs(batch=4)
+        action = torch.tensor([0, 1, 2, 3])
+        returns = torch.tensor([.1, -.2, .3, -.1])
+        discount = torch.full((4,), .97)
+        loss_pure, terms_pure = learner.loss(
+            history, valid, legal, action, history, valid, returns, discount, history, valid, legal,
+            alpha_cql=0., latent_weight=0., reg_weight=0.,
+        )
+        torch.testing.assert_close(loss_pure, terms_pure["td"])
+        self.assertIn("latent", terms_pure)
+        loss_cql, terms_cql = learner.loss(
+            history, valid, legal, action, history, valid, returns, discount, history, valid, legal,
+            alpha_cql=.1, latent_weight=0., reg_weight=0., normalize_latent=True,
+        )
+        torch.testing.assert_close(loss_cql, terms_cql["td"] + .1 * terms_cql["cql"])
+        self.assertTrue(torch.isfinite(terms_cql["latent"]))
+
+    def test_dense_tactical_recomputes_rewards_without_goal_spikes(self):
+        fields = list(CONSERVATIVE_REWARD_WEIGHTS)
+        full_weights = np.asarray([CONSERVATIVE_REWARD_WEIGHTS[name] for name in fields], dtype=np.float32)
+        dense_weights = np.asarray([DENSE_TACTICAL_REWARD_WEIGHTS[name] for name in fields], dtype=np.float32)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shards = []
+            next_id = 100
+            for split in ("train", "validation"):
+                for division, roster in ROSTERS:
+                    name = f"{split}_{division}_{roster[0]}v{roster[1]}"
+                    ep_id = [next_id]
+                    next_id += 1
+                    terms = np.zeros((1, 4, len(fields)), dtype=np.float32)
+                    terms[0, 0, fields.index("progression")] = .5
+                    terms[0, 1, fields.index("goal")] = 1.
+                    terms[0, 2, fields.index("opponent_goal")] = 1.
+                    terms[0, 3, fields.index("shot_xg")] = .2
+                    reward = (terms @ full_weights).astype(np.float32)
+                    path = root / f"{name}.npz"
+                    np.savez_compressed(
+                        path,
+                        episode_id=np.asarray(ep_id),
+                        history=np.zeros((1, 5, 23, 26), dtype=np.float32),
+                        valid=np.ones((1, 5, 23), dtype=bool),
+                        legal=np.ones((1, 5, 6), dtype=bool),
+                        action=np.zeros((1, 4), dtype=np.int64),
+                        reward=reward,
+                        done=np.asarray([[False, False, False, True]]),
+                        previous_play=np.zeros((1, 4), dtype=np.int64),
+                        hold_before=np.zeros((1, 4), dtype=np.int64),
+                        propensity=np.ones((1, 4), dtype=np.float32),
+                        reward_terms=terms,
+                    )
+                    shards.append({
+                        "name": name, "division": division, "roster": list(roster), "split": split,
+                        "file": path.name, "sha256": checksum(path), "episode_ids": ep_id,
+                    })
+            write_json(root / "manifest.json", {
+                "schema": "play-transitions-v2",
+                "shards": shards,
+                "reward_weights": CONSERVATIVE_REWARD_WEIGHTS,
+                "reward_term_fields": fields,
+            })
+            full = load(root, torch.device("cpu"), dense_tactical=False)
+            dense = load(root, torch.device("cpu"), dense_tactical=True)
+            np.testing.assert_allclose(full["train"]["reward"][0].numpy(), [0.075, 5.0, -5.0, 0.2], atol=1e-6)
+            np.testing.assert_allclose(dense["train"]["reward"][0].numpy(), [0.075, 0.0, 0.0, 0.2], atol=1e-6)
+            expected_dense = (terms[0] @ dense_weights).astype(np.float32)
+            np.testing.assert_allclose(dense["validation"]["reward"][0].numpy(), expected_dense, atol=1e-6)
+
+    def test_structured_decoupled_onnx_export_parity_and_latency(self):
+        torch.manual_seed(47)
+        model = PlayValue(structured_pool=True, decoupled_heads=True, dropout=.15).eval()
+        history, valid, legal = synthetic_inputs(batch=2)
+        examples = [(history[i:i + 1], valid[i:i + 1], legal[i:i + 1]) for i in range(2)]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            checkpoint = {
+                "online": model.state_dict(), "arm": "random_encoder", "seed": 47, "epoch": 1, "alpha_cql": .1,
+                "structured_pool": True, "decoupled_heads": True, "dropout": .15,
+            }
+            restored = PlayValue.from_checkpoint(checkpoint).eval()
+            report = export(restored, examples, root / "export", calls=200)
+            self.assertTrue(report["parity_pass"])
+            self.assertLess(max(report["max_abs_pytorch_ort_error"].values()), 1e-5)
+            self.assertLess(report["standalone_q_ms_p50_p95_p99"][2], 2.5)

@@ -14,6 +14,7 @@ PLAY_PERIOD_NS = 10 * PERIOD_NS
 GUARD_NS = 10_000_000
 REWARD_WEIGHTS = {"progression": .4, "lane_gain": .1, "shot_xg": 1., "turnover": -.25, "opponent_shot": -.5}
 CONSERVATIVE_REWARD_WEIGHTS = {**REWARD_WEIGHTS, "progression": .15, "goal": 5., "opponent_goal": -5.}
+DENSE_TACTICAL_REWARD_WEIGHTS = {**CONSERVATIVE_REWARD_WEIGHTS, "goal": 0., "opponent_goal": 0.}
 
 
 def verify_hold(episode, *, uniform):

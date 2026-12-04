@@ -60,25 +60,57 @@ def pooled_play_state(history, valid):
     return torch.cat(features, dim=-1)
 
 
+def structured_entity_pool(entities, history, valid):
+    """Pool entity tokens separately by role (ball, ally mean, opponent mean, ally max)."""
+    roles = history[:, -1]
+    ball_mask = (roles[..., 18] > .5) & valid
+    ally_mask = (roles[..., 19] > .5) & valid
+    opp_mask = (roles[..., 20] > .5) & valid
+    ball_count = ball_mask.sum(dim=1, keepdim=True)
+    ball_mean = (entities * ball_mask[..., None]).sum(dim=1) / ball_count.clamp_min(1)
+    ball = torch.where(ball_count > 0, ball_mean, entities[:, 0])
+    ally_count = ally_mask.sum(dim=1, keepdim=True)
+    ally_mean = (entities * ally_mask[..., None]).sum(dim=1) / ally_count.clamp_min(1)
+    opp_mean = (entities * opp_mask[..., None]).sum(dim=1) / opp_mask.sum(dim=1, keepdim=True).clamp_min(1)
+    ally_max = entities.masked_fill(~ally_mask[..., None], -1e4).max(dim=1).values
+    ally_max = torch.where(ally_count > 0, ally_max, torch.zeros_like(ally_max))
+    return torch.cat((ball, ally_mean, opp_mean, ally_max), dim=-1)
+
+
 class PlayValue(nn.Module):
     """One shared state encode, then one Q value and pooled latent per play."""
-    def __init__(self, raw=False, raw_skip=False):
+    def __init__(self, raw=False, raw_skip=False, structured_pool=False, decoupled_heads=False, dropout=0.):
         super().__init__()
         if raw and raw_skip:
             raise ValueError("The raw-state bypass requires an entity encoder")
+        if raw and structured_pool:
+            raise ValueError("Structured entity pooling requires an entity encoder")
+        if not 0. <= dropout < 1.:
+            raise ValueError("Dropout probability must lie in [0, 1)")
         width = ARCHITECTURE_PRESETS["compact"]["width"]
         self.raw_skip = raw_skip
+        self.structured_pool = structured_pool
+        self.decoupled_heads = decoupled_heads
         self.backbone = None if raw else EntityEncoder(len(PLAY_FEATURES), **ARCHITECTURE_PRESETS["compact"])
+        self.entity_readout = (nn.Sequential(nn.LayerNorm(4 * width), nn.Linear(4 * width, width), nn.GELU(),
+                                             nn.LayerNorm(width)) if structured_pool else None)
         self.raw = (nn.Sequential(nn.Linear(6 * len(PLAY_FEATURES), width), nn.GELU(), nn.LayerNorm(width))
                     if raw or raw_skip else None)
         self.play = nn.Embedding(len(PLAYS), 16)
-        self.fuse = nn.Sequential(nn.Linear(width + 16, width), nn.GELU())
+        fuse_layers = [nn.Linear(width + 16, width), nn.GELU()]
+        if dropout:
+            fuse_layers.append(nn.Dropout(dropout))
+        self.fuse = nn.Sequential(*fuse_layers)
+        self.future_fuse = nn.Sequential(nn.Linear(width + 16, width), nn.GELU()) if decoupled_heads else None
         self.q = nn.Linear(width, 1)
         self.future = nn.Linear(width, width)
 
     @classmethod
     def from_checkpoint(cls, saved):
-        model = cls(raw=saved["arm"] == "raw_state", raw_skip=saved.get("raw_skip", False))
+        model = cls(raw=saved["arm"] == "raw_state", raw_skip=saved.get("raw_skip", False),
+                    structured_pool=saved.get("structured_pool", False),
+                    decoupled_heads=saved.get("decoupled_heads", False),
+                    dropout=saved.get("dropout", 0.))
         model.load_state_dict(saved["online"], strict=True)
         return model
 
@@ -87,30 +119,41 @@ class PlayValue(nn.Module):
             return self.backbone(history.masked_fill(~valid[:, None, :, None], 0.), valid)
         return None, self.raw(pooled_play_state(history, valid))
 
-    def predict(self, scene, legal_plays, history=None, valid=None):
+    def predict(self, scene, legal_plays, history=None, valid=None, entities=None):
         play = self.play.weight[None].expand(scene.shape[0], -1, -1)
-        hidden = self.fuse(torch.cat((scene[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
-        value = hidden
+        value_scene = scene
+        if self.structured_pool:
+            if entities is None:
+                raise ValueError("Structured entity pooling requires per-entity encodings")
+            value_scene = self.entity_readout(structured_entity_pool(entities, history, valid))
         if self.raw_skip:
             raw_scene = self.raw(pooled_play_state(history, valid))
-            joint = raw_scene + .5 * scene
-            value = self.fuse(torch.cat((joint[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
-        return self.q(value).squeeze(-1).masked_fill(~legal_plays, INVALID_Q), self.future(hidden)
+            value_scene = raw_scene + .5 * value_scene
+        value_hidden = self.fuse(torch.cat((value_scene[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
+        if self.decoupled_heads:
+            future_hidden = self.future_fuse(torch.cat((scene[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
+        elif self.structured_pool or self.raw_skip:
+            future_hidden = self.fuse(torch.cat((scene[:, None].expand(-1, len(PLAYS), -1), play), dim=-1))
+        else:
+            future_hidden = value_hidden
+        return self.q(value_hidden).squeeze(-1).masked_fill(~legal_plays, INVALID_Q), self.future(future_hidden)
 
     def forward(self, history, valid, legal_plays):
-        _, scene = self.encode(history, valid)
-        return self.predict(scene, legal_plays, history, valid)
+        entities, scene = self.encode(history, valid)
+        return self.predict(scene, legal_plays, history, valid, entities=entities)
 
 
 class PlayLearner(nn.Module):
-    def __init__(self, arm, seed, checkpoint=None, *, raw_skip=False):
+    def __init__(self, arm, seed, checkpoint=None, *, raw_skip=False, structured_pool=False,
+                 decoupled_heads=False, dropout=0., freeze_encoder=False):
         super().__init__()
         if arm not in ("pretrained", "random_encoder", "raw_state") or (arm == "pretrained") != (checkpoint is not None):
             raise ValueError("Invalid play learning arm or checkpoint")
-        self.online = PlayValue(raw=arm == "raw_state", raw_skip=raw_skip)
+        self.online = PlayValue(raw=arm == "raw_state", raw_skip=raw_skip, structured_pool=structured_pool,
+                                decoupled_heads=decoupled_heads, dropout=dropout)
         if checkpoint is not None:
             load_stage1(self.online.backbone, checkpoint, seed)
-        if raw_skip:
+        if (raw_skip or freeze_encoder) and self.online.backbone is not None:
             self.online.backbone.requires_grad_(False)
         self.target = deepcopy(self.online).requires_grad_(False)
 
@@ -121,9 +164,9 @@ class PlayLearner(nn.Module):
 
     def loss(self, history, valid, legal, action, immediate, immediate_valid, returns, discount, bootstrap,
              bootstrap_valid, bootstrap_legal, bootstrap_reference=None, *, alpha_cql=0., decision_mask=None,
-             bootstrap_margin=None):
+             bootstrap_margin=None, latent_weight=.5, reg_weight=.05, normalize_latent=False):
         entities, scene = self.online.encode(history, valid)
-        q, next_latent = self.online.predict(scene, legal, history, valid)
+        q, next_latent = self.online.predict(scene, legal, history, valid, entities=entities)
         batch = torch.arange(action.shape[0], device=action.device)
         with torch.no_grad():
             next_values = self.online(bootstrap, bootstrap_valid, bootstrap_legal)[0]
@@ -146,8 +189,17 @@ class PlayLearner(nn.Module):
             return loss, terms
         with torch.no_grad():
             _, future_scene = self.target.encode(immediate, immediate_valid)
-        latent_loss = F.smooth_l1_loss(next_latent[batch, action].float(), future_scene.float())
+        predicted_latent = next_latent[batch, action].float()
+        target_latent = future_scene.float()
+        if normalize_latent:
+            width = predicted_latent.shape[-1]
+            predicted_latent = F.layer_norm(predicted_latent, (width,))
+            target_latent = F.layer_norm(target_latent, (width,))
+        latent_loss = F.smooth_l1_loss(predicted_latent, target_latent)
         variance, covariance = masked_variance_covariance(entities, valid)
-        loss = loss + .5 * latent_loss + .05 * (variance + .04 * covariance)
+        if latent_weight:
+            loss = loss + latent_weight * latent_loss
+        if reg_weight:
+            loss = loss + reg_weight * (variance + .04 * covariance)
         return loss, {**terms, "latent": latent_loss.detach(),
                       "variance": variance.detach(), "covariance": covariance.detach()}

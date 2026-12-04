@@ -273,6 +273,39 @@ The audit scored the logged action on the last three decision ticks of each vali
 
 The intervals resample validation sessions. The comparisons are exploratory.
 
+## Candidate coverage on fresh simulator starts
+
+The registered cohort scheduled 240 layouts across 60 simulator sessions. The sparse fit sees one balanced random alternative per training state. The full fit sees all five alternatives. Both fits use the same training states, frozen features, ridge penalty, and two native returns per layout as the reference. The full fit uses five times as many alternative outcomes, so this comparison measures the effect of collecting those extra outcomes.
+
+| Qualified split and arena | Layouts | Sessions |
+|---|---:|---:|
+| test/DIV_A | 24 | 6 |
+| test/DIV_B | 24 | 6 |
+| train/DIV_A | 72 | 18 |
+| train/DIV_B | 72 | 18 |
+| validation/DIV_A | 24 | 6 |
+| validation/DIV_B | 24 | 6 |
+
+| Seed | Frozen input | Sparse test pair agreement | Full test pair agreement | Full minus sparse selected return (95% CI) |
+|---|---|---:|---:|---:|
+| 11 | raw_state | 46.4% | 48.8% | -0.230 [-0.386, -0.061] |
+| 11 | random_encoder | 52.2% | 51.4% | +0.162 [-0.136, +0.472] |
+| 11 | pretrained | 47.0% | 48.6% | -0.078 [-0.593, +0.327] |
+| 29 | raw_state | 49.9% | 48.8% | -0.107 [-0.282, +0.012] |
+| 29 | random_encoder | 51.6% | 54.6% | +0.187 [-0.037, +0.483] |
+| 29 | pretrained | 46.3% | 49.0% | -0.094 [-0.361, +0.144] |
+| 47 | raw_state | 49.9% | 48.8% | -0.065 [-0.244, +0.133] |
+| 47 | random_encoder | 48.4% | 55.9% | +0.175 [+0.019, +0.351] |
+| 47 | pretrained | 52.3% | 47.3% | -0.111 [-0.192, -0.031] |
+
+| Seed | Full pretrained minus native | Full pretrained minus play mean | Full pretrained minus raw state | Full pretrained minus random encoder |
+|---|---:|---:|---:|---:|
+| 11 | +0.028 [-0.308, +0.378] | -0.187 [-0.470, +0.025] | +0.123 [-0.110, +0.357] | -0.220 [-0.422, -0.021] |
+| 29 | -0.157 [-0.407, +0.042] | -0.371 [-0.646, -0.118] | -0.061 [-0.315, +0.188] | -0.458 [-0.790, -0.139] |
+| 47 | -0.156 [-0.426, +0.095] | -0.370 [-0.621, -0.139] | -0.060 [-0.245, +0.135] | -0.281 [-0.499, +0.003] |
+
+Intervals resample whole held-out sessions within each arena. Selected return uses the observed 12-second branch for the probe's top action, with the assigned alternative released after two seconds. This is a replay ranking experiment. Gate 17B uses multi-step TD and off-policy FQE from the registered validation protocol.
+
 ## Recorded warm-up qualification
 
 An opt-in overlay recorded and replayed native actuator commands through the 80-tick warm-up. The probe used stable bot ID hashes, a seeded pathfinder and ordered pass sampling. The first segment used native decisions and the replay used one scheduled fixed play for two seconds. Both arenas had the same number of pairs for each fixed play.
@@ -378,3 +411,5 @@ Use `conservative_value_audit --decision-boundary` to generate `fqe_decision_aud
 Use `conservative_value_audit --terminal-targets` to write `common_terminal_audit.json` from the saved sweep checkpoints.
 
 Use `conservative_slate collect --repeat-training` to capture the same training layouts in a new directory. Run `conservative_slate measure-repeatability` with both datasets.
+
+Run `conservative_slate collect --cohort coverage` under `coverage_slates`. Use `conservative_slate coverage-probe` with the expanded encoder to write `coverage_probe.json`.

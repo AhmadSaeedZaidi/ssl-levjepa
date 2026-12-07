@@ -7,8 +7,10 @@ import torch
 from ssl_levjepa.ac_ejepa import ARCHITECTURE_PRESETS, CONTEXT
 from ssl_levjepa.ac_tactical_stage1 import (ActionConditionedPlayJEPA, HORIZONS, TACTICAL_CHANNELS,
                                             ac_tactical_loss, mirror_ac_batch)
+from ssl_levjepa.conservative_live import live_schedule as issue17_live_schedule
 from ssl_levjepa.entity_data import PLAY_FEATURES
 from ssl_levjepa.play_learning import PlayValue, load_stage1
+from ssl_levjepa.tactical_live_eval import live_schedule as issue19_live_schedule
 
 
 def synthetic_ac_batch(batch=4, entities=23, seed=11):
@@ -104,3 +106,15 @@ class ACTacticalStage1Test(unittest.TestCase):
             ent_actual, scene_actual = backbone(history, valid)
             torch.testing.assert_close(ent_actual, ent_expected)
             torch.testing.assert_close(scene_actual, scene_expected)
+
+    def test_stage19d_live_schedule_is_complete_and_disjoint_from_issue17(self):
+        jobs19 = list(issue19_live_schedule())
+        jobs17 = list(issue17_live_schedule(0))
+        self.assertEqual(len(jobs19), 288)
+        ep19 = {row["first"] + offset for row in jobs19 for offset in range(row["episodes"])}
+        ep17 = {row["first"] + offset for row in jobs17 for offset in range(row["episodes"])}
+        lay19 = {row["layout_first"] + offset for row in jobs19 for offset in range(row["episodes"])}
+        lay17 = {row["layout_first"] + offset for row in jobs17 for offset in range(row["episodes"])}
+        self.assertEqual(len(ep19), 2880)
+        self.assertTrue(ep19.isdisjoint(ep17))
+        self.assertTrue(lay19.isdisjoint(lay17))

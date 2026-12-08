@@ -25,6 +25,9 @@ RISK_LIMITS = (0., .10, .20)
 RIDGE = .1
 PILOT_MODELS = ("slate", "stage19c", "slate_random")
 PILOT_ARMS = ("native", "native_repeat", *(f"{model}_{seed}" for model in PILOT_MODELS for seed in SEEDS))
+BOUNDED_BONUS = .01
+BOUNDED_SHOT_FLOOR = .10
+BOUNDED_TEMPERATURE = .01
 
 
 def targets_for(data, rows):
@@ -66,6 +69,7 @@ class SlateReranker(nn.Module):
         self.turnover_limit = turnover_limit
         for name, value in zip(("center", "scale", "weights", "intercept"), parameters, strict=True):
             self.register_buffer(name, torch.as_tensor(value, dtype=torch.float32))
+        self.feature_norm = sqrt(self.center.numel())
 
     def features(self, history, valid):
         if self.encoder is None:
@@ -74,11 +78,32 @@ class SlateReranker(nn.Module):
         return structured_entity_pool(entities, history, valid)
 
     def endpoints(self, features):
-        scaled = ((features - self.center) / self.scale).clamp(-6., 6.) / sqrt(self.center.numel())
+        scaled = ((features - self.center) / self.scale).clamp(-6., 6.) / self.feature_norm
         return (scaled @ self.weights + self.intercept).reshape(-1, len(PLAYS) - 1, len(TARGETS))
 
     def forward(self, history, valid, legal):
         return constrained_scores(self.endpoints(self.features(history, valid)), legal, self.turnover_limit)
+
+
+def bounded_scores(base, predicted, legal):
+    shots, xg, turnovers, goals = predicted.unbind(-1)
+    boost = (shots >= BOUNDED_SHOT_FLOOR) & (xg >= 0) & (turnovers <= 0) & (goals >= 0) & legal[:, 1:]
+    return torch.cat((base[:, :1], base[:, 1:] + BOUNDED_BONUS * boost), dim=-1)
+
+
+class BoundedSlatePolicy(nn.Module):
+    """Apply the limited attacking bonus without replacing the existing TD ranking."""
+
+    def __init__(self, base, head):
+        super().__init__()
+        self.base = base
+        self.head = head
+
+    def forward(self, history, valid, legal):
+        entities, scene = self.base.encode(history, valid)
+        base_q, _ = self.base.predict(scene, legal, history, valid, entities)
+        endpoints = self.head.endpoints(structured_entity_pool(entities, history, valid))
+        return bounded_scores(base_q, endpoints, legal)
 
 
 def select_risk(results, model):
@@ -176,7 +201,7 @@ def pilot_schedule():
                        "episodes": PILOT_SEGMENTS}
 
 
-def export_heads(study_path, reference, output, sources):
+def export_heads(study_path, reference, output, sources, *, bounded=False):
     evidence = read(study_path / "validation.json")
     checkpoint = study_path / "heads.pt"
     if checksum(checkpoint) != evidence["heads_sha256"]:
@@ -185,21 +210,35 @@ def export_heads(study_path, reference, output, sources):
     examples = examples_from(sources)
     original = deployment_from_stage19c(reference)
     policies = {f"stage19c_{seed}": original[f"pretrained_{seed}"] for seed in SEEDS}
-    for model, group in (("ac_tactical", "slate"), ("random_encoder", "slate_random")):
+    enabled = (("ac_tactical", "bounded"),) if bounded else (("ac_tactical", "slate"), ("random_encoder", "slate_random"))
+    baseline = read(reference / "summary.json")["members"]
+    for model, group in enabled:
         limit = evidence["selection"][model]["selected_turnover_limit"]
         if limit is None:
             raise ValueError(f"No registered slate policy qualified for {model}")
         for seed in SEEDS:
             state = weights[model][seed]
-            encoder = PlayValue().backbone.eval()
-            encoder.load_state_dict(state["encoder"])
             parameters = [state["head"][field] for field in ("center", "scale", "weights", "intercept")]
-            handoff = SlateReranker(encoder, parameters, limit).eval()
             name = f"{group}_{seed}"
             path = output / name / "play_selector.onnx"
             path.parent.mkdir(parents=True, exist_ok=True)
             protocol = path.parent / "export.json"
-            current = {"head_sha256": evidence["heads_sha256"], "turnover_limit": limit}
+            if bounded:
+                label = f"ac_tactical_{seed}"
+                spec = baseline[label]
+                base_path = reference / "candidates" / f"{label}_cql_{spec['selected_alpha_cql']}" / "best.pt"
+                digest = checksum(base_path)
+                if digest != evidence["runs"][str(seed)]["stage19c_sha256"]:
+                    raise ValueError(f"Stage 19C encoder differs from the calibrated head for seed {seed}")
+                base = PlayValue.from_checkpoint(torch.load(base_path, weights_only=True, map_location="cpu"))
+                handoff = BoundedSlatePolicy(base, SlateReranker(None, parameters, 0.)).eval()
+                current = {"head_sha256": evidence["heads_sha256"], "base_sha256": digest,
+                           "turnover_limit": 0., "shot_floor": BOUNDED_SHOT_FLOOR, "score_bonus": BOUNDED_BONUS}
+            else:
+                encoder = PlayValue().backbone.eval()
+                encoder.load_state_dict(state["encoder"])
+                handoff = SlateReranker(encoder, parameters, limit).eval()
+                current = {"head_sha256": evidence["heads_sha256"], "turnover_limit": limit}
             if not protocol.exists():
                 export_opset17(handoff, examples[0], path, INPUTS, ("q_values",))
                 error = 0.
@@ -213,7 +252,8 @@ def export_heads(study_path, reference, output, sources):
             exported = read(protocol)
             if any(exported[key] != value for key, value in current.items()) or exported["model_sha256"] != checksum(path) or exported["q_error"] >= 1e-5:
                 raise ValueError(f"Slate policy export failed parity or provenance for {name}")
-            policies[name] = {"margin": 0., "graph": path, "onnx_sha256": exported["model_sha256"]}
+            policies[name] = {"margin": original[f"pretrained_{seed}"]["margin"] if bounded else 0.,
+                              "graph": path, "onnx_sha256": exported["model_sha256"]}
     return policies
 
 
@@ -249,28 +289,51 @@ def dagger(pilot_dir, output, classes, java, controller, workers, port):
     collect_dagger(output, classes, java, controller, workers, port, deployed, checksum(evidence_path), behavior_source="slate")
 
 
+def bounded_dagger(study_path, reference, previous_pilot, output, sources, classes, java, controller, workers, port):
+    """Collect training data from bounded AC-Tactical exploration after the two pilot comparisons."""
+    torch.set_num_threads(1)
+    previous = read(previous_pilot)
+    if previous["paired_exact_initial_kinematics"] != 2 * PILOT_BLOCKS * PILOT_SEGMENTS:
+        raise ValueError("The bounded behavior requires a complete aggressive-policy pilot")
+    exports = output.parent / "bounded_exports"
+    policies = export_heads(study_path, reference, exports, sources, bounded=True)
+    deployed = {seed: policies[f"bounded_{seed}"] for seed in SEEDS}
+    evidence = output.parent / "bounded_behavior.json"
+    write_json(evidence, {"mode": "exploratory on-policy training", "shot_floor": BOUNDED_SHOT_FLOOR,
+                         "score_bonus": BOUNDED_BONUS, "turnover_limit": 0., "temperature": BOUNDED_TEMPERATURE,
+                         "previous_pilot_sha256": checksum(previous_pilot),
+                         "validation_sha256": checksum(study_path / "validation.json"),
+                         "exports": {str(seed): read(exports / f"bounded_{seed}" / "export.json") for seed in SEEDS}})
+    collect_dagger(output, classes, java, controller, workers, port, deployed, checksum(evidence),
+                   behavior_source="bounded_slate", temperature=BOUNDED_TEMPERATURE)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     fit = commands.add_parser("study")
     experiment = commands.add_parser("pilot")
     collection = commands.add_parser("dagger")
-    for command in (fit, experiment):
+    bounded = commands.add_parser("bounded-dagger")
+    for command in (fit, experiment, bounded):
         for key in ("reference", "output"):
             command.add_argument(f"--{key}", type=Path, required=True)
     fit.add_argument("--data", type=Path, required=True)
     experiment.add_argument("--study-path", type=Path, required=True)
     collection.add_argument("--pilot-dir", type=Path, required=True)
     collection.add_argument("--output", type=Path, required=True)
-    for command, port in ((experiment, 34000), (collection, 32600)):
+    bounded.add_argument("--study-path", type=Path, required=True)
+    bounded.add_argument("--previous-pilot", type=Path, required=True)
+    for command, port in ((experiment, 34000), (collection, 32600), (bounded, 32600)):
         for key in ("classes", "java", "controller"):
             command.add_argument(f"--{key}", type=Path, required=True)
         command.add_argument("--port", type=int, default=port)
         command.add_argument("--workers", type=int, default=3)
     experiment.add_argument("--sources", nargs="+", type=Path, required=True)
+    bounded.add_argument("--sources", nargs="+", type=Path, required=True)
     args = vars(parser.parse_args())
     command = args.pop("command")
-    {"study": study, "pilot": pilot, "dagger": dagger}[command](**args)
+    {"study": study, "pilot": pilot, "dagger": dagger, "bounded-dagger": bounded_dagger}[command](**args)
 
 
 if __name__ == "__main__":

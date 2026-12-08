@@ -81,6 +81,10 @@ The slate-head pilot reproduced 24 fresh physical starts.
 
 The slate head missed the DAgger advancement criteria.
 
+## Bounded on-policy exploration
+
+After both screening experiments, the exploratory policy keeps the Stage 19C scores and adds at most 0.01 to an alternative. The model must predict at least 0.1 additional shots and nonnegative changes to team xG and goals scored, with no increase in predicted turnovers. The three seed-matched policies generate new training rollouts. Their deployment value remains to be measured on fresh live starts.
+
 ## Exploratory Q-only export
 
 The probe alternated 500 calls per graph while the simulator pilot was running. Both variants used the same checkpoint and requested only Q scores. The portable export retains both outputs.
@@ -98,5 +102,6 @@ The final live win gate remains open.
 1. Run `python -m ssl_levjepa.attack_dagger audit` on the Issue #17 packed Round 3 corpus and Issue #19 live evidence and `--traces` pointing to its live captures. Run `fit-reward` with the Issue #19 action-conditioned encoder and sweep.
 2. Run `attack_dagger pilot` with those fits and the same simulator overlay. A passing pilot permits `attack_dagger dagger` to collect Round 4.
    The matched-outcome follow-up uses `attack_slate study`, `attack_slate pilot`, and `attack_slate dagger` with the archived full slates, original Stage 19C checkpoints, and fresh live starts.
+   The fallback training-data experiment uses `attack_slate bounded-dagger` after reporting both pilots.
 3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and `tactical_play_sweep --attack-balanced` on the new corpus.
 4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, `tactical_live_eval --fresh --stage live`. Save each phase in the Issue #21 run directory.

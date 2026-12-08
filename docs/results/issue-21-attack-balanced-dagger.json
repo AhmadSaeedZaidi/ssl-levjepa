@@ -42401,6 +42401,44 @@
     ],
     "advance": false
   },
+  "bounded_behavior": {
+    "mode": "exploratory on-policy training",
+    "shot_floor": 0.1,
+    "score_bonus": 0.01,
+    "turnover_limit": 0.0,
+    "temperature": 0.01,
+    "previous_pilot_sha256": "6a354bc15b0b68f5afb5be706ca672bdfe1e088f8ca58b509e239b71a10fda97",
+    "validation_sha256": "e7a86162caaa3e75d586c88f27c92b1e7f7476126157c7decb574e91e20215e2",
+    "exports": {
+      "11": {
+        "head_sha256": "89aa1b5a6e87aa8844b01f7b48e811bd8b388dc801a2de9d984a854a81bbeb06",
+        "base_sha256": "3b5b487d75e0c04f5b11422fbdc529b4573147085c48cca49ba9ff12fd341e5a",
+        "turnover_limit": 0.0,
+        "shot_floor": 0.1,
+        "score_bonus": 0.01,
+        "q_error": 3.5762786865234375e-07,
+        "model_sha256": "cef4e2af3459197da86c8c47db94eed07b6bd0f496a0b3c5c80922ee379091e1"
+      },
+      "29": {
+        "head_sha256": "89aa1b5a6e87aa8844b01f7b48e811bd8b388dc801a2de9d984a854a81bbeb06",
+        "base_sha256": "6cb2d3aca4986d1ff6dca007b521bbac4e419b985a4abb4f6f2508e1d034d28c",
+        "turnover_limit": 0.0,
+        "shot_floor": 0.1,
+        "score_bonus": 0.01,
+        "q_error": 1.2665987014770508e-07,
+        "model_sha256": "e6e94d213f6b2e3891d60a729fa7af48e06d32691c028da5d0d55a10935921e1"
+      },
+      "47": {
+        "head_sha256": "89aa1b5a6e87aa8844b01f7b48e811bd8b388dc801a2de9d984a854a81bbeb06",
+        "base_sha256": "c44638cefe4baca2d9e26184b721125f8e3e89c9d8ddd85e2fa234347877b70d",
+        "turnover_limit": 0.0,
+        "shot_floor": 0.1,
+        "score_bonus": 0.01,
+        "q_error": 1.1920928955078125e-07,
+        "model_sha256": "bfe63f79b9a53c549465789640e6aad0a48e575f18eb9906b5f9627d494069c3"
+      }
+    }
+  },
   "q_only_probe": {
     "protocol": "paired alternating CPU calls during simulator pilot",
     "samples_per_model": 500,

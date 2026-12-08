@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from ssl_levjepa.attack_dagger import PILOT_ARMS, pilot_advances, pilot_schedule
-from ssl_levjepa.attack_slate import constrained_scores, pilot_schedule as slate_pilot_schedule
+from ssl_levjepa.attack_slate import BOUNDED_BONUS, bounded_scores, constrained_scores, pilot_schedule as slate_pilot_schedule
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.experiment import checksum, write_json
 from ssl_levjepa.export_play import export
@@ -32,6 +32,15 @@ def synthetic_inputs(batch=2, entities=23, seed=11):
 
 
 class StructuredPlayTest(unittest.TestCase):
+    def test_bounded_slate_preserves_baseline_except_for_supported_attack(self):
+        outcomes = torch.tensor([[[.5, .1, -.01, 0.], [.7, -.1, 0., 0.], [.8, .1, .3, 0.],
+                                  [.9, .1, 0., 0.], [.5, .1, 0., -.1]]])
+        base = torch.tensor([[.03, .04, .05, .06, -1e6, .07]])
+        legal = torch.tensor([[True, True, True, True, False, True]])
+        expected = base.clone()
+        expected[0, 1] += BOUNDED_BONUS
+        torch.testing.assert_close(bounded_scores(base, outcomes, legal), expected)
+
     def test_slate_policy_falls_back_when_quality_risk_or_legality_disqualifies_plays(self):
         outcomes = torch.tensor([[[.5, .1, .05, 0.], [.7, -.1, 0., 0.], [.8, .1, .3, 0.],
                                   [.9, .1, 0., 0.], [-.1, .1, 0., 0.]]])

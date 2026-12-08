@@ -39,14 +39,19 @@ def assemble(run):
                 or slate_pilot["episodes"] != paired * len(SLATE_PILOT_ARMS)):
             raise ValueError("The archived slate-head pilot is incomplete")
         slate_pilot["advance"] = pilot_advances(slate_pilot)
+    bounded_behavior = optional(run, "bounded_behavior.json")
+    if bounded_behavior and (not slate_pilot or bounded_behavior["previous_pilot_sha256"] != checksum(run / "slate_pilot/results.json")
+                             or bounded_behavior["validation_sha256"] != checksum(run / "slate_scorer/validation.json")):
+        raise ValueError("The bounded data-collection policy refers to different development evidence")
     packed = optional(run, "packed_round4/manifest.json")
     dagger = None
     if packed:
         plan = run / "round4/schedule.json"
         plan_data = read(plan)
-        pilot_path = run / ("slate_pilot" if plan_data.get("behavior_source") == "slate" else "pilot") / "results.json"
+        source = {"reward": "pilot/results.json", "slate": "slate_pilot/results.json",
+                  "bounded_slate": "bounded_behavior.json"}[plan_data["behavior_source"]]
         if (checksum(plan) != packed["source_schedule_sha256"][-1]
-                or checksum(pilot_path) != plan_data["pilot_sha256"]):
+                or checksum(run / source) != plan_data["behavior_evidence_sha256"]):
             raise ValueError("Round 4 dataset provenance differs from the pilot and schedule")
         episodes, transitions = Counter(), Counter()
         for shard in packed["shards"]:
@@ -70,7 +75,7 @@ def assemble(run):
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
             "action_conditioned_stage1": optional(run, "ac_stage1/gate_19b.json"), "td_sweep": sweep,
             "isolated_qualification": qualification, "live_evaluation": live,
-            "slate_validation": slate_validation, "slate_pilot": slate_pilot,
+            "slate_validation": slate_validation, "slate_pilot": slate_pilot, "bounded_behavior": bounded_behavior,
             "q_only_probe": optional(run, "q_only_probe/results.json")}
 
 
@@ -156,6 +161,14 @@ def report(evidence):
         else:
             lines.extend(["", "The separate live slate-head pilot is pending."])
     dagger = evidence["round4"]
+    bounded = evidence["bounded_behavior"]
+    if bounded:
+        lines.extend(["", "## Bounded on-policy exploration", "",
+                      f"After both screening experiments, the exploratory policy keeps the Stage 19C scores and adds "
+                      f"at most {bounded['score_bonus']} to an alternative. The model must predict at least "
+                      f"{bounded['shot_floor']} additional shots and nonnegative changes to team xG and goals scored, with no increase in "
+                      "predicted turnovers. The three seed-matched policies generate new training rollouts. "
+                      "Their deployment value remains to be measured on fresh live starts."])
     if dagger:
         lines.extend(["", "## Sticky DAgger training corpus", ""])
         for split, count in dagger["episodes"].items():
@@ -204,6 +217,7 @@ def report(evidence):
                   "permits `attack_dagger dagger` to collect Round 4.",
                   "   The matched-outcome follow-up uses `attack_slate study`, `attack_slate pilot`, and "
                   "`attack_slate dagger` with the archived full slates, original Stage 19C checkpoints, and fresh live starts.",
+                  "   The fallback training-data experiment uses `attack_slate bounded-dagger` after reporting both pilots.",
                   "3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and "
                   "`tactical_play_sweep --attack-balanced` on the new corpus.",
                   "4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, "

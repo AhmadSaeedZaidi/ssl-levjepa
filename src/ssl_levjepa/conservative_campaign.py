@@ -72,14 +72,15 @@ def collect_round(output, classes, java, controller, workers, port, round_number
         list(pool.map(collect, enumerate(tasks)))
 
 
-def collect_dagger(output, classes, java, controller, workers, port, deployed, pilot_sha256, *, behavior_source="reward"):
+def collect_dagger(output, classes, java, controller, workers, port, deployed, evidence_sha256, *,
+                   behavior_source="reward", temperature=.04):
     """Record one complete new round with equal training and validation quotas per behavior seed."""
     if set(deployed) != set(SEEDS):
         raise ValueError("DAgger needs all three qualified behavior seeds")
     output.mkdir(parents=True, exist_ok=True)
     tasks = list(schedule_round(4))
     registered = {"round": 4, "schedule": tasks, "build_sha256": checksum(classes.parent / "build.json"),
-                  "controller_sha256": checksum(controller), "temperature": .04, "pilot_sha256": pilot_sha256,
+                  "controller_sha256": checksum(controller), "temperature": temperature, "behavior_evidence_sha256": evidence_sha256,
                   "behavior_source": behavior_source,
                   "policies": {str(seed): {"graph_sha256": checksum(info["graph"]), "margin": info["margin"]}
                                for seed, info in deployed.items()}}

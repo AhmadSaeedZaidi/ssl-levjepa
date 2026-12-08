@@ -1,0 +1,83 @@
+# Issue #21 Attack-balanced Sumatra play selection
+
+## Issue #19 passivity audit
+
+The audit covers 63,000 archived training ticks before the new reward fit.
+
+| Dense reward term | Weight | Nonzero ticks | Mean absolute contribution per tick |
+|---|---:|---:|---:|
+| progression | 0.15 | 47,564 | 0.01201 |
+| lane_gain | 0.1 | 43,141 | 0.01803 |
+| shot_xg | 1 | 617 | 0.00047 |
+| turnover | -0.25 | 1,532 | 0.00610 |
+| opponent_shot | -0.5 | 665 | 0.00548 |
+| goal | 0 | 75 | 0.00000 |
+| opponent_goal | 0 | 99 | 0.00000 |
+
+| Arena | Policy | Recycle share on eligible ticks | Shots per 20 s | Same-possession xG |
+|---|---|---:|---:|---:|
+| DIV_B | native | 0.0% | 0.675 | 0.0289 |
+| DIV_B | native_repeat | 0.0% | 0.508 | 0.0187 |
+| DIV_B | pretrained_11 | 13.1% | 0.367 | 0.0160 |
+| DIV_B | pretrained_29 | 7.6% | 0.475 | 0.0198 |
+| DIV_B | pretrained_47 | 7.8% | 0.483 | 0.0205 |
+| DIV_A | native | 0.0% | 0.217 | 0.0101 |
+| DIV_A | native_repeat | 0.0% | 0.375 | 0.0177 |
+| DIV_A | pretrained_11 | 50.0% | 0.158 | 0.0067 |
+| DIV_A | pretrained_29 | 3.2% | 0.392 | 0.0190 |
+| DIV_A | pretrained_47 | 9.2% | 0.167 | 0.0070 |
+
+| Arena | Policy | Recycle at fresh choices | Recycle while tied | Recycle while leading | Recycle while trailing |
+|---|---|---:|---:|---:|---:|
+| DIV_B | pretrained_11 | 118/947 (12.5%) | 118/947 (12.5%) | n/a | n/a |
+| DIV_B | pretrained_29 | 63/859 (7.3%) | 63/859 (7.3%) | n/a | n/a |
+| DIV_B | pretrained_47 | 70/931 (7.5%) | 70/931 (7.5%) | n/a | n/a |
+| DIV_A | pretrained_11 | 572/1156 (49.5%) | 572/1156 (49.5%) | n/a | n/a |
+| DIV_A | pretrained_29 | 36/1159 (3.1%) | 36/1159 (3.1%) | n/a | n/a |
+| DIV_A | pretrained_47 | 105/1086 (9.7%) | 105/1086 (9.7%) | n/a | n/a |
+
+Archived parallel 11v11 inference separated decision time from causal feature preparation.
+
+| Policy | Decision p99 (ms) | Preparation p99 (ms) | Decision fallbacks |
+|---|---:|---:|---:|
+| pretrained_11 | 7.16 | 8.53 | 10/1166 |
+| pretrained_29 | 4.91 | 8.47 | 8/1167 |
+| pretrained_47 | 6.13 | 8.26 | 13/1099 |
+
+Play frequencies are observational. The matched fits change the shot-quality weight from 1 to 4 and preserve the other reward terms and deployment margins.
+
+## Matched reward comparison
+
+- Seed 11 completed 25 epochs in 210.4 seconds. Its minimum validation TD loss under the new reward was 0.00771.
+- Seed 29 completed 25 epochs in 202.2 seconds. Its minimum validation TD loss under the new reward was 0.00790.
+- Seed 47 completed 25 epochs in 213.7 seconds. Its minimum validation TD loss under the new reward was 0.00835.
+
+
+The screening cohort used 24 matched starts. The candidate failed the advancement criteria.
+
+| Outcome | Reweighted minus Stage 19C | Session-bootstrap 95% interval |
+|---|---:|---:|
+| shots | -0.0417 | [-0.1944, +0.1389] |
+| same_possession_xg | -0.0021 | [-0.0083, +0.0048] |
+| turnovers | +0.0278 | [-0.1944, +0.2361] |
+| goals | -0.0278 | [-0.0694, +0.0278] |
+| opponent_goals | +0.0139 | [-0.0417, +0.0833] |
+
+## Exploratory Q-only export
+
+The probe alternated 500 calls per graph while the simulator pilot was running. Both variants used the same checkpoint and requested only Q scores. The portable export retains both outputs.
+
+| Seed | Original p99 (ms) | Q-only p99 (ms) | Maximum Q error vs PyTorch |
+|---|---:|---:|---:|
+| 11 | 13.64 | 12.00 | 2.31e-07 |
+| 29 | 12.01 | 13.26 | 1.49e-07 |
+| 47 | 13.91 | 13.88 | 3.13e-07 |
+
+The final live win gate remains open.
+
+## Reproduction
+
+1. Run `python -m ssl_levjepa.attack_dagger audit` on the Issue #17 packed Round 3 corpus and Issue #19 live evidence and `--traces` pointing to its live captures. Run `fit-reward` with the Issue #19 action-conditioned encoder and sweep.
+2. Run `attack_dagger pilot` with those fits and the same simulator overlay. A passing pilot permits `attack_dagger dagger` to collect Round 4.
+3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and `tactical_play_sweep --attack-balanced` on the new corpus.
+4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, `tactical_live_eval --fresh --stage live`. Save each phase in the Issue #21 run directory.

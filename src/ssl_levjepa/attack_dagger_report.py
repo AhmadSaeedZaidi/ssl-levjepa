@@ -1,0 +1,150 @@
+"""Verify and summarize the Issue #21 passivity and on-policy campaign artifacts."""
+from argparse import ArgumentParser
+from collections import Counter
+from pathlib import Path
+
+from .attack_dagger import PILOT_ARMS, PILOT_BLOCKS, PILOT_SEGMENTS, pilot_advances, read
+from .experiment import checksum, write_json
+from .train_entity import SEEDS
+
+
+REPORT = "issue-21-attack-balanced-dagger"
+
+
+def optional(root, path):
+    file = root / path
+    return read(file) if file.exists() else None
+
+
+def assemble(run):
+    audit = read(run / "passivity_audit.json")
+    fits = optional(run, "reward_fit/results.json") or {}
+    for seed, row in fits.items():
+        path = run / "reward_fit" / f"ac_tactical_{seed}" / "best.pt"
+        if checksum(path) != row["training"]["checkpoint_sha256"]:
+            raise ValueError(f"Reward fit checkpoint changed for seed {seed}")
+    pilot = optional(run, "pilot/results.json")
+    if pilot:
+        paired = 2 * PILOT_BLOCKS * PILOT_SEGMENTS
+        if (set(fits) != {str(seed) for seed in SEEDS} or pilot["paired_exact_initial_kinematics"] != paired
+                or pilot["episodes"] != paired * len(PILOT_ARMS)):
+            raise ValueError("The archived reward pilot is incomplete")
+        pilot["advance"] = pilot_advances(pilot)
+    packed = optional(run, "packed_round4/manifest.json")
+    dagger = None
+    if packed:
+        plan = run / "round4/schedule.json"
+        plan_data = read(plan)
+        if (checksum(plan) != packed["source_schedule_sha256"][-1]
+                or checksum(run / "pilot/results.json") != plan_data["pilot_sha256"]):
+            raise ValueError("Round 4 dataset provenance differs from the pilot and schedule")
+        episodes, transitions = Counter(), Counter()
+        for shard in packed["shards"]:
+            if shard["round"] == 4:
+                episodes[shard["split"]] += shard["episodes"]
+                transitions[shard["split"]] += shard["transitions"]
+        dagger = {"schedule": plan_data, "packed_sha256": checksum(run / "packed_round4/manifest.json"),
+                  "episodes": dict(episodes), "transitions": dict(transitions)}
+    sweep = optional(run, "td_sweep/summary.json")
+    if sweep and (not dagger or sweep["transition_manifest_sha256"] != dagger["packed_sha256"]):
+        raise ValueError("The final selector sweep refers to another training corpus")
+    qualification = optional(run, "qualification/results.json")
+    if qualification and (not sweep or not qualification.get("fresh_cohort") or any(
+            row["onnx_sha256"] != sweep["members"][row["sweep_name"]]["export"]["model_sha256"]
+            for row in qualification["arms"].values())):
+        raise ValueError("The isolated Java result refers to another selector sweep")
+    live = optional(run, "live/results.json")
+    if live and (not qualification or not qualification["pass"] or live["matched_segments_per_arm"] != 240
+                 or live["episodes"] != 2880 or live["paired_exact_initial_kinematics"] != 240):
+        raise ValueError("Final live evidence lacks the qualified sweep and full paired cohort")
+    return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
+            "action_conditioned_stage1": optional(run, "ac_stage1/gate_19b.json"), "td_sweep": sweep,
+            "isolated_qualification": qualification, "live_evaluation": live}
+
+
+def report(evidence):
+    audit = evidence["passivity_audit"]
+    lines = ["# Issue #21 Attack-balanced Sumatra play selection", "", "## Issue #19 passivity audit", "",
+             f"The audit covers {audit['train_ticks']:,} archived training ticks before the new reward fit.", "",
+             "| Dense reward term | Weight | Nonzero ticks | Mean absolute contribution per tick |",
+             "|---|---:|---:|---:|"]
+    for name, row in audit["reward_contribution"].items():
+        lines.append(f"| {name} | {row['weight']:g} | {row['nonzero_ticks']:,} | {row['absolute_mean_per_tick']:.5f} |")
+    lines.extend(["", "| Arena | Policy | Recycle share on eligible ticks | Shots per 20 s | Same-possession xG |",
+                  "|---|---|---:|---:|---:|"])
+    for arena, members in audit["live_by_arena"].items():
+        for name, row in members.items():
+            share = row["play_counts"]["possession_recycle"] / row["eligible_ticks"]
+            lines.append(f"| {arena} | {name} | {share:.1%} | {row['shots']:.3f} | {row['same_possession_xg']:.4f} |")
+    lines.extend(["", "Play frequencies are observational. The matched fits change the shot-quality weight from 1 to 4 "
+                  "and preserve the other reward terms and deployment margins.", "", "## Matched reward comparison", ""])
+    for seed, row in evidence["reward_fits"].items():
+        fit = row["training"]
+        lines.append(f"- Seed {seed} completed {fit['epochs']} epochs in {fit['wall_seconds']:.1f} seconds. "
+                     f"Its minimum validation TD loss under the new reward was {fit['best_validation_td']:.5f}.")
+    pilot = evidence["reward_pilot"]
+    lines.append("")
+    if pilot:
+        lines.extend(["", f"The screening cohort used {pilot['paired_exact_initial_kinematics']} matched starts. "
+                      f"The candidate {'advanced' if pilot['advance'] else 'failed the advancement criteria'}.", "",
+                      "| Outcome | Reweighted minus Stage 19C | Session-bootstrap 95% interval |", "|---|---:|---:|"])
+        fields = pilot["pretrained_minus_matched_control"]["stage19c"]
+        for key in ("shots", "same_possession_xg", "turnovers", "goals", "opponent_goals"):
+            row = fields[key]
+            lo, hi = row["session_ci95"]
+            lines.append(f"| {key} | {row['delta']:+.4f} | [{lo:+.4f}, {hi:+.4f}] |")
+    else:
+        lines.append("The paired reward screening is pending.")
+    dagger = evidence["round4"]
+    if dagger:
+        lines.extend(["", "## Sticky DAgger training corpus", ""])
+        for split, count in dagger["episodes"].items():
+            lines.append(f"- {split.capitalize()} added {count:,} episodes and {dagger['transitions'][split]:,} transitions.")
+    timing = evidence["isolated_qualification"]
+    if timing:
+        lines.extend(["", "## Isolated Java qualification", "", "| Arm | p99 (ms) | Fallbacks | Gate |",
+                      "|---|---:|---:|---|"])
+        for arm, row in timing["arms"].items():
+            p99 = row.get("latency_ms_p50_p95_p99", [None] * 3)[2]
+            lines.append(f"| {arm} | {p99} | {row.get('fallbacks', 0)}/{row['eligible_calls']} | {row['gate_pass']} |")
+    live = evidence["live_evaluation"]
+    if live:
+        lines.extend(["", "## Final paired live evaluation", "",
+                      f"The official goal-difference gate {'passed' if live['live_win_gate'] else 'failed'} "
+                      f"across {live['paired_exact_initial_kinematics']} verified physical starts.", "",
+                      "| AC-Tactical policy | Goal difference vs pooled native (95% interval) | Shots vs pooled native |",
+                      "|---|---:|---:|"])
+        groups = {str(seed): live["policy_metrics"][f"pretrained_{seed}"] for seed in SEEDS}
+        groups["Three-seed mean"] = live["seed_mean_metrics"]["pretrained"]
+        for label, scores in groups.items():
+            row = scores["goal_difference"]
+            lo, hi = row["session_ci95"]
+            lines.append(f"| {label} | {row['delta_vs_native']:+.3f} [{lo:+.3f}, {hi:+.3f}] | "
+                         f"{scores['shots']['delta_vs_native']:+.3f} |")
+    else:
+        lines.extend(["", "The final live win gate remains open."])
+    lines.extend(["", "## Reproduction", "",
+                  "1. Run `python -m ssl_levjepa.attack_dagger audit` on the Issue #17 packed Round 3 corpus and "
+                  "Issue #19 live evidence. Run `fit-reward` with the Issue #19 action-conditioned encoder and sweep.",
+                  "2. Run `attack_dagger pilot` with those fits and the same simulator overlay. A passing pilot "
+                  "permits `attack_dagger dagger` to collect Round 4.",
+                  "3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and "
+                  "`tactical_play_sweep --attack-balanced` on the new corpus.",
+                  "4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, "
+                  "`tactical_live_eval --fresh --stage live`. Save each phase in the Issue #21 run directory."])
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    evidence = assemble(args.run)
+    args.output.mkdir(parents=True, exist_ok=True)
+    write_json(args.output / f"{REPORT}.json", evidence)
+    (args.output / f"{REPORT}.md").write_text(report(evidence), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

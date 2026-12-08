@@ -5,11 +5,14 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import torch
 
+from ssl_levjepa.attack_dagger import PILOT_ARMS, pilot_advances, pilot_schedule
+from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.experiment import checksum, write_json
 from ssl_levjepa.export_play import export
 from ssl_levjepa.play_campaign import ROSTERS
 from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_REWARD_WEIGHTS
 from ssl_levjepa.play_learning import PlayLearner, PlayValue
+from ssl_levjepa.tactical_live_eval import live_schedule
 from ssl_levjepa.train_play import load
 
 
@@ -69,6 +72,38 @@ class StructuredPlayTest(unittest.TestCase):
         torch.testing.assert_close(loss_cql, terms_cql["td"] + .1 * terms_cql["cql"])
         self.assertTrue(torch.isfinite(terms_cql["latent"]))
 
+    def test_reward_screen_and_dagger_use_disjoint_balanced_starts(self):
+        pilot = list(pilot_schedule())
+        dagger = list(schedule_round(4))
+        expected = set(PILOT_ARMS)
+        for division in ("DIV_A", "DIV_B"):
+            for block in range(4):
+                rows = [row for row in pilot if row["division"] == division and row["block"] == block]
+                self.assertEqual({row["policy"] for row in rows}, expected)
+                self.assertEqual(len({row["layout_first"] for row in rows}), 1)
+        starts = {seed for row in pilot for seed in range(row["layout_first"], row["layout_first"] + row["episodes"])}
+        rollout_ids = [seed for row in dagger for seed in range(row["first"], row["first"] + row["episodes"])]
+        self.assertEqual(len(starts), 24)
+        self.assertEqual(len(rollout_ids), 630)
+        self.assertEqual(len(set(rollout_ids)), len(rollout_ids))
+        self.assertTrue(starts.isdisjoint(rollout_ids))
+        final_starts = {seed for row in live_schedule(fresh=True)
+                        for seed in range(row["layout_first"], row["layout_first"] + row["episodes"])}
+        self.assertEqual(len(final_starts), 240)
+        self.assertTrue(final_starts.isdisjoint(starts | set(rollout_ids)))
+        self.assertTrue(final_starts.isdisjoint(row["layout_first"] for row in live_schedule()))
+        for split, expected_episodes in (("train", 168), ("validation", 42)):
+            for seed in (11, 29, 47):
+                self.assertEqual(sum(row["episodes"] for row in dagger if row["split"] == split
+                                     and row["behavior_seed"] == seed), expected_episodes)
+
+        deltas = {key: {"delta": value} for key, value in (("shots", .10), ("same_possession_xg", .01),
+                  ("turnovers", .03), ("goals", .01), ("opponent_goals", .02))}
+        pilot_report = {"pretrained_minus_matched_control": {"stage19c": deltas}}
+        self.assertTrue(pilot_advances(pilot_report))
+        deltas["same_possession_xg"]["delta"] = -.001
+        self.assertFalse(pilot_advances(pilot_report))
+
     def test_dense_tactical_recomputes_rewards_without_goal_spikes(self):
         fields = list(CONSERVATIVE_REWARD_WEIGHTS)
         full_weights = np.asarray([CONSERVATIVE_REWARD_WEIGHTS[name] for name in fields], dtype=np.float32)
@@ -115,10 +150,12 @@ class StructuredPlayTest(unittest.TestCase):
             })
             full = load(root, torch.device("cpu"), dense_tactical=False)
             dense = load(root, torch.device("cpu"), dense_tactical=True)
+            attack = load(root, torch.device("cpu"), attack_balanced=True)
             np.testing.assert_allclose(full["train"]["reward"][0].numpy(), [0.075, 5.0, -5.0, 0.2], atol=1e-6)
             np.testing.assert_allclose(dense["train"]["reward"][0].numpy(), [0.075, 0.0, 0.0, 0.2], atol=1e-6)
             expected_dense = (terms[0] @ dense_weights).astype(np.float32)
             np.testing.assert_allclose(dense["validation"]["reward"][0].numpy(), expected_dense, atol=1e-6)
+            np.testing.assert_allclose(attack["validation"]["reward"][0].numpy(), [0.075, 0.0, 0.0, 0.8], atol=1e-6)
 
     def test_structured_decoupled_onnx_export_parity_and_latency(self):
         torch.manual_seed(47)

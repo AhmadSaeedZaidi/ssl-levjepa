@@ -10,9 +10,10 @@ import torch
 
 from .entity_data import mirror_batch
 from .experiment import checksum, write_json
-from .conservative_campaign import schedule_round
+from .conservative_campaign import schedule_round, verify_dagger_protocol
 from .play_campaign import ROSTERS, exploration_plan
-from .play_data import (CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_REWARD_WEIGHTS, REWARD_WEIGHTS,
+from .play_data import (ATTACK_BALANCED_REWARD_WEIGHTS, CONSERVATIVE_REWARD_WEIGHTS,
+                        DENSE_TACTICAL_REWARD_WEIGHTS, REWARD_WEIGHTS,
                         source_episodes, transitions, verify_hold)
 from .play_learning import PlayLearner
 from .train_entity import SEEDS
@@ -30,7 +31,7 @@ def pack(captures, output):
     roots = [captures] if isinstance(captures, Path) else captures
     planned = [(root, json.loads((root / "schedule.json").read_text(encoding="utf-8"))) for root in roots]
     rounds = [plan.get("round", 0) for _, plan in planned]
-    if rounds not in ([0], [1], [1, 2], [1, 2, 3]):
+    if rounds not in ([0], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4]):
         raise ValueError("Aggregate the registered exploration rounds in capture order")
     for (_, plan), phase in zip(planned, rounds, strict=True):
         expected = list(schedule_round(phase) if phase else exploration_plan())
@@ -43,11 +44,13 @@ def pack(captures, output):
         directory = root / task["name"]
         protocol_path = directory / "protocol.json"
         protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
-        if (protocol["autoref_mode"] != "ACTIVE" or protocol["division"] != task["division"]
+        if plan["round"] == 4:
+            verify_dagger_protocol(protocol, task, plan)
+        elif (protocol["autoref_mode"] != "ACTIVE" or protocol["division"] != task["division"]
                 or protocol["build_sha256"] != plan["build_sha256"]
                 or protocol["onnx_sha256"] != plan.get("graph_sha256")):
             raise ValueError("Training requires the registered arena and active-referee build")
-        if rounds[0] and (protocol["controller_sha256"] != plan["controller_sha256"]
+        if rounds[0] and plan["round"] < 4 and (protocol["controller_sha256"] != plan["controller_sha256"]
                           or protocol["duration_s"] != task["seconds"] or protocol["roster"] != task["roster"]
                           or protocol["hold_ticks"] != (1 if plan["round"] == 1 else 4)
                           or protocol["temperature"] != plan["temperature"]
@@ -140,15 +143,17 @@ def paired_advantage_loss(q, target):
     return torch.nn.functional.smooth_l1_loss(q[:, 1:] - q[:, :1], target)
 
 
-def load(root, device, *, dense_tactical=False):
+def load(root, device, *, dense_tactical=False, attack_balanced=False):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     weights = {"play-transitions-v1": REWARD_WEIGHTS, "play-transitions-v2": CONSERVATIVE_REWARD_WEIGHTS}.get(manifest["schema"])
     if weights is None or manifest["reward_weights"] != weights:
         raise ValueError("Unknown play-transition schema or reward")
-    if dense_tactical:
+    relabel = dense_tactical or attack_balanced
+    if relabel:
         if manifest["schema"] != "play-transitions-v2" or manifest.get("reward_term_fields") != list(CONSERVATIVE_REWARD_WEIGHTS):
             raise ValueError("Dense tactical rewards require play-transitions-v2 shards with reward_terms")
-        dense_weights = np.asarray([DENSE_TACTICAL_REWARD_WEIGHTS[field] for field in manifest["reward_term_fields"]],
+        target_weights = ATTACK_BALANCED_REWARD_WEIGHTS if attack_balanced else DENSE_TACTICAL_REWARD_WEIGHTS
+        dense_weights = np.asarray([target_weights[field] for field in manifest["reward_term_fields"]],
                                    dtype=np.float32)
     partitions = {"train": [], "validation": []}
     sessions, identities = set(), set()
@@ -164,10 +169,10 @@ def load(root, device, *, dense_tactical=False):
             keys = ("history", "valid", "legal", "action", "reward", "done")
             if manifest["schema"] == "play-transitions-v2":
                 keys += ("previous_play", "hold_before", "propensity")
-            if dense_tactical:
+            if relabel:
                 keys += ("reward_terms",)
             arrays = {key: source[key] for key in keys}
-        if dense_tactical:
+        if relabel:
             arrays["reward"] = (arrays.pop("reward_terms") @ dense_weights).astype(np.float32)
         for index in range(len(row["episode_ids"])):
             episode = {key: value[index] for key, value in arrays.items()}
@@ -222,7 +227,7 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         decision_boundary=False, raw_skip=False, paired_supervision=None, hysteresis_bootstrap=False,
         structured_pool=False, decoupled_heads=False, dropout=0., weight_decay=.01,
         latent_weight=.5, reg_weight=.05, normalize_latent=False, freeze_encoder=False,
-        dense_tactical=False):
+        dense_tactical=False, attack_balanced=False):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
@@ -235,7 +240,7 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
     torch.manual_seed(seed)
     torch.set_num_threads(2)
     if splits is None:
-        splits = load(data, device, dense_tactical=dense_tactical)
+        splits = load(data, device, dense_tactical=dense_tactical, attack_balanced=attack_balanced)
     if decision_boundary:
         splits = {**splits, "train": decision_boundary_rows(splits["train"])}
         protocol["training_target"] = "next_free_choice"
@@ -257,7 +262,9 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
         protocol["normalize_latent"] = True
     if freeze_encoder:
         protocol["freeze_encoder"] = True
-    if dense_tactical:
+    if attack_balanced:
+        protocol["reward_weights"] = ATTACK_BALANCED_REWARD_WEIGHTS
+    elif dense_tactical:
         protocol["dense_tactical"] = True
     if paired_supervision is not None:
         protocol["paired_supervision"] = paired_supervision["protocol"]

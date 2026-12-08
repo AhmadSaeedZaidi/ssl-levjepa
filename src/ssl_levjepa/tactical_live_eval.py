@@ -67,9 +67,11 @@ def stage_exports(deployed, target_dir):
     return target_dir
 
 
-def live_schedule(fixed=FIXED_PLAY):
+def live_schedule(fixed=FIXED_PLAY, *, fresh=False):
     """Disjoint 240-segment/arm paired evaluation schedule across Div B and Div A."""
-    random = np.random.default_rng(190240)
+    random = np.random.default_rng(210240 if fresh else 190240)
+    first_episode = 1_060_000 if fresh else 810_000
+    first_layout = 1_070_000 if fresh else 910_000
     for index, (division, count) in enumerate(DIVISIONS):
         for block in range(BLOCKS_PER_ARENA):
             for slot, name in enumerate(random.permutation(LIVE_ARMS)):
@@ -80,32 +82,34 @@ def live_schedule(fixed=FIXED_PLAY):
                     "block": block,
                     "division": division,
                     "roster": [count, count],
-                    "first": 810_000 + index * 2000 + block * 150 + slot * SEGMENTS_PER_BLOCK,
-                    "layout_first": 910_000 + index * 1000 + block * SEGMENTS_PER_BLOCK,
+                    "first": first_episode + index * 2000 + block * 150 + slot * SEGMENTS_PER_BLOCK,
+                    "layout_first": first_layout + index * 1000 + block * SEGMENTS_PER_BLOCK,
                     "episodes": SEGMENTS_PER_BLOCK,
                     "seconds": 20,
                     "play": fixed if policy == "fixed" else 0,
                 }
 
 
-def qualify(output, sweep, classes, java, controller, port):
+def qualify(output, sweep, classes, java, controller, port, *, fresh=False):
     output.mkdir(parents=True, exist_ok=True)
     deployed = deployment_from_stage19c(sweep)
     result = {}
+    first_episode = 1_050_000 if fresh else 800_000
+    layout_first = 1_055_000 if fresh else 805_000
     for index, (arm, info) in enumerate(deployed.items()):
         graph = info["graph"]
         margin = info["margin"]
         folder = output / arm
         capture_with_retry(
             folder, classes, java, controller, port=port + 10 * index, division="DIV_A", roster=[11, 11],
-            first=800_000 + 30 * index, layout_first=805_000, episodes=24, seconds=20, play=0,
+            first=first_episode + 30 * index, layout_first=layout_first, episodes=24, seconds=20, play=0,
             onnx=graph, learned=True, hold_ticks=4, margin=margin,
         )
         protocol = read(folder / "protocol.json")
         if (protocol["onnx_sha256"] != info["onnx_sha256"] or protocol["advantage_margin"] != margin
                 or protocol["hold_ticks"] != 4 or protocol["episodes"] != 24 or protocol["duration_s"] != 20
                 or protocol["division"] != "DIV_A" or protocol["roster"] != [11, 11]
-                or protocol["first_layout_seed"] != 805_000 or protocol["first_episode"] != 800_000 + 30 * index
+                or protocol["first_layout_seed"] != layout_first or protocol["first_episode"] != first_episode + 30 * index
                 or protocol["build_sha256"] != checksum(classes.parent / "build.json")
                 or protocol["controller_sha256"] != checksum(controller)):
             raise ValueError(f"Isolated latency job differs from Stage-19C deployment for {arm}")
@@ -118,11 +122,11 @@ def qualify(output, sweep, classes, java, controller, port):
               f"fallbacks={latency.get('fallbacks')}/{latency.get('eligible_calls')} pass={latency.get('gate_pass')}",
               flush=True)
     passed = all(row["gate_pass"] for row in result.values())
-    write_json(output / "results.json", {"arms": result, "pass": passed})
+    write_json(output / "results.json", {"arms": result, "pass": passed, "fresh_cohort": fresh})
     print(f"Wrote {output / 'results.json'} (pass={passed})", flush=True)
 
 
-def run_live(output, sweep, timing_result, classes, java, controller, workers, port):
+def run_live(output, sweep, timing_result, classes, java, controller, workers, port, *, fresh=False):
     deployed = deployment_from_stage19c(sweep)
     timing = read(timing_result)
     if set(timing["arms"]) != set(deployed):
@@ -131,17 +135,25 @@ def run_live(output, sweep, timing_result, classes, java, controller, workers, p
         raise ValueError("Timing qualification refers to different ONNX checkpoints than Stage 19C")
     if any(timing["arms"][name]["fallback_rate"] >= .005 for name in deployed):
         raise ValueError("Isolated 11v11 qualification fallback rate exceeded 0.5%")
+    if fresh and (not timing["pass"] or not timing.get("fresh_cohort")):
+        raise ValueError("The final live evaluation requires all nine models to pass fresh isolated qualification")
     staged = stage_exports(deployed, output.parent / "staged_exports")
     margins = {name: info["margin"] for name, info in deployed.items()}
     rows = capture_stage(
-        output, list(live_schedule(FIXED_PLAY)), classes, java, controller, workers, port, staged,
+        output, list(live_schedule(FIXED_PLAY, fresh=fresh)), classes, java, controller, workers, port, staged,
         policy_margins=margins, reward_weights=CONSERVATIVE_REWARD_WEIGHTS,
     )
-    result = summarize_live(rows)
+    result = summarize_live(rows, goal_difference=fresh)
     result["isolated_latency_gate"] = timing["pass"]
     result["fixed_play"] = FIXED_PLAY
     result["matched_segments_per_arm"] = 2 * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK
     result["arm_mapping"] = {name: info["sweep_name"] for name, info in deployed.items()}
+    if fresh:
+        primary = result["seed_mean_metrics"]["pretrained"]["goal_difference"]
+        result["live_win_gate"] = (result["paired_exact_initial_kinematics"] == 240
+                                   and primary["session_ci95"][0] > 0
+                                   and all(result["policy_metrics"][f"pretrained_{seed}"]["goal_difference"]["session_ci95"][0] > 0
+                                           for seed in SEEDS))
     write_json(output / "results.json", result)
     print(f"Wrote {output / 'results.json'} (episodes={result['episodes']})", flush=True)
 
@@ -149,6 +161,7 @@ def run_live(output, sweep, timing_result, classes, java, controller, workers, p
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("qualification", "live"), required=True)
+    parser.add_argument("--fresh", action="store_true", help="Use the independent Issue #21 cohorts")
     parser.add_argument("--sweep", type=Path, required=True)
     parser.add_argument("--timing-result", type=Path)
     parser.add_argument("--workers", type=int, default=3)
@@ -157,12 +170,12 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
     if args.stage == "qualification":
-        qualify(args.output, args.sweep, args.classes, args.java, args.controller, args.port)
+        qualify(args.output, args.sweep, args.classes, args.java, args.controller, args.port, fresh=args.fresh)
     else:
         if args.timing_result is None:
             parser.error("Live evaluation requires --timing-result")
         run_live(args.output, args.sweep, args.timing_result, args.classes, args.java, args.controller,
-                 args.workers, args.port)
+                 args.workers, args.port, fresh=args.fresh)
 
 
 if __name__ == "__main__":

@@ -56,17 +56,20 @@ def select_validation_margin(q_val, legal_val, target_val):
     return chosen, evaluations
 
 
-def run_sweep(run_dir, ac_stage1_dir, output):
+def run_sweep(run_dir, ac_stage1_dir, output, *, data=None, attack_balanced=False):
     run_dir, ac_stage1_dir, output = Path(run_dir), Path(ac_stage1_dir), Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    data = run_dir / "packed_round3"
+    data = data if data is not None else run_dir / "packed_round3"
     passive_stage1_dir = run_dir / "stage1_expanded"
     ac_gate = json.loads((ac_stage1_dir / "gate_19b.json").read_text(encoding="utf-8"))
     passive_gate = json.loads((passive_stage1_dir / "gate_17a.json").read_text(encoding="utf-8"))
 
     torch.set_num_threads(2)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    splits = load(data, device, dense_tactical=True)
+    protocol = dict(SWEEP_KWARGS)
+    if attack_balanced:
+        protocol.update(dense_tactical=False, attack_balanced=True)
+    splits = load(data, device, dense_tactical=protocol["dense_tactical"], attack_balanced=attack_balanced)
     const_val_td = constant_baseline_td(splits)
     followup = load_followup_pairs(run_dir / "warmup_replay/follow_up")
 
@@ -118,12 +121,12 @@ def run_sweep(run_dir, ac_stage1_dir, output):
                 cand_name = f"{name}_cql_{alpha}"
                 cand_dir = output / "candidates" / cand_name
                 summary_path = cand_dir / "training.json"
-                if summary_path.exists():
+                if summary_path.exists() and not attack_balanced:
                     trained = json.loads(summary_path.read_text(encoding="utf-8"))
                 else:
                     trained = run(
                         data, cand_dir, model_arm, seed, stage1_ckpt,
-                        alpha_cql=alpha, splits=splits, resume=cand_dir.exists(), **SWEEP_KWARGS,
+                        alpha_cql=alpha, splits=splits, resume=attack_balanced or cand_dir.exists(), **protocol,
                     )
                 ep_stats = best_epoch_metrics(cand_dir)
                 candidates.append({"candidate": cand_name, "alpha_cql": alpha, "dir": cand_dir, **trained, **ep_stats})
@@ -216,7 +219,8 @@ def run_sweep(run_dir, ac_stage1_dir, output):
         contrasts[str(seed)] = seed_contrasts
 
     summary = {
-        "protocol": SWEEP_KWARGS,
+        "protocol": protocol,
+        "transition_manifest_sha256": checksum(data / "manifest.json"),
         "alphas": list(DENSE_ALPHAS),
         "margins": list(SWEEP_MARGINS),
         "constant_baseline_validation_td": const_val_td,
@@ -238,8 +242,10 @@ def main():
     parser.add_argument("--run", type=Path, default=Path("outputs/issue17_conservative_v1"))
     parser.add_argument("--ac-stage1", type=Path, default=Path("outputs/issue19_stage19b_ac_stage1"))
     parser.add_argument("--output", type=Path, default=Path("outputs/issue19_stage19c_sweep"))
+    parser.add_argument("--data", type=Path)
+    parser.add_argument("--attack-balanced", action="store_true")
     args = parser.parse_args()
-    run_sweep(args.run, args.ac_stage1, args.output)
+    run_sweep(args.run, args.ac_stage1, args.output, data=args.data, attack_balanced=args.attack_balanced)
 
 
 if __name__ == "__main__":

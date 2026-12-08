@@ -169,7 +169,9 @@ def run_sweep(run_dir, ac_stage1_dir, output, *, data=None, attack_balanced=Fals
                 export_report = export(PlayValue.from_checkpoint(saved).eval(), examples, export_dir, calls=300)
                 export_report["checkpoint_sha256"] = checksum(ckpt_path)
                 write_json(export_json, export_report)
-            if not export_report["parity_pass"] or export_report["standalone_q_ms_p50_p95_p99"][2] >= 2.5:
+            if (not export_report["parity_pass"] or export_report["standalone_q_ms_p50_p95_p99"][2] >= 2.5
+                    or checksum(export_dir / "play_selector.onnx") != export_report["model_sha256"]
+                    or checksum(ckpt_path) != export_report["checkpoint_sha256"]):
                 raise ValueError(f"ONNX export failed parity or 2.5 ms p99 latency for {name}")
 
             members[name] = {

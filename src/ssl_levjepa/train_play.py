@@ -12,7 +12,8 @@ from .entity_data import mirror_batch
 from .experiment import checksum, write_json
 from .conservative_campaign import schedule_round
 from .play_campaign import ROSTERS, exploration_plan
-from .play_data import CONSERVATIVE_REWARD_WEIGHTS, REWARD_WEIGHTS, source_episodes, transitions, verify_hold
+from .play_data import (CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_REWARD_WEIGHTS, REWARD_WEIGHTS,
+                        source_episodes, transitions, verify_hold)
 from .play_learning import PlayLearner
 from .train_entity import SEEDS
 
@@ -139,11 +140,16 @@ def paired_advantage_loss(q, target):
     return torch.nn.functional.smooth_l1_loss(q[:, 1:] - q[:, :1], target)
 
 
-def load(root, device):
+def load(root, device, *, dense_tactical=False):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     weights = {"play-transitions-v1": REWARD_WEIGHTS, "play-transitions-v2": CONSERVATIVE_REWARD_WEIGHTS}.get(manifest["schema"])
     if weights is None or manifest["reward_weights"] != weights:
         raise ValueError("Unknown play-transition schema or reward")
+    if dense_tactical:
+        if manifest["schema"] != "play-transitions-v2" or manifest.get("reward_term_fields") != list(CONSERVATIVE_REWARD_WEIGHTS):
+            raise ValueError("Dense tactical rewards require play-transitions-v2 shards with reward_terms")
+        dense_weights = np.asarray([DENSE_TACTICAL_REWARD_WEIGHTS[field] for field in manifest["reward_term_fields"]],
+                                   dtype=np.float32)
     partitions = {"train": [], "validation": []}
     sessions, identities = set(), set()
     for row in manifest["shards"]:
@@ -158,7 +164,11 @@ def load(root, device):
             keys = ("history", "valid", "legal", "action", "reward", "done")
             if manifest["schema"] == "play-transitions-v2":
                 keys += ("previous_play", "hold_before", "propensity")
+            if dense_tactical:
+                keys += ("reward_terms",)
             arrays = {key: source[key] for key in keys}
+        if dense_tactical:
+            arrays["reward"] = (arrays.pop("reward_terms") @ dense_weights).astype(np.float32)
         for index in range(len(row["episode_ids"])):
             episode = {key: value[index] for key, value in arrays.items()}
             totals, discount, bootstrap = multistep(episode["reward"], episode["done"])
@@ -209,37 +219,60 @@ def batch(rows, index, reflection, *, with_bootstrap_reference=False):
 
 
 def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=0., splits=None, resume=False,
-        decision_boundary=False, raw_skip=False, paired_supervision=None, hysteresis_bootstrap=False):
+        decision_boundary=False, raw_skip=False, paired_supervision=None, hysteresis_bootstrap=False,
+        structured_pool=False, decoupled_heads=False, dropout=0., weight_decay=.01,
+        latent_weight=.5, reg_weight=.05, normalize_latent=False, freeze_encoder=False,
+        dense_tactical=False):
     if seed not in SEEDS or epochs < 1 or batch_size < 2 or not math.isfinite(alpha_cql) or alpha_cql < 0:
         raise ValueError("Invalid play training seed or schedule")
     output.mkdir(parents=True, exist_ok=resume)
     checkpoint, latest = output / "best.pt", output / "resume.pt"
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    use_structured = structured_pool and arm != "raw_state"
     protocol = {"arm": arm, "seed": seed, "epochs": epochs, "batch_size": batch_size, "alpha_cql": alpha_cql,
                 "manifest_sha256": checksum(data / "manifest.json"), "stage1_sha256": checksum(stage1) if stage1 else None,
                 "device_type": device.type}
     torch.manual_seed(seed)
     torch.set_num_threads(2)
     if splits is None:
-        splits = load(data, device)
+        splits = load(data, device, dense_tactical=dense_tactical)
     if decision_boundary:
         splits = {**splits, "train": decision_boundary_rows(splits["train"])}
         protocol["training_target"] = "next_free_choice"
     if raw_skip:
         protocol["representation"] = "raw_plus_frozen_entity"
+    if use_structured:
+        protocol["structured_pool"] = True
+    if decoupled_heads:
+        protocol["decoupled_heads"] = True
+    if dropout:
+        protocol["dropout"] = dropout
+    if weight_decay != .01:
+        protocol["weight_decay"] = weight_decay
+    if latent_weight != .5:
+        protocol["latent_weight"] = latent_weight
+    if reg_weight != .05:
+        protocol["reg_weight"] = reg_weight
+    if normalize_latent:
+        protocol["normalize_latent"] = True
+    if freeze_encoder:
+        protocol["freeze_encoder"] = True
+    if dense_tactical:
+        protocol["dense_tactical"] = True
     if paired_supervision is not None:
         protocol["paired_supervision"] = paired_supervision["protocol"]
     if hysteresis_bootstrap:
         if "hold_before" not in splits["train"]:
             raise ValueError("A hysteresis-aware update requires the logged play state")
         protocol["bootstrap_margin"] = BOOTSTRAP_MARGIN
-    model = PlayLearner(arm, seed, stage1, raw_skip=raw_skip).to(device)
+    model = PlayLearner(arm, seed, stage1, raw_skip=raw_skip, structured_pool=use_structured,
+                        decoupled_heads=decoupled_heads, dropout=dropout, freeze_encoder=freeze_encoder).to(device)
     encoder = list(model.online.backbone.parameters()) if model.online.backbone is not None else []
     ids = {id(parameter) for parameter in encoder}
     groups = [{"params": [parameter for parameter in model.online.parameters() if id(parameter) not in ids]}]
-    if encoder and not raw_skip:
+    if encoder and not raw_skip and not freeze_encoder:
         groups.append({"params": encoder, "lr": .0003 * .05})
-    optimizer = torch.optim.AdamW(groups, lr=.0003, weight_decay=.01)
+    optimizer = torch.optim.AdamW(groups, lr=.0003, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
     started, best, previous_seconds, first_epoch = perf_counter(), float("inf"), 0., 1
     epochs_log = []
@@ -277,7 +310,9 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
                     mask = decision_mask[selected] if decision_mask is not None else None
                     inputs = batch(rows, selected, mirror, with_bootstrap_reference=use_hysteresis)
                     loss, terms = model.loss(*inputs, alpha_cql=alpha_cql if training else 0., decision_mask=mask,
-                                             bootstrap_margin=BOOTSTRAP_MARGIN if use_hysteresis else None)
+                                             bootstrap_margin=BOOTSTRAP_MARGIN if use_hysteresis else None,
+                                             latent_weight=latent_weight, reg_weight=reg_weight,
+                                             normalize_latent=normalize_latent)
                     if training and paired_supervision is not None and index % ADVANTAGE_BATCH_INTERVAL == 0:
                         q = model.online(*paired_supervision["inputs"])[0]
                         auxiliary = paired_advantage_loss(q, paired_supervision["target"])
@@ -306,6 +341,12 @@ def run(data, output, arm, seed, stage1, *, epochs=20, batch_size=64, alpha_cql=
             saved = {"online": model.online.state_dict(), "arm": arm, "seed": seed, "epoch": epoch, "alpha_cql": alpha_cql}
             if raw_skip:
                 saved["raw_skip"] = True
+            if use_structured:
+                saved["structured_pool"] = True
+            if decoupled_heads:
+                saved["decoupled_heads"] = True
+            if dropout:
+                saved["dropout"] = dropout
             torch.save(saved, temp)
             temp.replace(checkpoint)
         scheduler.step()

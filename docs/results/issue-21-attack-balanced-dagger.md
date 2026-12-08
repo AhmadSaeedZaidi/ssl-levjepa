@@ -72,7 +72,14 @@ A linear head predicts shot count, same-possession xG, turnovers, and goals from
 | ac_tactical | 0.1 | +0.069 | +0.0043 | +0.062 |
 | random_encoder | 0.0 | +0.111 | +0.0057 | -0.003 |
 
-The separate live slate-head pilot is pending.
+The slate-head pilot reproduced 24 fresh physical starts.
+
+| Comparison | Shots per segment (95% interval) | xG delta | Turnover delta | Goal-difference delta |
+|---|---:|---:|---:|---:|
+| Slate minus stage19c | +0.042 [-0.194, +0.264] | +0.0040 | +0.139 | -0.042 |
+| Slate minus slate_random | +0.056 [-0.083, +0.194] | +0.0022 | +0.014 | -0.042 |
+
+The slate head missed the DAgger advancement criteria.
 
 ## Exploratory Q-only export
 

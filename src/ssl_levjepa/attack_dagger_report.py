@@ -76,6 +76,18 @@ def report(evidence):
         for name, row in members.items():
             share = row["play_counts"]["possession_recycle"] / row["eligible_ticks"]
             lines.append(f"| {arena} | {name} | {share:.1%} | {row['shots']:.3f} | {row['same_possession_xg']:.4f} |")
+    if "live_decision_mix" in audit:
+        def recycle_share(counts):
+            total = sum(counts.values())
+            return f"{counts['possession_recycle']}/{total} ({counts['possession_recycle']/total:.1%})" if total else "n/a"
+
+        lines.extend(["", "| Arena | Policy | Recycle at fresh choices | Recycle while tied | Recycle while leading | "
+                      "Recycle while trailing |",
+                      "|---|---|---:|---:|---:|---:|"])
+        for arena, members in audit["live_decision_mix"]["selection_counts"].items():
+            for name, row in members.items():
+                shares = " | ".join(recycle_share(row[phase]) for phase in ("fresh", "tied", "leading", "trailing"))
+                lines.append(f"| {arena} | {name} | {shares} |")
     lines.extend(["", "Play frequencies are observational. The matched fits change the shot-quality weight from 1 to 4 "
                   "and preserve the other reward terms and deployment margins.", "", "## Matched reward comparison", ""])
     for seed, row in evidence["reward_fits"].items():
@@ -125,7 +137,8 @@ def report(evidence):
         lines.extend(["", "The final live win gate remains open."])
     lines.extend(["", "## Reproduction", "",
                   "1. Run `python -m ssl_levjepa.attack_dagger audit` on the Issue #17 packed Round 3 corpus and "
-                  "Issue #19 live evidence. Run `fit-reward` with the Issue #19 action-conditioned encoder and sweep.",
+                  "Issue #19 live evidence and `--traces` pointing to its live captures. Run `fit-reward` with "
+                  "the Issue #19 action-conditioned encoder and sweep.",
                   "2. Run `attack_dagger pilot` with those fits and the same simulator overlay. A passing pilot "
                   "permits `attack_dagger dagger` to collect Round 4.",
                   "3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and "

@@ -1,5 +1,6 @@
 """Issue #21 attack-reward comparison and on-policy campaign."""
 from argparse import ArgumentParser
+from collections import defaultdict
 import json
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import torch
 from .conservative_campaign import collect_dagger
 from .experiment import checksum, write_json
 from .export_play import examples_from, export
-from .play_data import CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_REWARD_WEIGHTS
+from .play_data import CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_REWARD_WEIGHTS, source_episodes
 from .play_evaluation import DIVISIONS, capture_stage, summarize_live
 from .play_learning import PLAYS, PlayValue
 from .tactical_live_eval import deployment_from_stage19c, stage_exports
@@ -29,7 +30,43 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def audit(data, live, output):
+def decision_mix(root, by_arena):
+    """Separate freshly selected plays from the follow-on ticks of a sticky hold."""
+    manifest = root / "schedule.json"
+    counts = defaultdict(lambda: {phase: np.zeros(len(PLAYS), dtype=int) for phase in
+                                 ("fresh", "held", "fallback", "leading", "tied", "trailing")})
+    live_arms = {f"pretrained_{seed}" for seed in SEEDS}
+    for session in read(manifest)["schedule"]:
+        division, arm = (session[key] for key in ("division", "policy"))
+        if arm not in live_arms:
+            continue
+        tally = counts[division, arm]
+        for episode in source_episodes(root / session["name"]):
+            home = 0 if episode["team"] == "BLUE" else 1
+            scores = {tick["timestamp_ns"]: tick["score_blue_yellow"] for tick in episode["outcome_ticks_100hz"]}
+            for tick in episode["decisions"]:
+                if not tick["legal_alternatives"]:
+                    continue
+                play = tick["play"]
+                phase = "fallback" if tick.get("fallback") else "held" if tick["hold_before"] else "fresh"
+                tally[phase][play] += 1
+                if phase == "fresh":
+                    score = scores[tick["timestamp_ns"]]
+                    regime = "leading" if score[home] > score[1 - home] else "trailing" if score[home] < score[1 - home] else "tied"
+                    tally[regime][play] += 1
+    result = {}
+    for division, _ in DIVISIONS:
+        result[division] = {}
+        for arm in sorted(live_arms):
+            tally = counts[division, arm]
+            eligible = tally["fresh"] + tally["held"] + tally["fallback"]
+            if eligible.tolist() != list(by_arena[division][arm]["play_counts"].values()):
+                raise ValueError(f"Raw live decisions differ from summarized eligibility for {division} {arm}")
+            result[division][arm] = {phase: dict(zip(PLAYS, values.tolist(), strict=True)) for phase, values in tally.items()}
+    return {"schedule_sha256": checksum(manifest), "selection_counts": result}
+
+
+def audit(data, live, output, traces=None):
     manifest_path = data / "manifest.json"
     manifest = read(manifest_path)
     if manifest["reward_term_fields"] != list(CONSERVATIVE_REWARD_WEIGHTS):
@@ -70,8 +107,11 @@ def audit(data, live, output):
             counts = [list(arena[arm]["play_counts"].values()) for arena in by_arena.values()]
             if np.asarray(counts).sum(axis=0).tolist() != expected:
                 raise ValueError(f"The summed per-arena play counts changed for {arm}")
-    write_json(output, {"training_manifest_sha256": checksum(manifest_path), "live_sha256": checksum(live),
-                        "train_ticks": len(terms), "reward_contribution": contribution, "live_by_arena": by_arena})
+    report = {"training_manifest_sha256": checksum(manifest_path), "live_sha256": checksum(live),
+              "train_ticks": len(terms), "reward_contribution": contribution, "live_by_arena": by_arena}
+    if traces is not None:
+        report["live_decision_mix"] = decision_mix(traces, by_arena)
+    write_json(output, report)
 
 
 def fit_reward(data, stage1, reference, output):
@@ -191,6 +231,7 @@ def main():
     diagnostic = commands.add_parser("audit")
     for name in ("data", "live", "output"):
         diagnostic.add_argument(f"--{name}", type=Path, required=True)
+    diagnostic.add_argument("--traces", type=Path)
     experiment = commands.add_parser("pilot")
     collection = commands.add_parser("dagger")
     for command in (experiment, collection):

@@ -1,5 +1,6 @@
 """Run independent 2 Hz play-selector segments with the pinned Sumatra runtime."""
 from argparse import ArgumentParser
+from contextlib import nullcontext
 import json
 import math
 import os
@@ -11,6 +12,7 @@ from .coordination_sim import compile_overlay, replace_one
 from .experiment import checksum, write_json
 from .private_controller import ControllerExited, configure, running
 from .simulator import SUMATRA_RUNTIME
+from .windows_cpu_load import idle_preflight, load_summary, sample_background
 
 
 REPLAY_SLATE_SIZE = 7
@@ -51,7 +53,7 @@ def build(output, java, lombok, reproducible_warmup=False):
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
             onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0., layout_first=None,
-            replay_warmup=False, replay_slate=False):
+            replay_warmup=False, replay_slate=False, record_idle_cpu=False):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
@@ -67,6 +69,13 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
         raise ValueError("Invalid play-selector rollout schedule")
     output.mkdir(parents=True, exist_ok=False)
+    cpu_evidence = None
+    if record_idle_cpu:
+        preflight = idle_preflight()
+        cpu_evidence = {"before": preflight, "during": []}
+        if not load_summary(preflight)["pass"]:
+            write_json(output / "cpu_load.json", cpu_evidence)
+            raise CaptureFailed("Background CPU activity exceeded the qualification preflight limit")
     runtime, controller_args = configure(output, SUMATRA_RUNTIME, controller, port)
     xml = runtime / "config/moduli/ssl_record.xml"
     text = xml.read_text(encoding="utf-8")
@@ -109,17 +118,20 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             deadline = monotonic() + max(180, episodes * (seconds * 12 + 30))
             with subprocess.Popen(args, cwd=runtime, stdout=log, stderr=subprocess.STDOUT) as simulator:
                 try:
-                    while simulator.poll() is None:
-                        if referee.poll() is not None:
-                            raise ControllerExited(f"Private SSL Game Controller exited with status {referee.returncode}")
-                        if monotonic() >= deadline:
-                            raise CaptureFailed("Sumatra exceeded the capture time budget")
-                        try:
-                            simulator.wait(timeout=1)
-                        except subprocess.TimeoutExpired:
-                            pass
-                    if simulator.returncode:
-                        raise CaptureFailed(f"Sumatra exited with status {simulator.returncode}")
+                    monitor = sample_background(simulator.pid, referee.pid) if record_idle_cpu else nullcontext()
+                    with monitor as sample:
+                        while simulator.poll() is None:
+                            if referee.poll() is not None:
+                                raise ControllerExited(f"Private SSL Game Controller exited with status {referee.returncode}")
+                            if monotonic() >= deadline:
+                                raise CaptureFailed("Sumatra exceeded the capture time budget")
+                            try:
+                                simulator.wait(timeout=1)
+                            except subprocess.TimeoutExpired:
+                                if sample is not None:
+                                    cpu_evidence["during"].append(sample())
+                        if simulator.returncode:
+                            raise CaptureFailed(f"Sumatra exited with status {simulator.returncode}")
                 finally:
                     if simulator.poll() is None:
                         simulator.kill()
@@ -127,9 +139,13 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             ids = [json.loads(line)["episode_id"] for line in stream]
         if ids != list(range(first, first + episodes)):
             raise ValueError("Captured episodes differ from the registered schedule")
+        if cpu_evidence is not None and not load_summary(cpu_evidence["during"])["pass"]:
+            raise CaptureFailed("Background CPU activity exceeded the qualification limit during the capture")
         status = "completed"
         return path
     finally:
+        if cpu_evidence is not None:
+            write_json(output / "cpu_load.json", cpu_evidence)
         write_json(output / "runtime.json", {"status": status, "wall_seconds": monotonic() - started,
                                              "source_sha256": checksum(path) if path.exists() else None})
 

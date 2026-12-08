@@ -12,6 +12,7 @@ from .play_data import CONSERVATIVE_REWARD_WEIGHTS
 from .play_evaluation import DIVISIONS, LIVE_ARMS, capture_stage, summarize_live
 from .play_rollout import capture_with_retry
 from .train_entity import SEEDS
+from .windows_cpu_load import MEDIAN_LIMIT_PERCENT, P95_LIMIT_PERCENT, load_summary
 
 
 BLOCKS_PER_ARENA = 12
@@ -103,7 +104,7 @@ def qualify(output, sweep, classes, java, controller, port, *, fresh=False):
         capture_with_retry(
             folder, classes, java, controller, port=port + 10 * index, division="DIV_A", roster=[11, 11],
             first=first_episode + 30 * index, layout_first=layout_first, episodes=24, seconds=20, play=0,
-            onnx=graph, learned=True, hold_ticks=4, margin=margin,
+            onnx=graph, learned=True, hold_ticks=4, margin=margin, record_idle_cpu=fresh,
         )
         protocol = read(folder / "protocol.json")
         if (protocol["onnx_sha256"] != info["onnx_sha256"] or protocol["advantage_margin"] != margin
@@ -117,9 +118,17 @@ def qualify(output, sweep, classes, java, controller, port, *, fresh=False):
         latency = stats["embedded_latency"] or {"eligible_calls": 0, "gate_pass": False}
         result[arm] = {"sweep_name": info["sweep_name"], "onnx_sha256": info["onnx_sha256"],
                        "margin": margin, **latency}
+        if fresh:
+            path = folder / "cpu_load.json"
+            measurements = read(path)
+            result[arm]["background_cpu"] = {**{phase: load_summary(measurements[phase]) for phase in ("before", "during")},
+                                             "limits_percent_p50_p95": [MEDIAN_LIMIT_PERCENT, P95_LIMIT_PERCENT],
+                                             "samples_sha256": checksum(path)}
+            result[arm]["gate_pass"] = latency["gate_pass"] and all(
+                result[arm]["background_cpu"][phase]["pass"] for phase in ("before", "during"))
         write_json(output / "partial_results.json", result)
         print(f"Verified isolated timing for {arm}: p99={latency.get('latency_ms_p50_p95_p99', [0, 0, 0])[2]:.3f}ms "
-              f"fallbacks={latency.get('fallbacks')}/{latency.get('eligible_calls')} pass={latency.get('gate_pass')}",
+                f"fallbacks={latency.get('fallbacks')}/{latency.get('eligible_calls')} pass={result[arm]['gate_pass']}",
               flush=True)
     passed = all(row["gate_pass"] for row in result.values())
     write_json(output / "results.json", {"arms": result, "pass": passed, "fresh_cohort": fresh})
@@ -135,7 +144,9 @@ def run_live(output, sweep, timing_result, classes, java, controller, workers, p
         raise ValueError("Timing qualification refers to different ONNX checkpoints than Stage 19C")
     if any(timing["arms"][name]["fallback_rate"] >= .005 for name in deployed):
         raise ValueError("Isolated 11v11 qualification fallback rate exceeded 0.5%")
-    if fresh and (not timing["pass"] or not timing.get("fresh_cohort")):
+    if fresh and (not timing["pass"] or not timing.get("fresh_cohort") or any(
+            not arm.get("background_cpu", {}).get(phase, {}).get("pass")
+            for arm in timing["arms"].values() for phase in ("before", "during"))):
         raise ValueError("The final live evaluation requires all nine models to pass fresh isolated qualification")
     staged = stage_exports(deployed, output.parent / "staged_exports")
     margins = {name: info["margin"] for name, info in deployed.items()}

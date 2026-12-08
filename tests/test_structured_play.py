@@ -14,6 +14,7 @@ from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS, DENSE_TACTICAL_RE
 from ssl_levjepa.play_learning import PlayLearner, PlayValue
 from ssl_levjepa.tactical_live_eval import live_schedule
 from ssl_levjepa.train_play import load
+from ssl_levjepa.windows_cpu_load import load_summary
 
 
 def synthetic_inputs(batch=2, entities=23, seed=11):
@@ -30,6 +31,12 @@ def synthetic_inputs(batch=2, entities=23, seed=11):
 
 
 class StructuredPlayTest(unittest.TestCase):
+    def test_idle_qualification_checks_sample_count_and_load_tails(self):
+        self.assertTrue(load_summary([3.] * 15)["pass"])
+        self.assertFalse(load_summary([3.] * 14)["pass"])
+        self.assertFalse(load_summary([6.] * 15)["pass"])
+        self.assertFalse(load_summary([3.] * 13 + [25.] * 2)["pass"])
+
     def test_structured_pool_is_entity_permutation_invariant(self):
         torch.manual_seed(11)
         model = PlayValue(structured_pool=True, decoupled_heads=True, dropout=.15).eval()

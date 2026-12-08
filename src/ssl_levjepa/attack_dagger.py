@@ -1,6 +1,6 @@
 """Issue #21 attack-reward comparison and on-policy campaign."""
 from argparse import ArgumentParser
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
@@ -35,6 +35,7 @@ def decision_mix(root, by_arena):
     manifest = root / "schedule.json"
     counts = defaultdict(lambda: {phase: np.zeros(len(PLAYS), dtype=int) for phase in
                                  ("fresh", "held", "fallback", "leading", "tied", "trailing")})
+    timed = defaultdict(list)
     live_arms = {f"pretrained_{seed}" for seed in SEEDS}
     for session in read(manifest)["schedule"]:
         division, arm = (session[key] for key in ("division", "policy"))
@@ -50,20 +51,32 @@ def decision_mix(root, by_arena):
                 play = tick["play"]
                 phase = "fallback" if tick.get("fallback") else "held" if tick["hold_before"] else "fresh"
                 tally[phase][play] += 1
+                if "latency_ms" in tick:
+                    timed[division, arm].append(tick)
                 if phase == "fresh":
                     score = scores[tick["timestamp_ns"]]
                     regime = "leading" if score[home] > score[1 - home] else "trailing" if score[home] < score[1 - home] else "tied"
                     tally[regime][play] += 1
     result = {}
+    timing = {}
     for division, _ in DIVISIONS:
         result[division] = {}
+        timing[division] = {}
         for arm in sorted(live_arms):
             tally = counts[division, arm]
             eligible = tally["fresh"] + tally["held"] + tally["fallback"]
             if eligible.tolist() != list(by_arena[division][arm]["play_counts"].values()):
                 raise ValueError(f"Raw live decisions differ from summarized eligibility for {division} {arm}")
             result[division][arm] = {phase: dict(zip(PLAYS, values.tolist(), strict=True)) for phase, values in tally.items()}
-    return {"schedule_sha256": checksum(manifest), "selection_counts": result}
+            calls = timed[division, arm]
+            prepared = [tick for tick in calls if "prepare_ms" in tick]
+            if len(calls) != sum(tally["fresh"] + tally["fallback"]) or not prepared:
+                raise ValueError(f"Archived inference timing is incomplete for {division} {arm}")
+            timing[division][arm] = {"calls": len(calls), "prepared_calls": len(prepared),
+                                     "fallback_reasons": dict(Counter(tick["fallback"] for tick in calls if tick["fallback"])),
+                                     "decision_ms_p50_p95_p99": np.quantile([tick["latency_ms"] for tick in calls], [.5, .95, .99]).tolist(),
+                                     "prepare_ms_p50_p95_p99": np.quantile([tick["prepare_ms"] for tick in prepared], [.5, .95, .99]).tolist()}
+    return {"schedule_sha256": checksum(manifest), "selection_counts": result, "timing_by_arena": timing}
 
 
 def audit(data, live, output, traces=None):

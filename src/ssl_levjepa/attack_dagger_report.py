@@ -59,7 +59,8 @@ def assemble(run):
         raise ValueError("Final live evidence lacks the qualified sweep and full paired cohort")
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
             "action_conditioned_stage1": optional(run, "ac_stage1/gate_19b.json"), "td_sweep": sweep,
-            "isolated_qualification": qualification, "live_evaluation": live}
+            "isolated_qualification": qualification, "live_evaluation": live,
+            "q_only_probe": optional(run, "q_only_probe/results.json")}
 
 
 def report(evidence):
@@ -88,6 +89,13 @@ def report(evidence):
             for name, row in members.items():
                 shares = " | ".join(recycle_share(row[phase]) for phase in ("fresh", "tied", "leading", "trailing"))
                 lines.append(f"| {arena} | {name} | {shares} |")
+        if "timing_by_arena" in audit["live_decision_mix"]:
+            lines.extend(["", "Archived parallel 11v11 inference separated decision time from causal feature preparation.", "",
+                          "| Policy | Decision p99 (ms) | Preparation p99 (ms) | Decision fallbacks |",
+                          "|---|---:|---:|---:|"])
+            for name, row in audit["live_decision_mix"]["timing_by_arena"]["DIV_A"].items():
+                lines.append(f"| {name} | {row['decision_ms_p50_p95_p99'][2]:.2f} | {row['prepare_ms_p50_p95_p99'][2]:.2f} | "
+                             f"{sum(row['fallback_reasons'].values())}/{row['calls']} |")
     lines.extend(["", "Play frequencies are observational. The matched fits change the shot-quality weight from 1 to 4 "
                   "and preserve the other reward terms and deployment margins.", "", "## Matched reward comparison", ""])
     for seed, row in evidence["reward_fits"].items():
@@ -112,13 +120,26 @@ def report(evidence):
         lines.extend(["", "## Sticky DAgger training corpus", ""])
         for split, count in dagger["episodes"].items():
             lines.append(f"- {split.capitalize()} added {count:,} episodes and {dagger['transitions'][split]:,} transitions.")
+    q_probe = evidence["q_only_probe"]
+    if q_probe:
+        lines.extend(["", "## Exploratory Q-only export", "",
+                      f"The probe alternated {q_probe['samples_per_model']} calls per graph while the simulator pilot was running. "
+                      "Both variants used the same checkpoint and requested only Q scores. The portable export retains both outputs.", "",
+                      "| Seed | Original p99 (ms) | Q-only p99 (ms) | Maximum Q error vs PyTorch |",
+                      "|---|---:|---:|---:|"])
+        for seed, row in q_probe["seeds"].items():
+            lines.append(f"| {seed} | {row['two_outputs_ms'][2]:.2f} | {row['q_only_ms'][2]:.2f} | {row['max_error']:.3g} |")
     timing = evidence["isolated_qualification"]
     if timing:
-        lines.extend(["", "## Isolated Java qualification", "", "| Arm | p99 (ms) | Fallbacks | Gate |",
-                      "|---|---:|---:|---|"])
+        lines.extend(["", "## Isolated Java qualification", "",
+                      "The decision timer starts after causal input preparation. The preparation measurement is reported separately.", "",
+                      "| Arm | Decision p99 (ms) | Preparation p99 (ms) | Fallbacks | Gate |",
+                      "|---|---:|---:|---:|---|"])
         for arm, row in timing["arms"].items():
-            p99 = row.get("latency_ms_p50_p95_p99", [None] * 3)[2]
-            lines.append(f"| {arm} | {p99} | {row.get('fallbacks', 0)}/{row['eligible_calls']} | {row['gate_pass']} |")
+            decision = row.get("latency_ms_p50_p95_p99", ["n/a"] * 3)[2]
+            prepare = row.get("causal_preparation_ms_p50_p95_p99", ["n/a"] * 3)[2]
+            fallbacks = sum(row.get("fallbacks", {}).values())
+            lines.append(f"| {arm} | {decision} | {prepare} | {fallbacks}/{row['eligible_calls']} | {row['gate_pass']} |")
     live = evidence["live_evaluation"]
     if live:
         lines.extend(["", "## Final paired live evaluation", "",

@@ -63,6 +63,17 @@ The screening cohort used 24 matched starts. The candidate failed the advancemen
 | goals | -0.0278 | [-0.0694, +0.0278] |
 | opponent_goals | +0.0139 | [-0.0417, +0.0833] |
 
+## Matched-outcome slate heads
+
+A linear head predicts shot count, same-possession xG, turnovers, and goals from 144 matched training layouts. The head prefers predicted shot upside under independent xG and turnover constraints. Thresholds used 48 archived validation layouts.
+
+| Frozen features | Turnover limit | Validation shots vs Stage 19C | xG delta | Turnover delta |
+|---|---:|---:|---:|---:|
+| ac_tactical | 0.1 | +0.069 | +0.0043 | +0.062 |
+| random_encoder | 0.0 | +0.111 | +0.0057 | -0.003 |
+
+The separate live slate-head pilot is pending.
+
 ## Exploratory Q-only export
 
 The probe alternated 500 calls per graph while the simulator pilot was running. Both variants used the same checkpoint and requested only Q scores. The portable export retains both outputs.
@@ -79,5 +90,6 @@ The final live win gate remains open.
 
 1. Run `python -m ssl_levjepa.attack_dagger audit` on the Issue #17 packed Round 3 corpus and Issue #19 live evidence and `--traces` pointing to its live captures. Run `fit-reward` with the Issue #19 action-conditioned encoder and sweep.
 2. Run `attack_dagger pilot` with those fits and the same simulator overlay. A passing pilot permits `attack_dagger dagger` to collect Round 4.
+   The matched-outcome follow-up uses `attack_slate study`, `attack_slate pilot`, and `attack_slate dagger` with the archived full slates, original Stage 19C checkpoints, and fresh live starts.
 3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and `tactical_play_sweep --attack-balanced` on the new corpus.
 4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, `tactical_live_eval --fresh --stage live`. Save each phase in the Issue #21 run directory.

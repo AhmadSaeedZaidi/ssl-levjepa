@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from .attack_dagger import PILOT_ARMS, PILOT_BLOCKS, PILOT_SEGMENTS, pilot_advances, read
+from .attack_slate import PILOT_ARMS as SLATE_PILOT_ARMS
 from .experiment import checksum, write_json
 from .train_entity import SEEDS
 
@@ -30,13 +31,22 @@ def assemble(run):
                 or pilot["episodes"] != paired * len(PILOT_ARMS)):
             raise ValueError("The archived reward pilot is incomplete")
         pilot["advance"] = pilot_advances(pilot)
+    slate_validation = optional(run, "slate_scorer/validation.json")
+    slate_pilot = optional(run, "slate_pilot/results.json")
+    if slate_pilot:
+        paired = 2 * PILOT_BLOCKS * PILOT_SEGMENTS
+        if (not slate_validation or slate_pilot["paired_exact_initial_kinematics"] != paired
+                or slate_pilot["episodes"] != paired * len(SLATE_PILOT_ARMS)):
+            raise ValueError("The archived slate-head pilot is incomplete")
+        slate_pilot["advance"] = pilot_advances(slate_pilot)
     packed = optional(run, "packed_round4/manifest.json")
     dagger = None
     if packed:
         plan = run / "round4/schedule.json"
         plan_data = read(plan)
+        pilot_path = run / ("slate_pilot" if plan_data.get("behavior_source") == "slate" else "pilot") / "results.json"
         if (checksum(plan) != packed["source_schedule_sha256"][-1]
-                or checksum(run / "pilot/results.json") != plan_data["pilot_sha256"]):
+                or checksum(pilot_path) != plan_data["pilot_sha256"]):
             raise ValueError("Round 4 dataset provenance differs from the pilot and schedule")
         episodes, transitions = Counter(), Counter()
         for shard in packed["shards"]:
@@ -60,6 +70,7 @@ def assemble(run):
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
             "action_conditioned_stage1": optional(run, "ac_stage1/gate_19b.json"), "td_sweep": sweep,
             "isolated_qualification": qualification, "live_evaluation": live,
+            "slate_validation": slate_validation, "slate_pilot": slate_pilot,
             "q_only_probe": optional(run, "q_only_probe/results.json")}
 
 
@@ -115,6 +126,35 @@ def report(evidence):
             lines.append(f"| {key} | {row['delta']:+.4f} | [{lo:+.4f}, {hi:+.4f}] |")
     else:
         lines.append("The paired reward screening is pending.")
+    slate = evidence["slate_validation"]
+    if slate:
+        lines.extend(["", "## Matched-outcome slate heads", "",
+                      f"A linear head predicts shot count, same-possession xG, turnovers, and goals from "
+                      f"{slate['train_layouts']} matched training layouts. The head prefers predicted shot upside under independent "
+                      f"xG and turnover constraints. Thresholds used {slate['validation_layouts']} archived validation layouts.", "",
+                      "| Frozen features | Turnover limit | Validation shots vs Stage 19C | xG delta | Turnover delta |",
+                      "|---|---:|---:|---:|---:|"])
+        for name, row in slate["selection"].items():
+            limit = row["selected_turnover_limit"]
+            if limit is not None:
+                metrics = row["mean_validation_deltas"][str(limit)]
+                lines.append(f"| {name} | {limit} | {metrics['shots']:+.3f} | {metrics['same_possession_xg']:+.4f} | "
+                             f"{metrics['turnovers']:+.3f} |")
+        slate_pilot = evidence["slate_pilot"]
+        if slate_pilot:
+            lines.extend(["", f"The slate-head pilot reproduced {slate_pilot['paired_exact_initial_kinematics']} fresh physical starts.", "",
+                          "| Comparison | Shots per segment (95% interval) | xG delta | Turnover delta | Goal-difference delta |",
+                          "|---|---:|---:|---:|---:|"])
+            for control, metrics in slate_pilot["pretrained_minus_matched_control"].items():
+                shots = metrics["shots"]
+                lo, hi = shots["session_ci95"]
+                lines.append(f"| Slate minus {control} | {shots['delta']:+.3f} [{lo:+.3f}, {hi:+.3f}] | "
+                             f"{metrics['same_possession_xg']['delta']:+.4f} | {metrics['turnovers']['delta']:+.3f} | "
+                             f"{metrics['goal_difference']['delta']:+.3f} |")
+            lines.extend(["", "The slate head advanced to DAgger." if slate_pilot["advance"] else
+                          "The slate head missed the DAgger advancement criteria."])
+        else:
+            lines.extend(["", "The separate live slate-head pilot is pending."])
     dagger = evidence["round4"]
     if dagger:
         lines.extend(["", "## Sticky DAgger training corpus", ""])
@@ -162,6 +202,8 @@ def report(evidence):
                   "the Issue #19 action-conditioned encoder and sweep.",
                   "2. Run `attack_dagger pilot` with those fits and the same simulator overlay. A passing pilot "
                   "permits `attack_dagger dagger` to collect Round 4.",
+                  "   The matched-outcome follow-up uses `attack_slate study`, `attack_slate pilot`, and "
+                  "`attack_slate dagger` with the archived full slates, original Stage 19C checkpoints, and fresh live starts.",
                   "3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and "
                   "`tactical_play_sweep --attack-balanced` on the new corpus.",
                   "4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, "

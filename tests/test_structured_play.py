@@ -6,6 +6,7 @@ import numpy as np
 import torch
 
 from ssl_levjepa.attack_dagger import PILOT_ARMS, pilot_advances, pilot_schedule
+from ssl_levjepa.attack_slate import constrained_scores, pilot_schedule as slate_pilot_schedule
 from ssl_levjepa.conservative_campaign import schedule_round
 from ssl_levjepa.experiment import checksum, write_json
 from ssl_levjepa.export_play import export
@@ -31,6 +32,14 @@ def synthetic_inputs(batch=2, entities=23, seed=11):
 
 
 class StructuredPlayTest(unittest.TestCase):
+    def test_slate_policy_falls_back_when_quality_risk_or_legality_disqualifies_plays(self):
+        outcomes = torch.tensor([[[.5, .1, .05, 0.], [.7, -.1, 0., 0.], [.8, .1, .3, 0.],
+                                  [.9, .1, 0., 0.], [-.1, .1, 0., 0.]]])
+        legal = torch.tensor([[True, True, True, True, False, True]])
+        self.assertEqual(constrained_scores(outcomes, legal, .1).argmax().item(), 1)
+        self.assertEqual(constrained_scores(outcomes, legal, 0.).argmax().item(), 0)
+        self.assertEqual(constrained_scores(outcomes, legal, .4).argmax().item(), 3)
+
     def test_idle_qualification_checks_sample_count_and_load_tails(self):
         self.assertTrue(load_summary([3.] * 15)["pass"])
         self.assertFalse(load_summary([3.] * 14)["pass"])
@@ -99,6 +108,12 @@ class StructuredPlayTest(unittest.TestCase):
         self.assertEqual(len(final_starts), 240)
         self.assertTrue(final_starts.isdisjoint(starts | set(rollout_ids)))
         self.assertTrue(final_starts.isdisjoint(row["layout_first"] for row in live_schedule()))
+        followup = list(slate_pilot_schedule())
+        followup_starts = {seed for row in followup
+                           for seed in range(row["layout_first"], row["layout_first"] + row["episodes"])}
+        self.assertEqual(len(followup_starts), 24)
+        self.assertTrue(followup_starts.isdisjoint(starts | set(rollout_ids) | final_starts))
+        self.assertEqual(sum(row["episodes"] for row in followup), 264)
         for split, expected_episodes in (("train", 168), ("validation", 42)):
             for seed in (11, 29, 47):
                 self.assertEqual(sum(row["episodes"] for row in dagger if row["split"] == split

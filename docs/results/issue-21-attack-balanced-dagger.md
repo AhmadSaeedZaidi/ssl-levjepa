@@ -90,6 +90,19 @@ After both screening experiments, the exploratory policy keeps the Stage 19C sco
 - Train added 504 episodes and 15,120 transitions. The combined split contains 2,604 episodes. Round 4 logged 3,528 sticky starts and 21 fallbacks in 3,549 selector calls.
 - Validation added 126 episodes and 3,780 transitions. The combined split contains 378 episodes. Round 4 logged 901 sticky starts and 4 fallbacks in 905 selector calls.
 
+Action support at unheld legal decisions in the training split. The counts include any native decisions produced by inference fallback.
+
+| Round | Arena | Choices | Non-native share | Possession recycle share | Median logged probability |
+|---|---|---:|---:|---:|---:|
+| 1 | DIV_A | 3,013 | 83.6% | 17.9% | 0.167 |
+| 1 | DIV_B | 1,891 | 84.5% | 17.3% | 0.167 |
+| 2 | DIV_A | 3,080 | 79.8% | 15.7% | 0.168 |
+| 2 | DIV_B | 2,020 | 78.9% | 15.9% | 0.170 |
+| 3 | DIV_A | 3,072 | 78.3% | 13.4% | 0.174 |
+| 3 | DIV_B | 1,994 | 76.9% | 14.3% | 0.174 |
+| 4 | DIV_A | 2,160 | 73.1% | 18.1% | 0.220 |
+| 4 | DIV_B | 1,389 | 74.1% | 14.7% | 0.254 |
+
 ## Retrained action-conditioned Stage 1
 
 Three runs completed 80 epochs each. The latent-health gate passed.

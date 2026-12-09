@@ -17159,7 +17159,313 @@
     "total_transitions": {
       "train": 78120,
       "validation": 11340
-    }
+    },
+    "action_support": [
+      {
+        "round": 1,
+        "split": "train",
+        "division": "DIV_A",
+        "free_legal_choices": 3013,
+        "play_counts": {
+          "native_auto": 495,
+          "central_attack": 459,
+          "left_overload": 494,
+          "right_overload": 515,
+          "press_shoot": 511,
+          "possession_recycle": 539
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.1666666716337204,
+          0.1666666716337204,
+          0.1666666716337204
+        ]
+      },
+      {
+        "round": 1,
+        "split": "train",
+        "division": "DIV_B",
+        "free_legal_choices": 1891,
+        "play_counts": {
+          "native_auto": 293,
+          "central_attack": 337,
+          "left_overload": 329,
+          "right_overload": 317,
+          "press_shoot": 287,
+          "possession_recycle": 328
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.1666666716337204,
+          0.1666666716337204,
+          0.1666666716337204
+        ]
+      },
+      {
+        "round": 1,
+        "split": "validation",
+        "division": "DIV_A",
+        "free_legal_choices": 383,
+        "play_counts": {
+          "native_auto": 49,
+          "central_attack": 66,
+          "left_overload": 69,
+          "right_overload": 49,
+          "press_shoot": 72,
+          "possession_recycle": 78
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.1666666716337204,
+          0.1666666716337204,
+          0.1666666716337204
+        ]
+      },
+      {
+        "round": 1,
+        "split": "validation",
+        "division": "DIV_B",
+        "free_legal_choices": 224,
+        "play_counts": {
+          "native_auto": 39,
+          "central_attack": 45,
+          "left_overload": 43,
+          "right_overload": 38,
+          "press_shoot": 29,
+          "possession_recycle": 30
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.1666666716337204,
+          0.1666666716337204,
+          0.1666666716337204
+        ]
+      },
+      {
+        "round": 2,
+        "split": "train",
+        "division": "DIV_A",
+        "free_legal_choices": 3080,
+        "play_counts": {
+          "native_auto": 621,
+          "central_attack": 527,
+          "left_overload": 496,
+          "right_overload": 494,
+          "press_shoot": 458,
+          "possession_recycle": 484
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.14601980596780778,
+          0.1682363748550415,
+          0.19304513484239577
+        ]
+      },
+      {
+        "round": 2,
+        "split": "train",
+        "division": "DIV_B",
+        "free_legal_choices": 2020,
+        "play_counts": {
+          "native_auto": 427,
+          "central_attack": 363,
+          "left_overload": 338,
+          "right_overload": 294,
+          "press_shoot": 277,
+          "possession_recycle": 321
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.14526578038930893,
+          0.1703113317489624,
+          0.20313875526189804
+        ]
+      },
+      {
+        "round": 2,
+        "split": "validation",
+        "division": "DIV_A",
+        "free_legal_choices": 369,
+        "play_counts": {
+          "native_auto": 83,
+          "central_attack": 70,
+          "left_overload": 57,
+          "right_overload": 52,
+          "press_shoot": 46,
+          "possession_recycle": 61
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.1486122190952301,
+          0.16904477775096893,
+          0.1923687845468521
+        ]
+      },
+      {
+        "round": 2,
+        "split": "validation",
+        "division": "DIV_B",
+        "free_legal_choices": 263,
+        "play_counts": {
+          "native_auto": 57,
+          "central_attack": 52,
+          "left_overload": 33,
+          "right_overload": 37,
+          "press_shoot": 45,
+          "possession_recycle": 39
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.14174331724643707,
+          0.16914404928684235,
+          0.20109281837940216
+        ]
+      },
+      {
+        "round": 3,
+        "split": "train",
+        "division": "DIV_A",
+        "free_legal_choices": 3072,
+        "play_counts": {
+          "native_auto": 667,
+          "central_attack": 518,
+          "left_overload": 607,
+          "right_overload": 445,
+          "press_shoot": 424,
+          "possession_recycle": 411
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.130604550242424,
+          0.17400994896888733,
+          0.221600741147995
+        ]
+      },
+      {
+        "round": 3,
+        "split": "train",
+        "division": "DIV_B",
+        "free_legal_choices": 1994,
+        "play_counts": {
+          "native_auto": 461,
+          "central_attack": 347,
+          "left_overload": 372,
+          "right_overload": 284,
+          "press_shoot": 245,
+          "possession_recycle": 285
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.1299723654985428,
+          0.17427237331867218,
+          0.23658659309148788
+        ]
+      },
+      {
+        "round": 3,
+        "split": "validation",
+        "division": "DIV_A",
+        "free_legal_choices": 377,
+        "play_counts": {
+          "native_auto": 74,
+          "central_attack": 73,
+          "left_overload": 83,
+          "right_overload": 48,
+          "press_shoot": 43,
+          "possession_recycle": 56
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.13097237944602966,
+          0.17349527776241302,
+          0.22334323823451996
+        ]
+      },
+      {
+        "round": 3,
+        "split": "validation",
+        "division": "DIV_B",
+        "free_legal_choices": 220,
+        "play_counts": {
+          "native_auto": 46,
+          "central_attack": 39,
+          "left_overload": 35,
+          "right_overload": 26,
+          "press_shoot": 42,
+          "possession_recycle": 32
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.12752939909696578,
+          0.17144207656383514,
+          0.2225424736738205
+        ]
+      },
+      {
+        "round": 4,
+        "split": "train",
+        "division": "DIV_A",
+        "free_legal_choices": 2160,
+        "play_counts": {
+          "native_auto": 580,
+          "central_attack": 268,
+          "left_overload": 278,
+          "right_overload": 375,
+          "press_shoot": 269,
+          "possession_recycle": 390
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.09292625561356545,
+          0.21994980424642563,
+          0.4581000238656999
+        ]
+      },
+      {
+        "round": 4,
+        "split": "train",
+        "division": "DIV_B",
+        "free_legal_choices": 1389,
+        "play_counts": {
+          "native_auto": 360,
+          "central_attack": 154,
+          "left_overload": 205,
+          "right_overload": 222,
+          "press_shoot": 244,
+          "possession_recycle": 204
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.08641046285629272,
+          0.2541557550430298,
+          0.6063373804092408
+        ]
+      },
+      {
+        "round": 4,
+        "split": "validation",
+        "division": "DIV_A",
+        "free_legal_choices": 552,
+        "play_counts": {
+          "native_auto": 147,
+          "central_attack": 75,
+          "left_overload": 78,
+          "right_overload": 94,
+          "press_shoot": 62,
+          "possession_recycle": 96
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.09176350086927414,
+          0.22172390669584274,
+          0.45970641076564794
+        ]
+      },
+      {
+        "round": 4,
+        "split": "validation",
+        "division": "DIV_B",
+        "free_legal_choices": 353,
+        "play_counts": {
+          "native_auto": 76,
+          "central_attack": 39,
+          "left_overload": 49,
+          "right_overload": 59,
+          "press_shoot": 66,
+          "possession_recycle": 64
+        },
+        "logged_propensity_p10_p50_p90": [
+          0.09015470296144486,
+          0.2578599750995636,
+          0.5950603604316712
+        ]
+      }
+    ]
   },
   "action_conditioned_stage1": {
     "epochs": 80,

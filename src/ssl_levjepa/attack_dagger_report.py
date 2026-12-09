@@ -1,8 +1,9 @@
 """Verify and summarize the Issue #21 passivity and on-policy campaign artifacts."""
 from argparse import ArgumentParser
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from .attack_dagger import PILOT_ARMS, PILOT_BLOCKS, PILOT_SEGMENTS, pilot_advances, read
@@ -19,6 +20,29 @@ REPORT = "issue-21-attack-balanced-dagger"
 def optional(root, path):
     file = root / path
     return read(file) if file.exists() else None
+
+
+def action_support(packed_root, shards):
+    """Measure play support at free legal decisions in each collection round."""
+    counts = defaultdict(lambda: np.zeros(len(PLAYS), dtype=np.int64))
+    propensity = defaultdict(list)
+    for shard in shards:
+        key = (shard["round"], shard["split"], shard["division"])
+        path = packed_root / shard["file"]
+        if checksum(path) != shard["sha256"]:
+            raise ValueError(f"Action support refers to a changed shard {shard['name']}")
+        with np.load(path, allow_pickle=False) as capture:
+            choice = (capture["hold_before"] == 0) & (capture["legal"][:, :-1, 1:].any(axis=-1))
+            played = capture["action"][choice]
+            sampled = capture["propensity"][choice]
+            if not np.isfinite(sampled).all() or not ((sampled > 0.) & (sampled <= 1.)).all():
+                raise ValueError(f"Invalid logged choice probability in {shard['name']}")
+            counts[key] += np.bincount(played, minlength=len(PLAYS))
+            propensity[key].extend(sampled.tolist())
+    return [{"round": phase, "split": split, "division": arena, "free_legal_choices": int(values.sum()),
+             "play_counts": dict(zip(PLAYS, values.tolist(), strict=True)),
+             "logged_propensity_p10_p50_p90": np.quantile(propensity[phase, split, arena], [.1, .5, .9]).tolist()}
+            for (phase, split, arena), values in sorted(counts.items())]
 
 
 def assemble(run):
@@ -90,7 +114,8 @@ def assemble(run):
             raise ValueError("The packed corpus omits registered Round 4 sessions")
         dagger = {"schedule": plan_data, "packed_sha256": checksum(run / "packed_round4/manifest.json"),
                   "episodes": dict(episodes), "transitions": dict(transitions), "behavior": behavior,
-                  "total_episodes": dict(overall_episodes), "total_transitions": dict(overall_steps)}
+                  "total_episodes": dict(overall_episodes), "total_transitions": dict(overall_steps),
+                  "action_support": action_support(run / "packed_round4", packed["shards"])}
     stage1 = optional(run, "ac_stage1/gate_19b.json")
     if stage1:
         if not dagger or set(stage1["seeds"]) != {str(seed) for seed in SEEDS}:
@@ -224,6 +249,18 @@ def report(evidence):
                          f"The combined split contains {dagger['total_episodes'][split]:,} episodes. Round 4 logged "
                          f"{selection['sticky_starts']:,} sticky starts and {selection['selector_fallbacks']:,} fallbacks "
                          f"in {selection['selector_calls']:,} selector calls.")
+        lines.extend(["", "Action support at unheld legal decisions in the training split. "
+                      "The counts include any native decisions produced by inference fallback.", "",
+                      "| Round | Arena | Choices | Non-native share | Possession recycle share | Median logged probability |",
+                      "|---|---|---:|---:|---:|---:|"])
+        for row in dagger["action_support"]:
+            if row["split"] == "train":
+                decisions = row["free_legal_choices"]
+                non_native = 1 - row["play_counts"]["native_auto"] / decisions
+                recycle = row["play_counts"]["possession_recycle"] / decisions
+                median = row["logged_propensity_p10_p50_p90"][1]
+                lines.append(f"| {row['round']} | {row['division']} | {decisions:,} | "
+                             f"{non_native:.1%} | {recycle:.1%} | {median:.3f} |")
     stage1 = evidence["action_conditioned_stage1"]
     if stage1:
         status = "passed" if stage1["latent_health_pass"] else "failed"

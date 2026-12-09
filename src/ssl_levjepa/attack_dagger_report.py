@@ -9,9 +9,11 @@ import torch
 from .attack_dagger import PILOT_ARMS, PILOT_BLOCKS, PILOT_SEGMENTS, pilot_advances, read
 from .attack_slate import PILOT_ARMS as SLATE_PILOT_ARMS
 from .conservative_campaign import schedule_round
+from .conservative_report import audit_capture_results
 from .experiment import checksum, write_json
 from .play_data import ATTACK_BALANCED_REWARD_WEIGHTS
 from .play_learning import PLAYS
+from .tactical_live_eval import arm_mapping, live_schedule
 from .tactical_play_sweep import DENSE_ALPHAS, SWEEP_ARMS
 from .train_entity import SEEDS
 from .windows_cpu_load import load_summary
@@ -168,10 +170,17 @@ def assemble(run):
             for row in qualification["arms"].values())):
         raise ValueError("The isolated Java result refers to another selector sweep")
     live = optional(run, "live/results.json")
-    if live and (not sweep or live["sweep_sha256"] != checksum(run / "td_sweep/summary.json")
-                 or live["matched_segments_per_arm"] != 240 or live["episodes"] != 2880
-                 or live["paired_exact_initial_kinematics"] != 240):
-        raise ValueError("Final live evidence lacks the registered sweep or full paired cohort")
+    if live:
+        if (not sweep or live["sweep_sha256"] != checksum(run / "td_sweep/summary.json")
+                or live["matched_segments_per_arm"] != 240 or live["episodes"] != 2880
+                or live["paired_exact_initial_kinematics"] != 240):
+            raise ValueError("Final live evidence lacks the registered sweep or full paired cohort")
+        provenance = audit_capture_results(run / "live", list(live_schedule(fresh=True)), live["sessions"])
+        expected_models = {arm: sweep["members"][member]["export"]["model_sha256"]
+                           for arm, member in arm_mapping().items()}
+        if provenance["model_sha256"] != expected_models:
+            raise ValueError("Live session checkpoints differ from the selected exports")
+        live["capture_provenance"] = provenance
     initial_preflight = [load_summary(read(path)["before"])
                          for path in sorted((run / "qualification_cpu_busy").rglob("cpu_load.json"))]
     retry_windows = []
@@ -374,6 +383,7 @@ def report(evidence):
         if not live["isolated_latency_gate"]:
             lines.extend(["", "The live cohort ran while isolated timing certification was pending. "
                           "Live inference telemetry is available per arm in the metrics file."])
+        lines.extend(["", "The metrics file records the registered schedule and the source and protocol hashes for every session."])
     else:
         lines.extend(["", "The final live win gate remains open."])
     lines.extend(["", "## Reproduction", "",

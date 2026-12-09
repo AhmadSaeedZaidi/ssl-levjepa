@@ -173,10 +173,17 @@ def assemble(run):
         raise ValueError("Final live evidence lacks the registered sweep or full paired cohort")
     initial_preflight = [load_summary(read(path)["before"])
                          for path in sorted((run / "qualification_cpu_busy").rglob("cpu_load.json"))]
+    retry_windows = []
+    for path in sorted((run / "qualification").rglob("cpu_load.json")):
+        measurements = read(path)
+        retry_windows.extend(measurements.get("prior_preflight_windows", []))
+        observed = load_summary(measurements["before"])
+        if not observed["pass"]:
+            retry_windows.append(observed)
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
             "action_conditioned_stage1": stage1, "td_sweep": sweep,
             "isolated_qualification": qualification, "live_evaluation": live,
-            "initial_qualification_preflight": initial_preflight,
+            "initial_qualification_preflight": initial_preflight, "rejected_qualification_windows": retry_windows,
             "slate_validation": slate_validation, "slate_pilot": slate_pilot, "bounded_behavior": bounded_behavior,
             "q_only_probe": optional(run, "q_only_probe/results.json")}
 
@@ -333,6 +340,9 @@ def report(evidence):
     if preflight:
         lines.extend(["", f"The initial qualification stopped before launching the first arm after {len(preflight)} "
                       "background CPU preflight windows exceeded the idle threshold. The quiet-window retry uses the same limits."])
+    retry_windows = evidence["rejected_qualification_windows"]
+    if retry_windows:
+        lines.extend(["", f"The retry recorded {len(retry_windows)} further windows above the idle threshold."])
     if timing:
         lines.extend(["", "## Isolated Java qualification", "",
                       "The decision timer starts after causal input preparation. The preparation measurement is reported separately.", "",

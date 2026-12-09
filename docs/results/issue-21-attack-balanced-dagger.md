@@ -144,6 +144,8 @@ The probe alternated 500 calls per graph while the simulator pilot was running. 
 
 The initial qualification stopped before launching the first arm after 4 background CPU preflight windows exceeded the idle threshold. The quiet-window retry uses the same limits.
 
+The retry recorded 48 further windows above the idle threshold.
+
 The final live win gate remains open.
 
 ## Reproduction
@@ -153,4 +155,4 @@ The final live win gate remains open.
    The matched-outcome follow-up uses `attack_slate study`, `attack_slate pilot`, and `attack_slate dagger` with the archived full slates, original Stage 19C checkpoints, and fresh live starts.
    The fallback training-data experiment uses `attack_slate bounded-dagger` after reporting both pilots.
 3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and `tactical_play_sweep --attack-balanced` on the new corpus.
-4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, `tactical_live_eval --fresh --stage live`. Save each phase in the Issue #21 run directory.
+4. Run `tactical_live_eval --fresh --stage qualification` when the host is quiet. Run `tactical_live_eval --fresh --stage live` for the independent paired comparison. Both phases use the same sweep.

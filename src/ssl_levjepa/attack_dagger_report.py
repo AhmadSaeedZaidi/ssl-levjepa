@@ -3,9 +3,13 @@ from argparse import ArgumentParser
 from collections import Counter
 from pathlib import Path
 
+import torch
+
 from .attack_dagger import PILOT_ARMS, PILOT_BLOCKS, PILOT_SEGMENTS, pilot_advances, read
 from .attack_slate import PILOT_ARMS as SLATE_PILOT_ARMS
+from .conservative_campaign import schedule_round
 from .experiment import checksum, write_json
+from .play_learning import PLAYS
 from .train_entity import SEEDS
 
 
@@ -53,13 +57,56 @@ def assemble(run):
         if (checksum(plan) != packed["source_schedule_sha256"][-1]
                 or checksum(run / source) != plan_data["behavior_evidence_sha256"]):
             raise ValueError("Round 4 dataset provenance differs from the pilot and schedule")
-        episodes, transitions = Counter(), Counter()
+        registered = {task["name"]: task for task in schedule_round(4)}
+        if plan_data["schedule"] != list(registered.values()):
+            raise ValueError("Round 4 schedule differs from the registered training experiment")
+        episodes, transitions, overall_episodes, overall_steps = Counter(), Counter(), Counter(), Counter()
+        behavior = {split: {"sticky_starts": 0, "selector_calls": 0, "selector_fallbacks": 0,
+                            "action_counts": dict.fromkeys(PLAYS, 0)} for split in ("train", "validation")}
+        used = set()
         for shard in packed["shards"]:
+            split = shard["split"]
+            if split not in behavior or used.intersection(shard["episode_ids"]) or len(set(shard["episode_ids"])) != shard["episodes"]:
+                raise ValueError("Packed play corpus contains overlapping or incomplete episodes")
+            used.update(shard["episode_ids"])
+            overall_episodes[split] += shard["episodes"]
+            overall_steps[split] += shard["transitions"]
             if shard["round"] == 4:
-                episodes[shard["split"]] += shard["episodes"]
-                transitions[shard["split"]] += shard["transitions"]
+                task = registered.pop(shard["name"])
+                if any(shard[key] != value for key, value in task.items()):
+                    raise ValueError("A packed shard does not match its Round 4 rollout")
+                runtime_path = run / "round4" / shard["name"] / "runtime.json"
+                timing = read(runtime_path)
+                if timing["status"] != "completed" or timing["source_sha256"] != shard["source_sha256"]:
+                    raise ValueError("A packed Round 4 shard lacks its completed source")
+                episodes[split] += shard["episodes"]
+                transitions[split] += shard["transitions"]
+                bucket = behavior[split]
+                for key in ("sticky_starts", "selector_calls", "selector_fallbacks"):
+                    bucket[key] += shard[key]
+                for play, count in zip(PLAYS, shard["action_counts"], strict=True):
+                    bucket["action_counts"][play] += count
+        if registered:
+            raise ValueError("The packed corpus omits registered Round 4 sessions")
         dagger = {"schedule": plan_data, "packed_sha256": checksum(run / "packed_round4/manifest.json"),
-                  "episodes": dict(episodes), "transitions": dict(transitions)}
+                  "episodes": dict(episodes), "transitions": dict(transitions), "behavior": behavior,
+                  "total_episodes": dict(overall_episodes), "total_transitions": dict(overall_steps)}
+    stage1 = optional(run, "ac_stage1/gate_19b.json")
+    if stage1:
+        if not dagger or set(stage1["seeds"]) != {str(seed) for seed in SEEDS}:
+            raise ValueError("Stage 1 lacks the registered corpus or seed set")
+        stage1["training"] = {}
+        for seed, member in stage1["seeds"].items():
+            folder = run / "ac_stage1" / f"seed_{seed}"
+            training = read(folder / "training_result.json")
+            checkpoint = folder / f"epoch_{stage1['epochs']:03}.pt"
+            artifact = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            if (artifact["manifest_sha256"] != dagger["packed_sha256"]
+                    or artifact["seed"] != int(seed) or artifact["epoch"] != stage1["epochs"]
+                    or checksum(checkpoint) != member["ac_tactical_pretrained"]["checkpoint_sha256"]
+                    or training["checkpoint_sha256"] != member["ac_tactical_pretrained"]["checkpoint_sha256"]):
+                raise ValueError(f"Stage 1 evidence links to a different checkpoint or corpus for seed {seed}")
+            stage1["training"][seed] = {key: value for key, value in training.items() if key != "checkpoint"}
     sweep = optional(run, "td_sweep/summary.json")
     if sweep and (not dagger or sweep["transition_manifest_sha256"] != dagger["packed_sha256"]):
         raise ValueError("The final selector sweep refers to another training corpus")
@@ -73,7 +120,7 @@ def assemble(run):
                  or live["episodes"] != 2880 or live["paired_exact_initial_kinematics"] != 240):
         raise ValueError("Final live evidence lacks the qualified sweep and full paired cohort")
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
-            "action_conditioned_stage1": optional(run, "ac_stage1/gate_19b.json"), "td_sweep": sweep,
+            "action_conditioned_stage1": stage1, "td_sweep": sweep,
             "isolated_qualification": qualification, "live_evaluation": live,
             "slate_validation": slate_validation, "slate_pilot": slate_pilot, "bounded_behavior": bounded_behavior,
             "q_only_probe": optional(run, "q_only_probe/results.json")}
@@ -172,7 +219,24 @@ def report(evidence):
     if dagger:
         lines.extend(["", "## Sticky DAgger training corpus", ""])
         for split, count in dagger["episodes"].items():
-            lines.append(f"- {split.capitalize()} added {count:,} episodes and {dagger['transitions'][split]:,} transitions.")
+            selection = dagger["behavior"][split]
+            lines.append(f"- {split.capitalize()} added {count:,} episodes and {dagger['transitions'][split]:,} transitions. "
+                         f"The combined split contains {dagger['total_episodes'][split]:,} episodes. Round 4 logged "
+                         f"{selection['sticky_starts']:,} sticky starts and {selection['selector_fallbacks']:,} fallbacks "
+                         f"in {selection['selector_calls']:,} selector calls.")
+    stage1 = evidence["action_conditioned_stage1"]
+    if stage1:
+        status = "passed" if stage1["latent_health_pass"] else "failed"
+        lines.extend(["", "## Retrained action-conditioned Stage 1", "",
+                      f"Three runs completed {stage1['epochs']} epochs each. The latent-health gate {status}.", "",
+                      "| Seed | AC tactical RMSE | Passive RMSE | Random RMSE | Ball min std, Div A / Div B | GPU wall hours |",
+                      "|---|---:|---:|---:|---:|---:|"])
+        for seed, member in stage1["seeds"].items():
+            pretrained = member["ac_tactical_pretrained"]
+            errors = [member[arm]["dense_tactical_val_rmse"] for arm in ("ac_tactical_pretrained", "passive_pretrained", "random_encoder")]
+            std = [pretrained["latent_health"][arena]["ball_min_dim_std"] for arena in ("DIV_A", "DIV_B")]
+            hours = stage1["training"][seed]["wall_seconds"] / 3600
+            lines.append(f"| {seed} | {errors[0]:.4f} | {errors[1]:.4f} | {errors[2]:.4f} | {std[0]:.3f} / {std[1]:.3f} | {hours:.3f} |")
     q_probe = evidence["q_only_probe"]
     if q_probe:
         lines.extend(["", "## Exploratory Q-only export", "",

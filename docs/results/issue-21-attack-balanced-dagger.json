@@ -16208,8 +16208,1698 @@
     ],
     "advance": false
   },
-  "round4": null,
-  "action_conditioned_stage1": null,
+  "round4": {
+    "schedule": {
+      "round": 4,
+      "schedule": [
+        {
+          "name": "r4_train_0_0",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030000,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_0_1",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030012,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_0_2",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030024,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_0_3",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030036,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_0_4",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030048,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_0_5",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030060,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_0_0",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030100,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_0_1",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030106,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_0_2",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            6
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030112,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_1_0",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030200,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_1_1",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030212,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_1_2",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030224,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_1_3",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030236,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_1_4",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030248,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_1_5",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030260,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_1_0",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030300,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_1_1",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030306,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_1_2",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            6,
+            5
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030312,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_2_0",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030400,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_2_1",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030412,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_2_2",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030424,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_2_3",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030436,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_2_4",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030448,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_2_5",
+          "split": "train",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030460,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_2_0",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030500,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_2_1",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030506,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_2_2",
+          "split": "validation",
+          "division": "DIV_B",
+          "roster": [
+            5,
+            6
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030512,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_3_0",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030600,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_3_1",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030612,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_3_2",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030624,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_3_3",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030636,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_3_4",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030648,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_3_5",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030660,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_3_0",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030700,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_3_1",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030706,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_3_2",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            8,
+            8
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030712,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_4_0",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030800,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_4_1",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030812,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_4_2",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030824,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_4_3",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030836,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_4_4",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030848,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_4_5",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1030860,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_4_0",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030900,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_4_1",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030906,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_4_2",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            11
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1030912,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_5_0",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031000,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_5_1",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031012,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_5_2",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031024,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_5_3",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031036,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_5_4",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031048,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_5_5",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031060,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_5_0",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1031100,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_5_1",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1031106,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_5_2",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            10,
+            11
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1031112,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_6_0",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031200,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_6_1",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031212,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_6_2",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031224,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_train_6_3",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031236,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_train_6_4",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031248,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_train_6_5",
+          "split": "train",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 12,
+          "seconds": 15,
+          "first": 1031260,
+          "play": 0,
+          "behavior_seed": 47
+        },
+        {
+          "name": "r4_validation_6_0",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1031300,
+          "play": 0,
+          "behavior_seed": 11
+        },
+        {
+          "name": "r4_validation_6_1",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1031306,
+          "play": 0,
+          "behavior_seed": 29
+        },
+        {
+          "name": "r4_validation_6_2",
+          "split": "validation",
+          "division": "DIV_A",
+          "roster": [
+            11,
+            10
+          ],
+          "episodes": 6,
+          "seconds": 15,
+          "first": 1031312,
+          "play": 0,
+          "behavior_seed": 47
+        }
+      ],
+      "build_sha256": "031aee7d83afd317adc41ce325e3627ec6f2116595c33979bd5d1d8f8c41f107",
+      "controller_sha256": "f233091bebc3322b31c63cd1b5c0cf79c67a2e513eb2678b9c4918f605906f77",
+      "temperature": 0.01,
+      "behavior_evidence_sha256": "eda47fe27b6232420c367804b595b7dc87dd8a76c1dea52dc74497864629fd43",
+      "behavior_source": "bounded_slate",
+      "policies": {
+        "11": {
+          "graph_sha256": "cef4e2af3459197da86c8c47db94eed07b6bd0f496a0b3c5c80922ee379091e1",
+          "margin": 0.005
+        },
+        "29": {
+          "graph_sha256": "e6e94d213f6b2e3891d60a729fa7af48e06d32691c028da5d0d55a10935921e1",
+          "margin": 0.0
+        },
+        "47": {
+          "graph_sha256": "bfe63f79b9a53c549465789640e6aad0a48e575f18eb9906b5f9627d494069c3",
+          "margin": 0.005
+        }
+      }
+    },
+    "packed_sha256": "22f9a2f397f42f1119475fe3eb0baa3e2bcf5dc1f62e025ad8b28a7adbd7d9f1",
+    "episodes": {
+      "train": 504,
+      "validation": 126
+    },
+    "transitions": {
+      "train": 15120,
+      "validation": 3780
+    },
+    "behavior": {
+      "train": {
+        "sticky_starts": 3528,
+        "selector_calls": 3549,
+        "selector_fallbacks": 21,
+        "action_counts": {
+          "native_auto": 6487,
+          "central_attack": 1401,
+          "left_overload": 1588,
+          "right_overload": 1930,
+          "press_shoot": 1736,
+          "possession_recycle": 1978
+        }
+      },
+      "validation": {
+        "sticky_starts": 901,
+        "selector_calls": 905,
+        "selector_fallbacks": 4,
+        "action_counts": {
+          "native_auto": 1524,
+          "central_attack": 386,
+          "left_overload": 407,
+          "right_overload": 500,
+          "press_shoot": 433,
+          "possession_recycle": 530
+        }
+      }
+    },
+    "total_episodes": {
+      "train": 2604,
+      "validation": 378
+    },
+    "total_transitions": {
+      "train": 78120,
+      "validation": 11340
+    }
+  },
+  "action_conditioned_stage1": {
+    "epochs": 80,
+    "raw_state_dense_tactical_val_rmse": 0.2333157752779366,
+    "coverage_baselines": {
+      "play_mean": {
+        "val_rmse": 0.8199577700932433,
+        "test_rmse": 1.3326569695714479,
+        "test_direction_agreement": 0.5461095100864554,
+        "test_vs_native": {
+          "mean": 0.21424010537832458,
+          "session_bootstrap_95": [
+            -0.02929705372131705,
+            0.47994222215125887
+          ]
+        }
+      },
+      "raw_state": {
+        "alpha": 1.0,
+        "val_rmse": 0.8119366696572515,
+        "test_rmse": 1.3679117514318693,
+        "test_direction_agreement": 0.5244956772334294,
+        "test_vs_native": {
+          "mean": -0.023300532241668306,
+          "session_bootstrap_95": [
+            -0.2969730348148698,
+            0.2338307549921436
+          ]
+        },
+        "test_vs_play_mean": {
+          "mean": -0.2375406376199929,
+          "session_bootstrap_95": [
+            -0.48663298968019014,
+            -0.02465358641557989
+          ]
+        }
+      }
+    },
+    "seeds": {
+      "11": {
+        "random_encoder": {
+          "checkpoint_sha256": null,
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.28703778982162476,
+              "ball_effective_rank": 25.27149200439453,
+              "scene_min_dim_std": 0.08864593505859375,
+              "scene_effective_rank": 7.099435806274414
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.34458497166633606,
+              "ball_effective_rank": 25.717044830322266,
+              "scene_min_dim_std": 0.11841347068548203,
+              "scene_effective_rank": 10.720758438110352
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 1.3920916064702449,
+              "lane_rmse_m": 0.09057589326383446
+            },
+            "DIV_B": {
+              "ball_rmse_m": 1.3328820670943136,
+              "lane_rmse_m": 0.059334643446040655
+            }
+          },
+          "dense_tactical_val_rmse": 0.2352511639327631,
+          "dense_tactical_val_rmse_by_channel": [
+            0.2520602082685986,
+            0.34545031421085687,
+            0.02091371127636185,
+            0.2627931173630295,
+            0.15603742059224024
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8205334140252504,
+            "test_rmse": 1.3332751829724059,
+            "test_direction_agreement": 0.5417867435158501,
+            "test_vs_native": {
+              "mean": 0.21801672964487762,
+              "session_bootstrap_95": [
+                -0.021868514120361587,
+                0.48004653714661416
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": 0.0037766242665529964,
+              "session_bootstrap_95": [
+                -0.021175696690250823,
+                0.025977747648582013
+              ]
+            }
+          }
+        },
+        "passive_pretrained": {
+          "checkpoint_sha256": "8093277d08ec9dd52a6d1bc56fe9dc894a661f5e4f0589dbd9181bcd74479f5d",
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.8039283752441406,
+              "ball_effective_rank": 19.670795440673828,
+              "scene_min_dim_std": 0.8559668064117432,
+              "scene_effective_rank": 55.888031005859375
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.8412405252456665,
+              "ball_effective_rank": 23.931194305419922,
+              "scene_min_dim_std": 0.821718156337738,
+              "scene_effective_rank": 44.26112747192383
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 0.9468314450944,
+              "lane_rmse_m": 0.0853964355558325
+            },
+            "DIV_B": {
+              "ball_rmse_m": 0.9282279292353688,
+              "lane_rmse_m": 0.05011328945274599
+            }
+          },
+          "dense_tactical_val_rmse": 0.21595408484827314,
+          "dense_tactical_val_rmse_by_channel": [
+            0.18184257493988384,
+            0.33690707620785365,
+            0.020579795099351646,
+            0.2572801148962906,
+            0.1413900571688297
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8209111831624047,
+            "test_rmse": 1.3346546324461126,
+            "test_direction_agreement": 0.5230547550432276,
+            "test_vs_native": {
+              "mean": 0.06695774127179756,
+              "session_bootstrap_95": [
+                -0.305474801817998,
+                0.43417882652779427
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": -0.1472823641065271,
+              "session_bootstrap_95": [
+                -0.44017499452433506,
+                0.010864685416094486
+              ]
+            }
+          }
+        },
+        "ac_tactical_pretrained": {
+          "checkpoint_sha256": "39c815e2736b6814e54443af85b47f1ba3cabdd0257927a31811df09c7d6652f",
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.9290618896484375,
+              "ball_effective_rank": 64.4018325805664,
+              "scene_min_dim_std": 0.8614056706428528,
+              "scene_effective_rank": 55.23638916015625
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.8941991925239563,
+              "ball_effective_rank": 56.140811920166016,
+              "scene_min_dim_std": 0.7919826507568359,
+              "scene_effective_rank": 47.193477630615234
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 0.9552250231840945,
+              "lane_rmse_m": 0.08691145415107078
+            },
+            "DIV_B": {
+              "ball_rmse_m": 0.9034999984383382,
+              "lane_rmse_m": 0.05265481255484684
+            }
+          },
+          "dense_tactical_val_rmse": 0.20212839538488098,
+          "dense_tactical_val_rmse_by_channel": [
+            0.18145685950601984,
+            0.2940687023625136,
+            0.02064903765226744,
+            0.25532681218329634,
+            0.13877421863489298
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8203373007840062,
+            "test_rmse": 1.3358056732339045,
+            "test_direction_agreement": 0.5244956772334294,
+            "test_vs_native": {
+              "mean": 0.08379168390993268,
+              "session_bootstrap_95": [
+                -0.293260127636029,
+                0.44846866183249584
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": -0.13044842146839195,
+              "session_bootstrap_95": [
+                -0.42708980603470487,
+                0.03769907283021442
+              ]
+            }
+          }
+        },
+        "world_model_zero_shot": {
+          "coverage_test_metrics": {
+            "layouts": 48,
+            "informative_pairs": 694,
+            "rmse": 1.3353949739177033,
+            "observed_argmax_regret": 0.7065422146483044,
+            "direction_agreement": 0.5
+          },
+          "coverage_test_vs_native": {
+            "mean": 0.006410536940118931,
+            "session_bootstrap_95": [
+              -0.3307000129209548,
+              0.28435623774934543
+            ]
+          },
+          "coverage_test_vs_play_mean": {
+            "mean": -0.20782956843820574,
+            "session_bootstrap_95": [
+              -0.41969507886319546,
+              -0.005022519865963033
+            ]
+          },
+          "followup_informative_pairs": 89,
+          "followup_direction_agreement": 0.48314606741573035
+        },
+        "checks": {
+          "min_dim_std_ge_075": true,
+          "beats_random_1s_forecasts": true,
+          "beats_all_dense_tactical_rmse": true
+        }
+      },
+      "29": {
+        "random_encoder": {
+          "checkpoint_sha256": null,
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.2606375813484192,
+              "ball_effective_rank": 23.33684539794922,
+              "scene_min_dim_std": 0.09916844218969345,
+              "scene_effective_rank": 7.932758331298828
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.28654271364212036,
+              "ball_effective_rank": 24.02178955078125,
+              "scene_min_dim_std": 0.1277863085269928,
+              "scene_effective_rank": 11.856752395629883
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 1.4190072167890944,
+              "lane_rmse_m": 0.08961541187469585
+            },
+            "DIV_B": {
+              "ball_rmse_m": 1.345890012999198,
+              "lane_rmse_m": 0.05913724389756032
+            }
+          },
+          "dense_tactical_val_rmse": 0.23464080730141573,
+          "dense_tactical_val_rmse_by_channel": [
+            0.25020706991062985,
+            0.3452219105422374,
+            0.02092098673352346,
+            0.26195777077020654,
+            0.1563337313275844
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8206329785963125,
+            "test_rmse": 1.3346821134727682,
+            "test_direction_agreement": 0.5518731988472623,
+            "test_vs_native": {
+              "mean": 0.21754675831149184,
+              "session_bootstrap_95": [
+                -0.020904653347057277,
+                0.4789977104393235
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": 0.003306652933167229,
+              "session_bootstrap_95": [
+                -0.022028315084178216,
+                0.0258490793734812
+              ]
+            }
+          }
+        },
+        "passive_pretrained": {
+          "checkpoint_sha256": "59e88cde70be19bc2fa1a3dbe17fd3b71e9c0ae869fbd1f149a0833d7b7c3628",
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.8209621906280518,
+              "ball_effective_rank": 21.635284423828125,
+              "scene_min_dim_std": 0.8183943629264832,
+              "scene_effective_rank": 54.77599334716797
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.8869615197181702,
+              "ball_effective_rank": 24.311464309692383,
+              "scene_min_dim_std": 0.8724350929260254,
+              "scene_effective_rank": 42.13786697387695
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 0.933797924150769,
+              "lane_rmse_m": 0.08469541408870807
+            },
+            "DIV_B": {
+              "ball_rmse_m": 0.9240808945641225,
+              "lane_rmse_m": 0.05116808378270076
+            }
+          },
+          "dense_tactical_val_rmse": 0.21701306544139565,
+          "dense_tactical_val_rmse_by_channel": [
+            0.1828058845681027,
+            0.33983127226708226,
+            0.020608140372797398,
+            0.25758718682615056,
+            0.14069191004223286
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8195581178232453,
+            "test_rmse": 1.336652352786852,
+            "test_direction_agreement": 0.5302593659942363,
+            "test_vs_native": {
+              "mean": 0.07088293863081759,
+              "session_bootstrap_95": [
+                -0.2994889497681393,
+                0.43826142952549063
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": -0.14335716674750704,
+              "session_bootstrap_95": [
+                -0.43439880786888385,
+                0.012965473202425255
+              ]
+            }
+          }
+        },
+        "ac_tactical_pretrained": {
+          "checkpoint_sha256": "7350a57f9c98666e3679ae15c6cd05d1c476cde2b188f551f64eb622aa956b8f",
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.9165593385696411,
+              "ball_effective_rank": 63.651981353759766,
+              "scene_min_dim_std": 0.8280366659164429,
+              "scene_effective_rank": 55.37431335449219
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.900201141834259,
+              "ball_effective_rank": 55.179656982421875,
+              "scene_min_dim_std": 0.9053869247436523,
+              "scene_effective_rank": 47.49150848388672
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 0.9562351915342694,
+              "lane_rmse_m": 0.08531140205103659
+            },
+            "DIV_B": {
+              "ball_rmse_m": 0.9187995475593888,
+              "lane_rmse_m": 0.05245058998440204
+            }
+          },
+          "dense_tactical_val_rmse": 0.20182092855557943,
+          "dense_tactical_val_rmse_by_channel": [
+            0.1813330086057866,
+            0.2926677590065975,
+            0.020653536989838947,
+            0.25509611293212187,
+            0.14007770493530658
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8205580885101454,
+            "test_rmse": 1.3363980868202,
+            "test_direction_agreement": 0.5288184438040345,
+            "test_vs_native": {
+              "mean": 0.07438417928603562,
+              "session_bootstrap_95": [
+                -0.301994330812617,
+                0.4430160642268274
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": -0.139855926092289,
+              "session_bootstrap_95": [
+                -0.4348978864756366,
+                0.025822129509004154
+              ]
+            }
+          }
+        },
+        "world_model_zero_shot": {
+          "coverage_test_metrics": {
+            "layouts": 48,
+            "informative_pairs": 694,
+            "rmse": 1.3348327267865052,
+            "observed_argmax_regret": 0.7067682791857756,
+            "direction_agreement": 0.5086455331412104
+          },
+          "coverage_test_vs_native": {
+            "mean": 0.006184472402647763,
+            "session_bootstrap_95": [
+              -0.14427572831150895,
+              0.1648268371248526
+            ]
+          },
+          "coverage_test_vs_play_mean": {
+            "mean": -0.20805563297567686,
+            "session_bootstrap_95": [
+              -0.38235570191453805,
+              -0.03517456387399006
+            ]
+          },
+          "followup_informative_pairs": 89,
+          "followup_direction_agreement": 0.5393258426966292
+        },
+        "checks": {
+          "min_dim_std_ge_075": true,
+          "beats_random_1s_forecasts": true,
+          "beats_all_dense_tactical_rmse": true
+        }
+      },
+      "47": {
+        "random_encoder": {
+          "checkpoint_sha256": null,
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.281159907579422,
+              "ball_effective_rank": 23.704370498657227,
+              "scene_min_dim_std": 0.10506781190633774,
+              "scene_effective_rank": 7.3483991622924805
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.3101702630519867,
+              "ball_effective_rank": 24.098295211791992,
+              "scene_min_dim_std": 0.13749483227729797,
+              "scene_effective_rank": 9.93310832977295
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 1.3791999309368197,
+              "lane_rmse_m": 0.08909204447521511
+            },
+            "DIV_B": {
+              "ball_rmse_m": 1.3125612014002153,
+              "lane_rmse_m": 0.05768692384947191
+            }
+          },
+          "dense_tactical_val_rmse": 0.233528655633632,
+          "dense_tactical_val_rmse_by_channel": [
+            0.24838096967122522,
+            0.342595057855837,
+            0.020906710338009574,
+            0.2627109267615007,
+            0.15543347024097354
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8200188965356725,
+            "test_rmse": 1.3338044596128682,
+            "test_direction_agreement": 0.5446685878962536,
+            "test_vs_native": {
+              "mean": 0.1462240285356532,
+              "session_bootstrap_95": [
+                -0.09869188414360622,
+                0.4233508235170047
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": -0.06801607684267144,
+              "session_bootstrap_95": [
+                -0.18876707618979327,
+                0.01123523285820131
+              ]
+            }
+          }
+        },
+        "passive_pretrained": {
+          "checkpoint_sha256": "1bd100d9377e68bb5c8e1b4a741dbf2cf2177df0450ee10ca773d7e2de41618b",
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.7859980463981628,
+              "ball_effective_rank": 21.092384338378906,
+              "scene_min_dim_std": 0.8242141008377075,
+              "scene_effective_rank": 54.98930740356445
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.8605583906173706,
+              "ball_effective_rank": 22.86846351623535,
+              "scene_min_dim_std": 0.8524207472801208,
+              "scene_effective_rank": 43.323753356933594
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 0.9332264544675121,
+              "lane_rmse_m": 0.0847196395975434
+            },
+            "DIV_B": {
+              "ball_rmse_m": 0.925300041314885,
+              "lane_rmse_m": 0.04945686442615534
+            }
+          },
+          "dense_tactical_val_rmse": 0.21541620827204946,
+          "dense_tactical_val_rmse_by_channel": [
+            0.18309773561812204,
+            0.33539206655730713,
+            0.020569440745728078,
+            0.2572429690125271,
+            0.13932353654173932
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8197008268394358,
+            "test_rmse": 1.335587091395179,
+            "test_direction_agreement": 0.5288184438040345,
+            "test_vs_native": {
+              "mean": 0.22998069286605816,
+              "session_bootstrap_95": [
+                -0.014879669912892551,
+                0.4947370271646953
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": 0.01574058748773358,
+              "session_bootstrap_95": [
+                0.001941852062293419,
+                0.03219202027404864
+              ]
+            }
+          }
+        },
+        "ac_tactical_pretrained": {
+          "checkpoint_sha256": "e069472cc45cde765c0829065097299371f690d01fa5ae33211b94d677fd1b98",
+          "latent_health": {
+            "DIV_A": {
+              "ball_min_dim_std": 0.9144185185432434,
+              "ball_effective_rank": 64.2518081665039,
+              "scene_min_dim_std": 0.7715635895729065,
+              "scene_effective_rank": 55.69526290893555
+            },
+            "DIV_B": {
+              "ball_min_dim_std": 0.8616792559623718,
+              "ball_effective_rank": 55.540382385253906,
+              "scene_min_dim_std": 0.871275007724762,
+              "scene_effective_rank": 46.763511657714844
+            }
+          },
+          "forecasts_1s": {
+            "DIV_A": {
+              "ball_rmse_m": 0.9599375060047008,
+              "lane_rmse_m": 0.08418838109799907
+            },
+            "DIV_B": {
+              "ball_rmse_m": 0.9173275485248626,
+              "lane_rmse_m": 0.05276156402425949
+            }
+          },
+          "dense_tactical_val_rmse": 0.20214623245213828,
+          "dense_tactical_val_rmse_by_channel": [
+            0.18311479910285347,
+            0.2920678733095112,
+            0.0206312427710165,
+            0.25582923704236443,
+            0.140023489097351
+          ],
+          "coverage_ridge_structured": {
+            "alpha": 100.0,
+            "val_rmse": 0.8198990958371707,
+            "test_rmse": 1.3360307253471415,
+            "test_direction_agreement": 0.5331412103746398,
+            "test_vs_native": {
+              "mean": 0.06814950121801829,
+              "session_bootstrap_95": [
+                -0.1392060426598663,
+                0.2765738266868188
+              ]
+            },
+            "test_vs_play_mean": {
+              "mean": -0.14609060416030634,
+              "session_bootstrap_95": [
+                -0.31405609354030234,
+                0.006436571034817693
+              ]
+            }
+          }
+        },
+        "world_model_zero_shot": {
+          "coverage_test_metrics": {
+            "layouts": 48,
+            "informative_pairs": 694,
+            "rmse": 1.333692990724947,
+            "observed_argmax_regret": 0.45531689389118307,
+            "direction_agreement": 0.5201729106628242
+          },
+          "coverage_test_vs_native": {
+            "mean": 0.2576358576972403,
+            "session_bootstrap_95": [
+              -0.01082850409536129,
+              0.5367178493208079
+            ]
+          },
+          "coverage_test_vs_play_mean": {
+            "mean": 0.04339575231891568,
+            "session_bootstrap_95": [
+              -0.12994610906651677,
+              0.2512216832715113
+            ]
+          },
+          "followup_informative_pairs": 89,
+          "followup_direction_agreement": 0.48314606741573035
+        },
+        "checks": {
+          "min_dim_std_ge_075": true,
+          "beats_random_1s_forecasts": true,
+          "beats_all_dense_tactical_rmse": true
+        }
+      }
+    },
+    "latent_health_pass": true,
+    "training": {
+      "11": {
+        "seed": 11,
+        "epochs": 80,
+        "checkpoint_sha256": "39c815e2736b6814e54443af85b47f1ba3cabdd0257927a31811df09c7d6652f",
+        "wall_seconds": 681.7307142000063,
+        "final_train": {
+          "samples": 70308,
+          "loss": 0.24696538115942132,
+          "loss_terms": {
+            "latent": 0.16470022904623313,
+            "variance": 0.008286027075690917,
+            "covariance": 1.949748087859828,
+            "kinematic": 0.21100309809493198,
+            "tactical": 0.04177356409156405
+          }
+        },
+        "final_validation": {
+          "samples": 10206,
+          "loss": 0.3274303934176062,
+          "loss_terms": {
+            "latent": 0.18379591723388256,
+            "variance": 0.10800727360299492,
+            "covariance": 13.37502906697651,
+            "kinematic": 0.21398562333080645,
+            "tactical": 0.05167446181239414
+          },
+          "ball_latent": {
+            "min_dim_std": 1.0104442834854126,
+            "median_dim_std": 1.0549101829528809,
+            "effective_rank": 85.88921356201172,
+            "width": 96
+          }
+        },
+        "peak_reserved_vram_bytes": 2132803584
+      },
+      "29": {
+        "seed": 29,
+        "epochs": 80,
+        "checkpoint_sha256": "7350a57f9c98666e3679ae15c6cd05d1c476cde2b188f551f64eb622aa956b8f",
+        "wall_seconds": 697.619728199963,
+        "final_train": {
+          "samples": 70308,
+          "loss": 0.25535921250660887,
+          "loss_terms": {
+            "latent": 0.17347485825369408,
+            "variance": 0.008085110438367155,
+            "covariance": 1.8982725436420118,
+            "kinematic": 0.21071175253095564,
+            "tactical": 0.04160962948001149
+          }
+        },
+        "final_validation": {
+          "samples": 10206,
+          "loss": 0.33243927645164684,
+          "loss_terms": {
+            "latent": 0.19233057687510563,
+            "variance": 0.10166221521845897,
+            "covariance": 12.710130541272754,
+            "kinematic": 0.21352490515842545,
+            "tactical": 0.05144146193412386
+          },
+          "ball_latent": {
+            "min_dim_std": 1.0178251266479492,
+            "median_dim_std": 1.052860140800476,
+            "effective_rank": 84.81278991699219,
+            "width": 96
+          }
+        },
+        "peak_reserved_vram_bytes": 2132803584
+      },
+      "47": {
+        "seed": 47,
+        "epochs": 80,
+        "checkpoint_sha256": "e069472cc45cde765c0829065097299371f690d01fa5ae33211b94d677fd1b98",
+        "wall_seconds": 658.6535417000414,
+        "final_train": {
+          "samples": 70308,
+          "loss": 0.26076439941994883,
+          "loss_terms": {
+            "latent": 0.17909416609089304,
+            "variance": 0.00811877893890645,
+            "covariance": 1.9163457120435394,
+            "kinematic": 0.21079266854993325,
+            "tactical": 0.04098960952962049
+          }
+        },
+        "final_validation": {
+          "samples": 10206,
+          "loss": 0.33783681658864045,
+          "loss_terms": {
+            "latent": 0.2005545187704287,
+            "variance": 0.09637959897167749,
+            "covariance": 12.073563763937855,
+            "kinematic": 0.21406162860006672,
+            "tactical": 0.05166934880437324
+          },
+          "ball_latent": {
+            "min_dim_std": 1.0028016567230225,
+            "median_dim_std": 1.054074764251709,
+            "effective_rank": 84.62700653076172,
+            "width": 96
+          }
+        },
+        "peak_reserved_vram_bytes": 2132803584
+      }
+    }
+  },
   "td_sweep": null,
   "isolated_qualification": null,
   "live_evaluation": null,

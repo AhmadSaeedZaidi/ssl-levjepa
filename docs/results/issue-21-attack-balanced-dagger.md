@@ -85,6 +85,21 @@ The slate head missed the DAgger advancement criteria.
 
 After both screening experiments, the exploratory policy keeps the Stage 19C scores and adds at most 0.01 to an alternative. The model must predict at least 0.1 additional shots and nonnegative changes to team xG and goals scored, with no increase in predicted turnovers. The three seed-matched policies generate new training rollouts. Their deployment value remains to be measured on fresh live starts.
 
+## Sticky DAgger training corpus
+
+- Train added 504 episodes and 15,120 transitions. The combined split contains 2,604 episodes. Round 4 logged 3,528 sticky starts and 21 fallbacks in 3,549 selector calls.
+- Validation added 126 episodes and 3,780 transitions. The combined split contains 378 episodes. Round 4 logged 901 sticky starts and 4 fallbacks in 905 selector calls.
+
+## Retrained action-conditioned Stage 1
+
+Three runs completed 80 epochs each. The latent-health gate passed.
+
+| Seed | AC tactical RMSE | Passive RMSE | Random RMSE | Ball min std, Div A / Div B | GPU wall hours |
+|---|---:|---:|---:|---:|---:|
+| 11 | 0.2021 | 0.2160 | 0.2353 | 0.929 / 0.894 | 0.189 |
+| 29 | 0.2018 | 0.2170 | 0.2346 | 0.917 / 0.900 | 0.194 |
+| 47 | 0.2021 | 0.2154 | 0.2335 | 0.914 / 0.862 | 0.183 |
+
 ## Exploratory Q-only export
 
 The probe alternated 500 calls per graph while the simulator pilot was running. Both variants used the same checkpoint and requested only Q scores. The portable export retains both outputs.

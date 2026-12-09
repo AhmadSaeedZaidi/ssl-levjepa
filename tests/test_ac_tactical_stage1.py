@@ -2,13 +2,16 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
 import torch
 
 from ssl_levjepa.ac_ejepa import ARCHITECTURE_PRESETS, CONTEXT
 from ssl_levjepa.ac_tactical_stage1 import (ActionConditionedPlayJEPA, HORIZONS, TACTICAL_CHANNELS,
-                                            ac_tactical_loss, mirror_ac_batch)
+                                            ac_tactical_loss, load_ac_transitions, mirror_ac_batch)
 from ssl_levjepa.conservative_live import live_schedule as issue17_live_schedule
 from ssl_levjepa.entity_data import PLAY_FEATURES
+from ssl_levjepa.experiment import checksum, write_json
+from ssl_levjepa.play_data import CONSERVATIVE_REWARD_WEIGHTS
 from ssl_levjepa.play_learning import PlayValue, load_stage1
 from ssl_levjepa.tactical_live_eval import live_schedule as issue19_live_schedule
 
@@ -29,6 +32,27 @@ def synthetic_ac_batch(batch=4, entities=23, seed=11):
 
 
 class ACTacticalStage1Test(unittest.TestCase):
+    def test_action_conditioned_loader_rejects_repeated_episode_across_splits(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fields = list(CONSERVATIVE_REWARD_WEIGHTS)
+            shards = []
+            for split, episode in (("train", 100), ("validation", 101)):
+                path = root / f"{split}.npz"
+                np.savez(path, episode_id=[episode], history=np.zeros((1, 31, 1, len(PLAY_FEATURES))),
+                         valid=np.ones((1, 31, 1), dtype=bool), action=np.zeros((1, 30), dtype=np.int64),
+                         reward_terms=np.zeros((1, 30, len(fields))))
+                shards.append({"name": split, "split": split, "division": "DIV_A", "file": path.name,
+                               "episode_ids": [episode], "sha256": checksum(path)})
+            manifest = {"schema": "play-transitions-v2", "reward_term_fields": fields, "shards": shards}
+            write_json(root / "manifest.json", manifest)
+            splits, _ = load_ac_transitions(root, torch.device("cpu"))
+            self.assertEqual(len(splits["validation"]["history"]), 1)
+            shards[1]["episode_ids"] = [100]
+            write_json(root / "manifest.json", manifest)
+            with self.assertRaisesRegex(ValueError, "Invalid action-conditioned training shard validation"):
+                load_ac_transitions(root, torch.device("cpu"))
+
     def test_forward_targets_loss_and_ema_update(self):
         torch.manual_seed(11)
         model = ActionConditionedPlayJEPA().train()

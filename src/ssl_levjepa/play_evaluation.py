@@ -39,9 +39,9 @@ def live_schedule(fixed):
 
 
 def capture_stage(root, tasks, classes, java, controller, workers, port, exports=None, *, policy_margins=None,
-                  reward_weights=None):
+                  reward_weights=None, learned_arms=LIVE_ARMS[3:]):
     root.mkdir(parents=True, exist_ok=True)
-    graph_names = sorted({task["policy"] for task in tasks if task.get("policy") in LIVE_ARMS[3:]})
+    graph_names = sorted({task["policy"] for task in tasks if task.get("policy") in learned_arms})
     graphs = {name: exports / name / "play_selector.onnx" for name in graph_names}
     registered = {"schedule": tasks, "build_sha256": checksum(classes.parent / "build.json"),
                   "controller_sha256": checksum(controller), "model_sha256": {name: checksum(path) for name, path in graphs.items()}}
@@ -104,8 +104,10 @@ def select_fixed(rows):
             "selection": "highest equal-arena mean validation return, lowest index breaks ties", "validation": rows}
 
 
-def summarize_live(rows):
+def summarize_live(rows, *, live_arms=LIVE_ARMS, seed_arms=ARMS, goal_difference=False):
     fields = (*EVALUATION_FIELDS, "episode_reward")
+    if goal_difference:
+        fields += ("goal_difference",)
     groups, inference_by_arm, choices_by_arm = defaultdict(dict), defaultdict(list), defaultdict(list)
     paired, switch_pairs = defaultdict(dict), defaultdict(list)
     seen = set()
@@ -117,6 +119,9 @@ def summarize_live(rows):
                 or row["policy"] in groups[key]):
             raise ValueError("Incomplete full-length live policy cohort")
         seen.update(ids)
+        if goal_difference:
+            results = [{**episode, "goal_difference": episode["goals"] - episode["opponent_goals"]}
+                       for episode in results]
         groups[key][row["policy"]] = [float(np.mean([episode[field] for episode in results])) for field in fields]
         inference_by_arm[row["policy"]].extend(episode for episode in results if "inference_ms" in episode)
         choices_by_arm[row["policy"]].extend(episode["plays_on_eligible_ticks"] for episode in results)
@@ -125,20 +130,21 @@ def summarize_live(rows):
             if "layout_first" in row:
                 paired[row["division"], row["block"], episode["layout_seed"]][row["policy"]] = episode["initial_kinematics_sha256"]
     block_counts = [sum(key[0] == division for key in groups) for division, _ in DIVISIONS]
-    if len(set(block_counts)) != 1 or not block_counts[0] or any(set(group) != set(LIVE_ARMS) for group in groups.values()):
+    if len(set(block_counts)) != 1 or not block_counts[0] or any(set(group) != set(live_arms) for group in groups.values()):
         raise ValueError("Every live session block must contain every registered arm")
-    if paired and any(set(group) != set(LIVE_ARMS) for group in paired.values()):
+    if paired and any(set(group) != set(live_arms) for group in paired.values()):
         raise ValueError("Every paired layout seed needs an observed start in every arm")
     per_arena = block_counts[0]
-    blocks = np.asarray([[group[arm] for arm in LIVE_ARMS] for division, _ in DIVISIONS
-                         for key, group in sorted(groups.items()) if key[0] == division]).reshape(2, per_arena, len(LIVE_ARMS), -1)
+    blocks = np.asarray([[group[arm] for arm in live_arms] for division, _ in DIVISIONS
+                         for key, group in sorted(groups.items()) if key[0] == division]).reshape(2, per_arena, len(live_arms), -1)
     rng = np.random.default_rng(151200)
     sampled = np.stack([arena[rng.integers(per_arena, size=(8000, per_arena))].mean(1) for arena in blocks]).mean(0)
     point = blocks.mean(axis=(0, 1))
-    native = point[:2].mean(0)
-    reference = sampled[:, :2].mean(1)
+    native_indices = [live_arms.index(name) for name in ("native", "native_repeat")]
+    native = point[native_indices].mean(0)
+    reference = sampled[:, native_indices].mean(1)
     comparisons, inference = {}, {}
-    for index, arm in enumerate(LIVE_ARMS):
+    for index, arm in enumerate(live_arms):
         intervals = np.quantile(sampled[:, index] - reference, [.025, .975], axis=0).T.tolist()
         means = np.quantile(sampled[:, index], [.025, .975], axis=0).T.tolist()
         comparisons[arm] = {field: {"mean": float(point[index, k]), "delta_vs_native": float(point[index, k] - native[k]),
@@ -153,8 +159,8 @@ def summarize_live(rows):
             inference[arm] = {"eligible": len(latencies), "fallbacks": fallback, "fallback_rate": fallback / len(latencies),
                               "ms_p50_p95_p99": np.quantile(latencies, [.5, .95, .99]).tolist()}
     seed_means, arm_indexes = {}, {}
-    for arm in ARMS:
-        indexes = [LIVE_ARMS.index(f"{arm}_{seed}") for seed in SEEDS]
+    for arm in seed_arms:
+        indexes = [live_arms.index(f"{arm}_{seed}") for seed in SEEDS]
         arm_indexes[arm] = indexes
         aggregate = sampled[:, indexes].mean(1)
         intervals = np.quantile(aggregate - reference, [.025, .975], axis=0).T.tolist()
@@ -162,8 +168,8 @@ def summarize_live(rows):
                                   "delta_vs_native": float(point[indexes, k].mean() - native[k]),
                                   "session_ci95": intervals[k]} for k, field in enumerate(fields)}
     contrasts = {}
-    for control in ARMS[1:]:
-        matching_seeds = np.asarray(arm_indexes["pretrained"]), np.asarray(arm_indexes[control])
+    for control in seed_arms[1:]:
+        matching_seeds = np.asarray(arm_indexes[seed_arms[0]]), np.asarray(arm_indexes[control])
         left, right = matching_seeds
         delta = (point[left] - point[right]).mean(0)
         intervals = np.quantile((sampled[:, left] - sampled[:, right]).mean(1), [.025, .975], axis=0).T.tolist()

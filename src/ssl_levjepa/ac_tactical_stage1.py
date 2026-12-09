@@ -149,9 +149,19 @@ def load_ac_transitions(data, device):
     discounts = np.asarray([1., GAMMA, GAMMA ** 2], dtype=np.float32)[:, None]
     splits = {name: {"history": [], "valid": [], "action": [], "dense_targets": [], "division": []}
               for name in ("train", "validation")}
+    sessions, episodes = set(), set()
     for shard in manifest["shards"]:
         split = shard["split"]
-        with np.load(data / shard["file"], allow_pickle=False) as source:
+        path = data / shard["file"]
+        identities = shard["episode_ids"]
+        if (split not in splits or shard["name"] in sessions or len(set(identities)) != len(identities)
+                or episodes.intersection(identities) or checksum(path) != shard["sha256"]):
+            raise ValueError(f"Invalid action-conditioned training shard {shard['name']}")
+        sessions.add(shard["name"])
+        episodes.update(identities)
+        with np.load(path, allow_pickle=False) as source:
+            if source["episode_id"].tolist() != identities:
+                raise ValueError(f"Action-conditioned training shard episode IDs changed for {shard['name']}")
             hist = source["history"].astype(np.float16)
             valid = source["valid"]
             action = source["action"][:, :MAX_TICK]

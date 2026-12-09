@@ -91,7 +91,7 @@ def live_schedule(fixed=FIXED_PLAY, *, fresh=False):
                 }
 
 
-def qualify(output, sweep, classes, java, controller, port, *, fresh=False):
+def qualify(output, sweep, classes, java, controller, port, *, fresh=False, idle_wait_seconds=0):
     output.mkdir(parents=True, exist_ok=True)
     deployed = deployment_from_stage19c(sweep)
     result = {}
@@ -104,7 +104,7 @@ def qualify(output, sweep, classes, java, controller, port, *, fresh=False):
         capture_with_retry(
             folder, classes, java, controller, port=port + 10 * index, division="DIV_A", roster=[11, 11],
             first=first_episode + 30 * index, layout_first=layout_first, episodes=24, seconds=20, play=0,
-            onnx=graph, learned=True, hold_ticks=4, margin=margin, record_idle_cpu=fresh,
+            onnx=graph, learned=True, hold_ticks=4, margin=margin, record_idle_cpu=fresh, idle_wait_seconds=idle_wait_seconds,
         )
         protocol = read(folder / "protocol.json")
         if (protocol["onnx_sha256"] != info["onnx_sha256"] or protocol["advantage_margin"] != margin
@@ -123,6 +123,7 @@ def qualify(output, sweep, classes, java, controller, port, *, fresh=False):
             measurements = read(path)
             result[arm]["background_cpu"] = {**{phase: load_summary(measurements[phase]) for phase in ("before", "during")},
                                              "limits_percent_p50_p95": [MEDIAN_LIMIT_PERCENT, P95_LIMIT_PERCENT],
+                                             "prior_preflight_windows": measurements.get("prior_preflight_windows", []),
                                              "samples_sha256": checksum(path)}
             result[arm]["gate_pass"] = latency["gate_pass"] and all(
                 result[arm]["background_cpu"][phase]["pass"] for phase in ("before", "during"))
@@ -173,6 +174,7 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("qualification", "live"), required=True)
     parser.add_argument("--fresh", action="store_true", help="Use the independent Issue #21 cohorts")
+    parser.add_argument("--idle-wait-seconds", type=int, default=0, help="Wait for low background CPU during fresh qualification")
     parser.add_argument("--sweep", type=Path, required=True)
     parser.add_argument("--timing-result", type=Path)
     parser.add_argument("--workers", type=int, default=3)
@@ -181,7 +183,8 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
     if args.stage == "qualification":
-        qualify(args.output, args.sweep, args.classes, args.java, args.controller, args.port, fresh=args.fresh)
+        qualify(args.output, args.sweep, args.classes, args.java, args.controller, args.port,
+                fresh=args.fresh, idle_wait_seconds=args.idle_wait_seconds)
     else:
         if args.timing_result is None:
             parser.error("Live evaluation requires --timing-result")

@@ -53,7 +53,7 @@ def build(output, java, lombok, reproducible_warmup=False):
 
 def capture(output, classes, java, controller, *, port, division, roster, first, episodes, seconds, play,
             onnx=None, learned=False, cpu_threads=None, hold_ticks=1, margin=0., temperature=0., layout_first=None,
-            replay_warmup=False, replay_slate=False, record_idle_cpu=False):
+            replay_warmup=False, replay_slate=False, record_idle_cpu=False, idle_wait_seconds=0):
     output, classes = output.resolve(), classes.resolve()
     limits = {"DIV_A": 11, "DIV_B": 6}
     if (division not in limits or len(roster) != 2 or not all(2 <= count <= limits[division] for count in roster)
@@ -66,13 +66,14 @@ def capture(output, classes, java, controller, *, port, division, roster, first,
             or (replay_slate and (layout_first is None or episodes % REPLAY_SLATE_SIZE
                                  or play != 0 or onnx is not None or replay_warmup))
             or (not learned and (hold_ticks != 1 or margin or temperature))
-            or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))):
+            or (cpu_threads is not None and (type(cpu_threads) is not int or cpu_threads < 1))
+            or idle_wait_seconds < 0 or (idle_wait_seconds and not record_idle_cpu)):
         raise ValueError("Invalid play-selector rollout schedule")
     output.mkdir(parents=True, exist_ok=False)
     cpu_evidence = None
     if record_idle_cpu:
-        preflight = idle_preflight()
-        cpu_evidence = {"before": preflight, "during": []}
+        preflight, prior = idle_preflight(idle_wait_seconds)
+        cpu_evidence = {"before": preflight, "during": [], "prior_preflight_windows": prior}
         if not load_summary(preflight)["pass"]:
             write_json(output / "cpu_load.json", cpu_evidence)
             raise CaptureFailed("Background CPU activity exceeded the qualification preflight limit")

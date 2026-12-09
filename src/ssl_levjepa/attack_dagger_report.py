@@ -10,8 +10,11 @@ from .attack_dagger import PILOT_ARMS, PILOT_BLOCKS, PILOT_SEGMENTS, pilot_advan
 from .attack_slate import PILOT_ARMS as SLATE_PILOT_ARMS
 from .conservative_campaign import schedule_round
 from .experiment import checksum, write_json
+from .play_data import ATTACK_BALANCED_REWARD_WEIGHTS
 from .play_learning import PLAYS
+from .tactical_play_sweep import DENSE_ALPHAS, SWEEP_ARMS
 from .train_entity import SEEDS
+from .windows_cpu_load import load_summary
 
 
 REPORT = "issue-21-attack-balanced-dagger"
@@ -133,8 +136,31 @@ def assemble(run):
                 raise ValueError(f"Stage 1 evidence links to a different checkpoint or corpus for seed {seed}")
             stage1["training"][seed] = {key: value for key, value in training.items() if key != "checkpoint"}
     sweep = optional(run, "td_sweep/summary.json")
-    if sweep and (not dagger or sweep["transition_manifest_sha256"] != dagger["packed_sha256"]):
-        raise ValueError("The final selector sweep refers to another training corpus")
+    if sweep:
+        expected = {f"{arm}_{seed}" for arm in SWEEP_ARMS for seed in SEEDS}
+        if (not dagger or not stage1 or sweep["transition_manifest_sha256"] != dagger["packed_sha256"]
+                or set(sweep["members"]) != expected or sweep["alphas"] != list(DENSE_ALPHAS)):
+            raise ValueError("The final selector sweep refers to another training corpus or arm set")
+        sweep["compute"] = {}
+        for name, member in sweep["members"].items():
+            if {row["alpha_cql"] for row in member["candidates_summary"]} != set(DENSE_ALPHAS):
+                raise ValueError(f"Missing registered TD configuration for {name}")
+            timings = []
+            for row in member["candidates_summary"]:
+                candidate = run / "td_sweep/candidates" / row["candidate"]
+                fit = read(candidate / "training.json")
+                if (fit["manifest_sha256"] != dagger["packed_sha256"] or fit["seed"] != member["seed"]
+                        or fit["alpha_cql"] != row["alpha_cql"] or fit["reward_weights"] != ATTACK_BALANCED_REWARD_WEIGHTS
+                        or checksum(candidate / "best.pt") != fit["checkpoint_sha256"]):
+                    raise ValueError(f"A reported TD fit differs from its checkpoint or configuration for {name}")
+                if row["alpha_cql"] == member["selected_alpha_cql"] and fit["checkpoint_sha256"] != member["checkpoint_sha256"]:
+                    raise ValueError(f"The selected TD fit changed for {name}")
+                timings.append({key: fit[key] for key in ("alpha_cql", "wall_seconds", "device", "peak_reserved_bytes")})
+            graph = run / "td_sweep/exports" / name / "play_selector.onnx"
+            if (checksum(graph) != member["export"]["model_sha256"]
+                    or member["export"]["checkpoint_sha256"] != member["checkpoint_sha256"]):
+                raise ValueError(f"Reported TD export differs from its selected checkpoint for {name}")
+            sweep["compute"][name] = timings
     qualification = optional(run, "qualification/results.json")
     if qualification and (not sweep or not qualification.get("fresh_cohort") or any(
             row["onnx_sha256"] != sweep["members"][row["sweep_name"]]["export"]["model_sha256"]
@@ -144,9 +170,12 @@ def assemble(run):
     if live and (not qualification or not qualification["pass"] or live["matched_segments_per_arm"] != 240
                  or live["episodes"] != 2880 or live["paired_exact_initial_kinematics"] != 240):
         raise ValueError("Final live evidence lacks the qualified sweep and full paired cohort")
+    initial_preflight = [load_summary(read(path)["before"])
+                         for path in sorted((run / "qualification_cpu_busy").rglob("cpu_load.json"))]
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
             "action_conditioned_stage1": stage1, "td_sweep": sweep,
             "isolated_qualification": qualification, "live_evaluation": live,
+            "initial_qualification_preflight": initial_preflight,
             "slate_validation": slate_validation, "slate_pilot": slate_pilot, "bounded_behavior": bounded_behavior,
             "q_only_probe": optional(run, "q_only_probe/results.json")}
 
@@ -274,6 +303,21 @@ def report(evidence):
             std = [pretrained["latent_health"][arena]["ball_min_dim_std"] for arena in ("DIV_A", "DIV_B")]
             hours = stage1["training"][seed]["wall_seconds"] / 3600
             lines.append(f"| {seed} | {errors[0]:.4f} | {errors[1]:.4f} | {errors[2]:.4f} | {std[0]:.3f} / {std[1]:.3f} | {hours:.3f} |")
+    sweep = evidence["td_sweep"]
+    if sweep:
+        fits = [row for values in sweep["compute"].values() for row in values]
+        hours = sum(row["wall_seconds"] for row in fits) / 3600
+        lines.extend(["", "## Retrained conservative TD sweep", "",
+                      f"All {len(fits)} fits completed and consumed {hours:.2f} hours of training wall time. "
+                      "Margins were selected on validation layouts. The replay returns below use the archived test cohort.", "",
+                      "| Model | Val TD | CQL | Hysteresis | Replay return vs native (95% CI) | ONNX p99 ms |",
+                      "|---|---:|---:|---:|---:|---:|"])
+        for name, row in sweep["members"].items():
+            replay = row["gated_test_vs_native"]
+            lo, hi = replay["session_bootstrap_95"]
+            p99 = row["export"]["standalone_q_ms_p50_p95_p99"][2]
+            lines.append(f"| {name} | {row['best_validation_td']:.5f} | {row['selected_alpha_cql']:g} | "
+                         f"{row['selected_margin']:g} | {replay['mean']:+.3f} [{lo:+.3f}, {hi:+.3f}] | {p99:.3f} |")
     q_probe = evidence["q_only_probe"]
     if q_probe:
         lines.extend(["", "## Exploratory Q-only export", "",
@@ -284,6 +328,10 @@ def report(evidence):
         for seed, row in q_probe["seeds"].items():
             lines.append(f"| {seed} | {row['two_outputs_ms'][2]:.2f} | {row['q_only_ms'][2]:.2f} | {row['max_error']:.3g} |")
     timing = evidence["isolated_qualification"]
+    preflight = evidence["initial_qualification_preflight"]
+    if preflight:
+        lines.extend(["", f"The initial qualification stopped before launching the first arm after {len(preflight)} "
+                      "background CPU preflight windows exceeded the idle threshold. The quiet-window retry uses the same limits."])
     if timing:
         lines.extend(["", "## Isolated Java qualification", "",
                       "The decision timer starts after causal input preparation. The preparation measurement is reported separately.", "",

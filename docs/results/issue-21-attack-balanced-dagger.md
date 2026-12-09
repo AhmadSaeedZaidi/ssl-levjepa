@@ -113,6 +113,25 @@ Three runs completed 80 epochs each. The latent-health gate passed.
 | 29 | 0.2018 | 0.2170 | 0.2346 | 0.917 / 0.900 | 0.194 |
 | 47 | 0.2021 | 0.2154 | 0.2335 | 0.914 / 0.862 | 0.183 |
 
+## Retrained conservative TD sweep
+
+All 36 fits completed and consumed 2.17 hours of training wall time. Margins were selected on validation layouts. The replay returns below use the archived test cohort.
+
+| Model | Val TD | CQL | Hysteresis | Replay return vs native (95% CI) | ONNX p99 ms |
+|---|---:|---:|---:|---:|---:|
+| ac_tactical_11 | 0.00899 | 0.03 | 0 | +0.102 [-0.163, +0.476] | 1.218 |
+| passive_pretrained_11 | 0.00875 | 0.01 | 0 | +0.062 [-0.179, +0.319] | 1.230 |
+| random_encoder_11 | 0.00940 | 0.03 | 0.015 | +0.089 [+0.008, +0.229] | 1.243 |
+| raw_state_11 | 0.00910 | 0.03 | 0.005 | +0.097 [+0.005, +0.247] | 0.708 |
+| ac_tactical_29 | 0.00908 | 0.03 | 0 | -0.100 [-0.357, +0.061] | 1.700 |
+| passive_pretrained_29 | 0.00898 | 0.03 | 0 | +0.145 [-0.190, +0.570] | 1.999 |
+| random_encoder_29 | 0.00851 | 0.01 | 0.005 | -0.005 [-0.031, +0.013] | 1.277 |
+| raw_state_29 | 0.00827 | 0.01 | 0.015 | -0.012 [-0.030, +0.009] | 0.226 |
+| ac_tactical_47 | 0.00949 | 0.03 | 0 | +0.037 [-0.169, +0.278] | 1.224 |
+| passive_pretrained_47 | 0.00902 | 0.03 | 0.005 | +0.091 [-0.110, +0.290] | 1.809 |
+| random_encoder_47 | 0.00932 | 0.03 | 0.015 | -0.065 [-0.188, +0.016] | 1.035 |
+| raw_state_47 | 0.00916 | 0.03 | 0.015 | +0.004 [+0.000, +0.012] | 0.287 |
+
 ## Exploratory Q-only export
 
 The probe alternated 500 calls per graph while the simulator pilot was running. Both variants used the same checkpoint and requested only Q scores. The portable export retains both outputs.
@@ -122,6 +141,8 @@ The probe alternated 500 calls per graph while the simulator pilot was running. 
 | 11 | 13.64 | 12.00 | 2.31e-07 |
 | 29 | 12.01 | 13.26 | 1.49e-07 |
 | 47 | 13.91 | 13.88 | 3.13e-07 |
+
+The initial qualification stopped before launching the first arm after 4 background CPU preflight windows exceeded the idle threshold. The quiet-window retry uses the same limits.
 
 The final live win gate remains open.
 

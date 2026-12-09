@@ -3,7 +3,7 @@ from contextlib import contextmanager
 import ctypes
 from ctypes import wintypes
 import os
-from time import sleep
+from time import monotonic, sleep
 
 import numpy as np
 
@@ -71,10 +71,17 @@ def sample_background(*pids):
             kernel.CloseHandle(handle)
 
 
-def idle_preflight():
+def idle_preflight(wait_seconds=0):
+    """Wait for a qualifying window and return its samples and preceding summaries."""
+    deadline = monotonic() + wait_seconds
+    prior = []
     with sample_background() as percent:
-        samples = []
-        for _ in range(SAMPLES_BEFORE_CAPTURE):
-            sleep(1)
-            samples.append(percent())
-    return samples
+        while True:
+            samples = []
+            for _ in range(SAMPLES_BEFORE_CAPTURE):
+                sleep(1)
+                samples.append(percent())
+            observed = load_summary(samples)
+            if observed["pass"] or monotonic() >= deadline:
+                return samples, prior
+            prior.append(observed)

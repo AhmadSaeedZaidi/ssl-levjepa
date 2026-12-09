@@ -161,7 +161,8 @@ def assemble(run):
                     or member["export"]["checkpoint_sha256"] != member["checkpoint_sha256"]):
                 raise ValueError(f"Reported TD export differs from its selected checkpoint for {name}")
             sweep["compute"][name] = timings
-    qualification = optional(run, "qualification/results.json")
+    post_live_timing = optional(run, "qualification_after_live/results.json")
+    qualification = post_live_timing or optional(run, "qualification/results.json")
     if qualification and (not sweep or not qualification.get("fresh_cohort") or any(
             row["onnx_sha256"] != sweep["members"][row["sweep_name"]]["export"]["model_sha256"]
             for row in qualification["arms"].values())):
@@ -174,12 +175,13 @@ def assemble(run):
     initial_preflight = [load_summary(read(path)["before"])
                          for path in sorted((run / "qualification_cpu_busy").rglob("cpu_load.json"))]
     retry_windows = []
-    for path in sorted((run / "qualification").rglob("cpu_load.json")):
-        measurements = read(path)
-        retry_windows.extend(measurements.get("prior_preflight_windows", []))
-        observed = load_summary(measurements["before"])
-        if not observed["pass"]:
-            retry_windows.append(observed)
+    for folder in ("qualification", "qualification_after_live"):
+        for path in sorted((run / folder).rglob("cpu_load.json")):
+            measurements = read(path)
+            retry_windows.extend(measurements.get("prior_preflight_windows", []))
+            observed = load_summary(measurements["before"])
+            if not observed["pass"]:
+                retry_windows.append(observed)
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
             "action_conditioned_stage1": stage1, "td_sweep": sweep,
             "isolated_qualification": qualification, "live_evaluation": live,
@@ -346,13 +348,15 @@ def report(evidence):
     if timing:
         lines.extend(["", "## Isolated Java qualification", "",
                       "The decision timer starts after causal input preparation. The preparation measurement is reported separately.", "",
-                      "| Arm | Decision p99 (ms) | Preparation p99 (ms) | Fallbacks | Gate |",
-                      "|---|---:|---:|---:|---|"])
+                      "| Arm | Decision p99 (ms) | Preparation p99 (ms) | Fallbacks | Background CPU p95 | Gate |",
+                      "|---|---:|---:|---:|---:|---|"])
         for arm, row in timing["arms"].items():
             decision = row.get("latency_ms_p50_p95_p99", ["n/a"] * 3)[2]
             prepare = row.get("causal_preparation_ms_p50_p95_p99", ["n/a"] * 3)[2]
             fallbacks = sum(row.get("fallbacks", {}).values())
-            lines.append(f"| {arm} | {decision} | {prepare} | {fallbacks}/{row['eligible_calls']} | {row['gate_pass']} |")
+            load = row.get("background_cpu", {}).get("during", {}).get("percent_p50_p95")
+            measured = f"{load[1]:.1f}%" if load else "n/a"
+            lines.append(f"| {arm} | {decision} | {prepare} | {fallbacks}/{row['eligible_calls']} | {measured} | {row['gate_pass']} |")
     live = evidence["live_evaluation"]
     if live:
         lines.extend(["", "## Final paired live evaluation", "",

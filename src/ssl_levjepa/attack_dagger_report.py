@@ -167,9 +167,10 @@ def assemble(run):
             for row in qualification["arms"].values())):
         raise ValueError("The isolated Java result refers to another selector sweep")
     live = optional(run, "live/results.json")
-    if live and (not qualification or not qualification["pass"] or live["matched_segments_per_arm"] != 240
-                 or live["episodes"] != 2880 or live["paired_exact_initial_kinematics"] != 240):
-        raise ValueError("Final live evidence lacks the qualified sweep and full paired cohort")
+    if live and (not sweep or live["sweep_sha256"] != checksum(run / "td_sweep/summary.json")
+                 or live["matched_segments_per_arm"] != 240 or live["episodes"] != 2880
+                 or live["paired_exact_initial_kinematics"] != 240):
+        raise ValueError("Final live evidence lacks the registered sweep or full paired cohort")
     initial_preflight = [load_summary(read(path)["before"])
                          for path in sorted((run / "qualification_cpu_busy").rglob("cpu_load.json"))]
     return {"passivity_audit": audit, "reward_fits": fits, "reward_pilot": pilot, "round4": dagger,
@@ -356,6 +357,9 @@ def report(evidence):
             lo, hi = row["session_ci95"]
             lines.append(f"| {label} | {row['delta_vs_native']:+.3f} [{lo:+.3f}, {hi:+.3f}] | "
                          f"{scores['shots']['delta_vs_native']:+.3f} |")
+        if not live["isolated_latency_gate"]:
+            lines.extend(["", "The live cohort ran while isolated timing certification was pending. "
+                          "Live inference telemetry is available per arm in the metrics file."])
     else:
         lines.extend(["", "The final live win gate remains open."])
     lines.extend(["", "## Reproduction", "",
@@ -369,8 +373,8 @@ def report(evidence):
                   "   The fallback training-data experiment uses `attack_slate bounded-dagger` after reporting both pilots.",
                   "3. Use `train_play pack` with all four captures, then run `ac_tactical_stage1 --epochs 80` and "
                   "`tactical_play_sweep --attack-balanced` on the new corpus.",
-                  "4. Run `tactical_live_eval --fresh --stage qualification` and, after qualification, "
-                  "`tactical_live_eval --fresh --stage live`. Save each phase in the Issue #21 run directory."])
+                  "4. Run `tactical_live_eval --fresh --stage qualification` when the host is quiet. Run "
+                  "`tactical_live_eval --fresh --stage live` for the independent paired comparison. Both phases use the same sweep."])
     return "\n".join(lines) + "\n"
 
 

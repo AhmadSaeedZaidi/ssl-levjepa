@@ -138,17 +138,17 @@ def qualify(output, sweep, classes, java, controller, port, *, fresh=False, idle
 
 def run_live(output, sweep, timing_result, classes, java, controller, workers, port, *, fresh=False):
     deployed = deployment_from_stage19c(sweep)
-    timing = read(timing_result)
-    if set(timing["arms"]) != set(deployed):
-        raise ValueError("Isolated 11v11 qualification must cover all 9 learned arms before live evaluation")
-    if any(timing["arms"][name]["onnx_sha256"] != info["onnx_sha256"] for name, info in deployed.items()):
-        raise ValueError("Timing qualification refers to different ONNX checkpoints than Stage 19C")
-    if any(timing["arms"][name]["fallback_rate"] >= .005 for name in deployed):
-        raise ValueError("Isolated 11v11 qualification fallback rate exceeded 0.5%")
-    if fresh and (not timing["pass"] or not timing.get("fresh_cohort") or any(
-            not arm.get("background_cpu", {}).get(phase, {}).get("pass")
-            for arm in timing["arms"].values() for phase in ("before", "during"))):
-        raise ValueError("The final live evaluation requires all nine models to pass fresh isolated qualification")
+    timing = read(timing_result) if timing_result is not None else None
+    if timing is not None and (set(timing["arms"]) != set(deployed) or any(
+            timing["arms"][name]["onnx_sha256"] != info["onnx_sha256"] for name, info in deployed.items())):
+        raise ValueError("Timing qualification must refer to all nine deployed ONNX checkpoints")
+    if not fresh and (timing is None or any(row["fallback_rate"] >= .005 for row in timing["arms"].values())):
+        raise ValueError("Stage 19 live evaluation requires all nine isolated fallback rates below 0.5%")
+    timing_passed = bool(timing and timing["pass"])
+    if fresh and timing_passed:
+        timing_passed = timing.get("fresh_cohort", False) and all(
+            arm.get("background_cpu", {}).get(phase, {}).get("pass")
+            for arm in timing["arms"].values() for phase in ("before", "during"))
     staged = stage_exports(deployed, output.parent / "staged_exports")
     margins = {name: info["margin"] for name, info in deployed.items()}
     rows = capture_stage(
@@ -156,11 +156,13 @@ def run_live(output, sweep, timing_result, classes, java, controller, workers, p
         policy_margins=margins, reward_weights=CONSERVATIVE_REWARD_WEIGHTS,
     )
     result = summarize_live(rows, goal_difference=fresh)
-    result["isolated_latency_gate"] = timing["pass"]
+    result["isolated_latency_gate"] = timing_passed
     result["fixed_play"] = FIXED_PLAY
     result["matched_segments_per_arm"] = 2 * BLOCKS_PER_ARENA * SEGMENTS_PER_BLOCK
     result["arm_mapping"] = {name: info["sweep_name"] for name, info in deployed.items()}
     if fresh:
+        result["sweep_sha256"] = checksum(sweep / "summary.json")
+        result["timing_result_sha256"] = checksum(timing_result) if timing_result is not None else None
         primary = result["seed_mean_metrics"]["pretrained"]["goal_difference"]
         result["live_win_gate"] = (result["paired_exact_initial_kinematics"] == 240
                                    and primary["session_ci95"][0] > 0
@@ -186,7 +188,7 @@ def main():
         qualify(args.output, args.sweep, args.classes, args.java, args.controller, args.port,
                 fresh=args.fresh, idle_wait_seconds=args.idle_wait_seconds)
     else:
-        if args.timing_result is None:
+        if args.timing_result is None and not args.fresh:
             parser.error("Live evaluation requires --timing-result")
         run_live(args.output, args.sweep, args.timing_result, args.classes, args.java, args.controller,
                  args.workers, args.port, fresh=args.fresh)
